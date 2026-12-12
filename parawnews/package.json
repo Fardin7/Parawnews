@@ -1,0 +1,14 @@
+{
+  "name": "parawnews-frontend",
+  "version": "0.1.1",
+  "private": true,
+  "description": "ParawNews front-end prototype (static, EN/DE/FA)",
+  "type": "module",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "build": "node build.mjs",
+    "serve": "npx --yes serve dist",
+    "contrast": "node tools/contrast.mjs",
+    "images": "node tools/make-illustrations.mjs"
+  }
+}

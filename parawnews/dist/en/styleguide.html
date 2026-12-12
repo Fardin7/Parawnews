@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Style guide – ParawNews</title>
+<meta name="description" content="ParawNews - independent, multi-section news in English, German and Persian.">
+<meta name="robots" content="noindex, nofollow"><!-- prototype: keep out of search engines -->
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#ffffff">
+<link rel="canonical" href="https://paranews.com/en/styleguide.html">
+<link rel="alternate" hreflang="en" href="https://paranews.com/en/styleguide.html">
+<link rel="alternate" hreflang="de" href="https://paranews.com/de/styleguide.html">
+<link rel="alternate" hreflang="fa" href="https://paranews.com/fa/styleguide.html">
+<link rel="alternate" hreflang="x-default" href="https://paranews.com/en/styleguide.html">
+<link rel="icon" href="../assets/img/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/main.css">
+<meta property="og:site_name" content="ParawNews">
+<meta property="og:title" content="Style guide">
+<meta property="og:locale" content="en_GB">
+<script type="application/json" id="pn-i18n">{"menu":"Menu","close":"Close","errEmailRequired":"Enter your email address.","errEmailInvalid":"Enter an email address in the format name@example.com.","errNameRequired":"Enter your name.","errTopicRequired":"Choose a topic.","errMessageRequired":"Enter a message.","errMessageShort":"Your message must be at least 20 characters.","errConsent":"Tick the box to agree before sending.","searchResults":"{n} results for “{q}”","searchNone":"No sample stories match “{q}”."}</script>
+<script src="../assets/js/main.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to main content</a>
+<aside class="sample-banner" aria-label="Sample">Prototype - all articles, names, images and figures are sample content.</aside>
+
+<header class="site-header">
+  <div class="container site-header__bar">
+    <a class="brand" href="index.html"><svg class="brand__mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle cx="32" cy="32" r="30" fill="#C8102E"/><path d="M10 45 L25 24 L32 33 L38 26 L54 45 Z" fill="#fff"/></svg><span class="brand__word"><span class="brand__name" translate="no" lang="en">ParawNews</span><span class="brand__rule"></span></span><span class="vh"> – Home</span></a>
+    <div class="header-search"><form class="search-form" role="search" action="search.html" method="get">
+  <label class="vh" for="q-header">Search ParawNews</label>
+  <input id="q-header" name="q" type="search" placeholder="Search stories" autocomplete="off" enterkeyhint="search">
+  <button type="submit"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="vh">Search</span></button>
+</form></div>
+    <nav class="lang-switch" aria-label="Language"><ul><li><a href="../en/styleguide.html" lang="en" hreflang="en" aria-current="true"><span class="lang-short" aria-hidden="true">EN</span><span class="lang-full">English</span></a></li><li><a href="../de/styleguide.html" lang="de" hreflang="de"><span class="lang-short" aria-hidden="true">DE</span><span class="lang-full">Deutsch</span></a></li><li><a href="../fa/styleguide.html" lang="fa" hreflang="fa"><span class="lang-short" aria-hidden="true">فا</span><span class="lang-full">فارسی</span></a></li></ul></nav>
+    <a class="btn btn--secondary btn--sm header-login" href="login.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Sign in</a>
+    <button class="icon-btn menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav"><svg class="icon icon-menu" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg hidden class="icon icon-close" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg><span class="vh">Menu</span></button>
+  </div>
+  <nav class="site-nav" id="site-nav" aria-label="Sections">
+    <div class="container">
+      <ul class="site-nav__list">
+        <li><a href="categories.html#politics">Politics</a></li><li><a href="categories.html#economy">Economy</a></li><li><a href="categories.html#culture">Culture</a></li><li><a href="categories.html#sports">Sports</a></li><li><a href="categories.html#tech">Tech</a></li><li><a href="categories.html#local">Local &amp; Regional</a></li>
+        <li class="nav-sep"><a href="categories.html">All sections</a></li>
+        <li><a href="map.html">Map</a></li>
+      </ul>
+      <div class="site-nav__extra">
+        <form class="search-form search-form--block" role="search" action="search.html" method="get">
+  <label class="vh" for="q-drawer">Search ParawNews</label>
+  <input id="q-drawer" name="q" type="search" placeholder="Search stories" autocomplete="off" enterkeyhint="search">
+  <button type="submit"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="vh">Search</span></button>
+</form>
+        <a class="btn btn--secondary" href="login.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Sign in</a>
+      </div>
+    </div>
+  </nav>
+</header>
+<main id="main" class="page-main" tabindex="-1">
+<div class="container">
+  <header class="page-head"><h1>Style guide</h1><p>Tokens and component states. See docs/SPEC.md for the full spec and contrast table.</p></header>
+  <section class="sg-block"><h2>Colour</h2><div class="sg-grid"><div class="swatch"><div class="swatch__chip" style="background:#111111"></div><div class="swatch__info"><strong>Headlines / text</strong><code>--c-ink</code><code>#111111</code></div></div><div class="swatch"><div class="swatch__chip" style="background:#4D4D4D"></div><div class="swatch__info"><strong>Meta, captions</strong><code>--c-text-muted</code><code>#4D4D4D</code></div></div><div class="swatch"><div class="swatch__chip" style="background:#F4F4F2"></div><div class="swatch__info"><strong>Light grey background</strong><code>--c-surface-alt</code><code>#F4F4F2</code></div></div><div class="swatch"><div class="swatch__chip" style="background:#FFFFFF"></div><div class="swatch__info"><strong>Background</strong><code>--c-bg</code><code>#FFFFFF</code></div></div><div class="swatch"><div class="swatch__chip" style="background:#C8102E"></div><div class="swatch__info"><strong>Accent: links, buttons, markers</strong><code>--c-brand</code><code>#C8102E</code></div></div><div class="swatch"><div class="swatch__chip" style="background:#A50D26"></div><div class="swatch__info"><strong>Accent hover</strong><code>--c-brand-hover</code><code>#A50D26</code></div></div><div class="swatch"><div class="swatch__chip" style="background:#A53A08"></div><div class="swatch__info"><strong>Errors (not brand red)</strong><code>--c-error</code><code>#A53A08</code></div></div><div class="swatch"><div class="swatch__chip" style="background:#166534"></div><div class="swatch__info"><strong>Success</strong><code>--c-success</code><code>#166534</code></div></div><div class="swatch"><div class="swatch__chip" style="background:#1A1A1A"></div><div class="swatch__info"><strong>Breaking bar</strong><code>--c-breaking-bg</code><code>#1A1A1A</code></div></div><div class="swatch"><div class="swatch__chip" style="background:#F2A900"></div><div class="swatch__info"><strong>Breaking label</strong><code>--c-breaking</code><code>#F2A900</code></div></div><div class="swatch"><div class="swatch__chip" style="background:#1F5BD8"></div><div class="swatch__info"><strong>Focus ring</strong><code>--c-focus</code><code>#1F5BD8</code></div></div><div class="swatch"><div class="swatch__chip" style="background:#767676"></div><div class="swatch__info"><strong>Form borders</strong><code>--c-border-strong</code><code>#767676</code></div></div></div></section>
+  <section class="sg-block"><h2>Type</h2>
+    <div class="type-sample"><small>--fs-3xl · lead / article h1</small><span style="font-size:var(--fs-3xl);font-weight:700;line-height:var(--lh-tight)">Restored caravanserai reopens as a public library and cultural centre</span></div>
+    <div class="type-sample"><small>--fs-2xl · section title</small><span style="font-size:var(--fs-2xl);font-weight:700">Economy</span></div>
+    <div class="type-sample"><small>--fs-lg · card headline</small><span style="font-size:var(--fs-lg);font-weight:700">Restored caravanserai reopens as a public library and cultural centre</span></div>
+    <div class="type-sample"><small>--fs-body · article text (Source Serif 4)</small><span class="prose">This is placeholder body text for the ParawNews prototype. It shows the length, rhythm and typography of a typical news article, but it is not real reporting.</span></div>
+    <div class="type-sample"><small>--fs-md · UI (Inter)</small><span>One short email each morning with the stories that matter, in English.</span></div>
+    <div class="type-sample"><small>--fs-sm · meta</small><span class="muted" style="font-size:var(--fs-sm)">12 November 2026 at 08:30 CET</span></div>
+  </section>
+  <section class="sg-block"><h2>Buttons</h2>
+    <div class="sg-row" style="margin-bottom:var(--sp-4)"><div class="sg-state"><button class="btn btn--primary " type="button">Subscribe</button>default</div><div class="sg-state"><button class="btn btn--primary is-hover" type="button">Subscribe</button>hover</div><div class="sg-state"><button class="btn btn--primary is-focus" type="button">Subscribe</button>focus</div><div class="sg-state"><button class="btn btn--primary is-active" type="button">Subscribe</button>active</div><div class="sg-state"><button class="btn btn--primary" type="button" disabled>Subscribe</button>Disabled</div></div><div class="sg-row" style="margin-bottom:var(--sp-4)"><div class="sg-state"><button class="btn btn--secondary " type="button">Subscribe</button>default</div><div class="sg-state"><button class="btn btn--secondary is-hover" type="button">Subscribe</button>hover</div><div class="sg-state"><button class="btn btn--secondary is-focus" type="button">Subscribe</button>focus</div><div class="sg-state"><button class="btn btn--secondary is-active" type="button">Subscribe</button>active</div><div class="sg-state"><button class="btn btn--secondary" type="button" disabled>Subscribe</button>Disabled</div></div>
+  </section>
+  <section class="sg-block"><h2>Form fields</h2><div class="grid">
+    <div class="md-span-4 lg-span-4 field"><label class="field__label" for="sg1">Your name</label><input class="input" id="sg1"></div>
+    <div class="md-span-4 lg-span-4 field"><label class="field__label" for="sg2">Email address</label><input class="input is-focus" id="sg2" value="name@example.com" dir="ltr"></div>
+    <div class="md-span-4 lg-span-4 field field--error"><label class="field__label" for="sg3">Email address</label><input class="input" id="sg3" value="name@" aria-invalid="true" aria-describedby="sg3e" dir="ltr"><p class="field__error" id="sg3e"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M12 7v6M12 17h.01"/></svg>Enter an email address in the format name@example.com.</p></div>
+    <div class="md-span-4 lg-span-4 field"><label class="field__label" for="sg4">Your name</label><input class="input" id="sg4" disabled value="Disabled"></div>
+  </div></section>
+  <section class="sg-block"><h2>Tags, links, notes</h2><div class="sg-row"><span class="tag">Culture</span><a href="#">Read more</a><span class="pill pill--sample">Sample</span></div>
+    <p class="placeholder-note" style="margin-top:var(--sp-4)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M12 11v6M12 7.5h.01"/></svg><span>Personalisation placeholder: these stories are fixed sample data. Real logic comes later and needs consent.</span></p>
+    <p class="form-status form-status--error"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M12 7v6M12 17h.01"/></svg>Enter an email address in the format name@example.com.</p>
+    <p class="form-status form-status--ok" style="margin-top:var(--sp-3)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg>Thank you. This is a prototype, so no email was saved or sent.</p>
+  </section>
+  <section class="sg-block"><h2>Cards</h2><div class="section-block__grid"><article class="card"><h3 class="card__title"><a href="article-p1.html">Parliamentary committee opens public consultation on draft digital-services rules</a></h3>
+    <p class="card__standfirst">Citizens, companies and associations can submit comments online for six weeks before the committee&#39;s next hearing.</p>
+    <div class="card__meta"><a class="tag" href="categories.html#politics">Politics</a><time datetime="2026-11-12T06:45:00Z">12 Nov 2026</time></div><figure class="card__media"><img src="../assets/img/samples/p1.svg" alt="Sample illustration: A committee meeting room" width="1600" height="900" loading="lazy" decoding="async"></figure></article><article class="card card--compact"><figure class="card__media"><img src="../assets/img/samples/l1.svg" alt="Sample illustration: A city bus at a stop" width="1600" height="900" loading="lazy" decoding="async"></figure><div class="card__body"><h3 class="card__title"><a href="article-l1.html">New bus line connects the old bazaar with the university campus</a></h3>
+    
+    <div class="card__meta"><a class="tag" href="categories.html#local">Local &amp; Regional</a><time datetime="2026-11-12T06:00:00Z">12 Nov 2026</time></div></div></article><article class="card card--text"><h3 class="card__title"><a href="article-e1.html">Regional rail freight volumes rise for third consecutive quarter</a></h3>
+    
+    <div class="card__meta"><a class="tag" href="categories.html#economy">Economy</a><time datetime="2026-11-12T05:50:00Z">12 Nov 2026</time></div></article></div></section>
+  <section class="sg-block"><h2>Key points + sources</h2><div class="article" style="margin:0"><section class="key-points" aria-labelledby="kp-title">
+  <div class="key-points__head"><h2 id="kp-title">Key points</h2><span class="key-points__by"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg> Written by the journalist</span></div>
+  <ul><li>The restored caravanserai opens to the public this week as a library and cultural centre.</li><li>Entry and membership are free; the building is step-free on the ground floor.</li><li>Restorers kept the original brickwork and courtyard layout.</li></ul>
+</section><section class="sources" aria-labelledby="sources-title">
+  <h2 id="sources-title"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg>Sources</h2>
+  <p>How we know what we report in this story.</p>
+  <ol><li>Official statement, Kermanshah (sample)</li><li>Interview with people involved (sample)</li><li>ParawNews reporting (sample)</li></ol>
+</section></div></section>
+  <section class="sg-block"><h2>Slots (preview)</h2><p>Visible here only; hidden in production. <code>?slots=1</code> reveals them on any page.</p>
+    <div style="display:grid;gap:var(--sp-3)"><div class="slot" style="display:grid;place-items:center;min-height:80px;border:2px dashed #b26b00;border-radius:6px;color:#6b4100">Future ad slot (hidden in production)</div><div class="slot" style="display:grid;place-items:center;min-height:80px;border:2px dashed var(--c-focus);border-radius:6px;color:#173f94">Future paywall slot (hidden in production)</div></div></section>
+</div>
+</main>
+<aside class="proto-bar" aria-label="Prototype tools">
+  <div class="container proto-bar__inner">
+    <strong>Prototype tools:</strong>
+    <a href="index.html">Homepage A</a> <a href="home-b.html">Homepage B</a> <a href="breaking.html">Breaking state</a> <a href="breaking-article.html">Breaking article</a> <a href="styleguide.html" aria-current="page">Style guide</a>
+    <label><input type="checkbox" id="slot-toggle"> Show ad/paywall slots</label>
+  </div>
+</aside>
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div class="footer-brand stack"><a class="brand" href="index.html"><svg class="brand__mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle cx="32" cy="32" r="30" fill="#C8102E"/><path d="M10 45 L25 24 L32 33 L38 26 L54 45 Z" fill="#fff"/></svg><span class="brand__word"><span class="brand__name" translate="no" lang="en">ParawNews</span><span class="brand__rule"></span></span><span class="vh"> – Home</span></a><p>Independent news in three languages.</p></div>
+      <nav aria-labelledby="f-about"><h2 id="f-about">ParawNews</h2><ul>
+        <li><a href="about.html">About us</a></li>
+        <li><a href="contact.html">Contact</a></li>
+        <li><a href="about.html#corrections">Corrections policy</a></li>
+        <li><a href="privacy.html">Privacy</a></li>
+      </ul></nav>
+      <nav aria-labelledby="f-lang"><h2 id="f-lang">Languages</h2><ul>
+        <li><a href="../en/styleguide.html" lang="en" hreflang="en">English</a></li><li><a href="../de/styleguide.html" lang="de" hreflang="de">Deutsch</a></li><li><a href="../fa/styleguide.html" lang="fa" hreflang="fa">فارسی</a></li>
+      </ul></nav>
+      <nav aria-labelledby="f-social"><h2 id="f-social">Follow us</h2><ul>
+        <li><a href="#" translate="no">Mastodon <span class="vh">(Sample)</span></a></li><li><a href="#" translate="no">Instagram <span class="vh">(Sample)</span></a></li><li><a href="#" translate="no">Telegram <span class="vh">(Sample)</span></a></li><li><a href="#" translate="no">YouTube <span class="vh">(Sample)</span></a></li>
+      </ul></nav>
+    </div>
+    <div class="footer-bottom"><span>© 2026 ParawNews. Prototype.</span><span>Prototype - all articles, names, images and figures are sample content.</span></div>
+  </div>
+</footer>
+</body>
+</html>

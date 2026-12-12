@@ -1,0 +1,143 @@
+[
+  {
+    "id": "c1", "section": "culture", "place": "kermanshah", "lead": true,
+    "published": "2026-11-12T07:30:00Z", "author": "a1", "readMin": 5,
+    "en": {
+      "headline": "Restored caravanserai reopens as a public library and cultural centre",
+      "standfirst": "After four years of careful restoration, the 19th-century building now offers reading rooms, a children's corner and evening events, free of charge.",
+      "keyPoints": ["The restored caravanserai opens to the public this week as a library and cultural centre.", "Entry and membership are free; the building is step-free on the ground floor.", "Restorers kept the original brickwork and courtyard layout."],
+      "caption": "The inner courtyard after restoration (sample illustration)."
+    },
+    "de": {
+      "headline": "Restaurierte Karawanserei öffnet als Bibliothek und Kulturzentrum",
+      "standfirst": "Nach vier Jahren sorgfältiger Restaurierung bietet das Gebäude aus dem 19. Jahrhundert Lesesäle, eine Kinderecke und Abendveranstaltungen – kostenlos.",
+      "keyPoints": ["Die restaurierte Karawanserei öffnet diese Woche als Bibliothek und Kulturzentrum.", "Eintritt und Mitgliedschaft sind kostenlos; das Erdgeschoss ist barrierefrei.", "Das ursprüngliche Mauerwerk und der Innenhof blieben erhalten."],
+      "caption": "Der Innenhof nach der Restaurierung (Beispielillustration)."
+    },
+    "fa": {
+      "headline": "کاروانسرای مرمت‌شده به‌عنوان کتابخانهٔ عمومی و مرکز فرهنگی بازگشایی شد",
+      "standfirst": "این بنای قرن نوزدهمی پس از چهار سال مرمت دقیق، اکنون سالن مطالعه، گوشهٔ کودک و برنامه‌های شبانهٔ رایگان دارد.",
+      "keyPoints": ["کاروانسرای مرمت‌شده این هفته به‌عنوان کتابخانه و مرکز فرهنگی به روی مردم باز می‌شود.", "ورود و عضویت رایگان است و طبقهٔ همکف بدون پله است.", "مرمت‌گران آجرکاری اصلی و طرح حیاط را حفظ کرده‌اند."],
+      "caption": "حیاط داخلی پس از مرمت (تصویر نمونه)."
+    }
+  },
+  {
+    "id": "c2", "section": "culture", "place": "cologne",
+    "published": "2026-11-11T16:10:00Z", "author": "a2", "readMin": 3,
+    "en": { "headline": "Cathedral choir announces free winter concert series", "standfirst": "Six evening concerts between December and February will be open to everyone, with no tickets required.", "keyPoints": ["Six free concerts run from December to February.", "No tickets are needed; seats are first come, first served.", "Two concerts will include sign-language interpretation."], "caption": "Concert hall seating (sample illustration)." },
+    "de": { "headline": "Domchor kündigt kostenlose Winterkonzertreihe an", "standfirst": "Sechs Abendkonzerte zwischen Dezember und Februar sind für alle offen – Tickets sind nicht nötig.", "keyPoints": ["Sechs kostenlose Konzerte finden von Dezember bis Februar statt.", "Tickets sind nicht nötig; Plätze werden nach Ankunft vergeben.", "Zwei Konzerte werden in Gebärdensprache gedolmetscht."], "caption": "Sitzreihen im Konzertsaal (Beispielillustration)." },
+    "fa": { "headline": "گروه کر کلیسای جامع مجموعه کنسرت‌های رایگان زمستانی را اعلام کرد", "standfirst": "شش کنسرت شبانه از دسامبر تا فوریه برای همه آزاد است و نیازی به بلیت نیست.", "keyPoints": ["شش کنسرت رایگان از دسامبر تا فوریه برگزار می‌شود.", "بلیت لازم نیست و صندلی‌ها به ترتیب ورود واگذار می‌شود.", "دو کنسرت با ترجمهٔ زبان اشاره همراه است."], "caption": "صندلی‌های سالن کنسرت (تصویر نمونه)." }
+  },
+  {
+    "id": "c3", "section": "culture", "place": "shiraz",
+    "published": "2026-11-10T09:00:00Z", "author": "a3", "readMin": 4,
+    "en": { "headline": "Poetry festival returns with readings in three languages", "standfirst": "Organisers expect more than 40 poets and translators at this year's edition, held in public gardens across the city.", "keyPoints": ["More than 40 poets and translators are taking part.", "Readings take place in Persian, English and German.", "All garden events are free and open-air."], "caption": "An open-air reading stage (sample illustration)." },
+    "de": { "headline": "Lyrikfestival kehrt mit Lesungen in drei Sprachen zurück", "standfirst": "Die Veranstalter erwarten mehr als 40 Dichterinnen, Dichter und Übersetzer in öffentlichen Gärten der Stadt.", "keyPoints": ["Mehr als 40 Dichter und Übersetzer nehmen teil.", "Gelesen wird auf Persisch, Englisch und Deutsch.", "Alle Veranstaltungen in den Gärten sind kostenlos und unter freiem Himmel."], "caption": "Eine Lesebühne im Freien (Beispielillustration)." },
+    "fa": { "headline": "جشنوارهٔ شعر با شعرخوانی به سه زبان بازمی‌گردد", "standfirst": "برگزارکنندگان امسال انتظار حضور بیش از ۴۰ شاعر و مترجم را در باغ‌های عمومی شهر دارند.", "keyPoints": ["بیش از ۴۰ شاعر و مترجم شرکت می‌کنند.", "شعرخوانی به فارسی، انگلیسی و آلمانی است.", "همهٔ برنامه‌های باغ‌ها رایگان و در فضای باز است."], "caption": "صحنهٔ شعرخوانی در فضای باز (تصویر نمونه)." }
+  },
+  {
+    "id": "p1", "section": "politics", "place": "berlin",
+    "published": "2026-11-12T06:45:00Z", "author": "a4", "readMin": 4,
+    "en": { "headline": "Parliamentary committee opens public consultation on draft digital-services rules", "standfirst": "Citizens, companies and associations can submit comments online for six weeks before the committee's next hearing.", "keyPoints": ["The public consultation runs for six weeks.", "Anyone can submit comments through an online form.", "All submissions will be published unless the sender objects."], "caption": "A committee meeting room (sample illustration)." },
+    "de": { "headline": "Ausschuss startet öffentliche Konsultation zu Entwurf für Digitaldienste-Regeln", "standfirst": "Bürgerinnen und Bürger, Unternehmen und Verbände können sechs Wochen lang online Stellung nehmen.", "keyPoints": ["Die öffentliche Konsultation läuft sechs Wochen.", "Stellungnahmen sind über ein Online-Formular möglich.", "Alle Beiträge werden veröffentlicht, sofern niemand widerspricht."], "caption": "Ein Sitzungssaal (Beispielillustration)." },
+    "fa": { "headline": "کمیتهٔ پارلمانی نظرخواهی عمومی دربارهٔ پیش‌نویس قوانین خدمات دیجیتال را آغاز کرد", "standfirst": "شهروندان، شرکت‌ها و انجمن‌ها شش هفته فرصت دارند نظرات خود را به‌صورت آنلاین ارسال کنند.", "keyPoints": ["نظرخواهی عمومی شش هفته ادامه دارد.", "هر کسی می‌تواند از طریق فرم آنلاین نظر بدهد.", "همهٔ نظرها منتشر می‌شود، مگر اینکه فرستنده مخالفت کند."], "caption": "اتاق جلسات کمیته (تصویر نمونه)." }
+  },
+  {
+    "id": "p2", "section": "politics", "place": "tehran",
+    "published": "2026-11-11T11:20:00Z", "author": "a1", "readMin": 3,
+    "en": { "headline": "City council publishes draft budget and invites residents' comments", "standfirst": "The draft sets out spending on public transport, parks and waste collection for the coming year.", "keyPoints": ["The draft budget is now available to read online.", "Residents can comment until the end of the month.", "Transport and parks are the largest spending items."], "caption": "Council documents on a table (sample illustration)." },
+    "de": { "headline": "Stadtrat veröffentlicht Haushaltsentwurf und bittet um Rückmeldungen", "standfirst": "Der Entwurf legt die Ausgaben für Nahverkehr, Parks und Müllabfuhr im kommenden Jahr fest.", "keyPoints": ["Der Haushaltsentwurf ist online einsehbar.", "Rückmeldungen sind bis Monatsende möglich.", "Verkehr und Parks sind die größten Ausgabenposten."], "caption": "Ratsunterlagen auf einem Tisch (Beispielillustration)." },
+    "fa": { "headline": "شورای شهر پیش‌نویس بودجه را منتشر کرد و از نظر شهروندان استقبال می‌کند", "standfirst": "این پیش‌نویس هزینه‌های حمل‌ونقل عمومی، پارک‌ها و جمع‌آوری پسماند را برای سال آینده مشخص می‌کند.", "keyPoints": ["پیش‌نویس بودجه به‌صورت آنلاین در دسترس است.", "شهروندان تا پایان ماه می‌توانند نظر بدهند.", "حمل‌ونقل و پارک‌ها بزرگ‌ترین اقلام هزینه‌اند."], "caption": "اسناد شورا روی میز (تصویر نمونه)." }
+  },
+  {
+    "id": "p3", "section": "politics", "place": "munich",
+    "published": "2026-11-09T14:00:00Z", "author": "a2", "readMin": 3,
+    "en": { "headline": "Election office explains new step-free polling stations", "standfirst": "Every polling station in the city will be accessible without steps by the next local election, officials say.", "keyPoints": ["All polling stations will be step-free by the next local election.", "A map of polling stations will be published online.", "Voters can request help at the station without notice."], "caption": "A ramp at a public building (sample illustration)." },
+    "de": { "headline": "Wahlamt erklärt neue barrierefreie Wahllokale", "standfirst": "Bis zur nächsten Kommunalwahl sollen alle Wahllokale der Stadt stufenlos erreichbar sein.", "keyPoints": ["Alle Wahllokale sollen bis zur nächsten Kommunalwahl barrierefrei sein.", "Eine Karte der Wahllokale wird online veröffentlicht.", "Wählende können vor Ort ohne Voranmeldung Hilfe erhalten."], "caption": "Eine Rampe an einem öffentlichen Gebäude (Beispielillustration)." },
+    "fa": { "headline": "ادارهٔ انتخابات حوزه‌های رأی‌گیری بدون پله را معرفی کرد", "standfirst": "به گفتهٔ مسئولان، تا انتخابات محلی بعدی همهٔ حوزه‌های رأی‌گیری شهر بدون پله قابل دسترس خواهند بود.", "keyPoints": ["همهٔ حوزه‌ها تا انتخابات محلی بعدی بدون پله می‌شوند.", "نقشهٔ حوزه‌های رأی‌گیری به‌صورت آنلاین منتشر می‌شود.", "رأی‌دهندگان می‌توانند بدون هماهنگی قبلی کمک بگیرند."], "caption": "سطح شیب‌دار در یک ساختمان عمومی (تصویر نمونه)." }
+  },
+  {
+    "id": "e1", "section": "economy", "place": "cologne",
+    "published": "2026-11-12T05:50:00Z", "corrected": "2026-11-12T09:15:00Z", "author": "a4", "readMin": 4,
+    "en": { "headline": "Regional rail freight volumes rise for third consecutive quarter", "standfirst": "Logistics firms point to new terminal capacity and stable energy prices as the main reasons.", "keyPoints": ["Rail freight volumes rose for the third quarter in a row.", "A new terminal added capacity earlier this year.", "Firms expect slower growth over the winter."], "caption": "Freight wagons at a terminal (sample illustration).", "correction": "An earlier version of this article gave the wrong quarter for the terminal opening." },
+    "de": { "headline": "Schienengüterverkehr in der Region wächst das dritte Quartal in Folge", "standfirst": "Logistikunternehmen nennen neue Terminalkapazitäten und stabile Energiepreise als Hauptgründe.", "keyPoints": ["Der Schienengüterverkehr wuchs das dritte Quartal in Folge.", "Ein neues Terminal schuf Anfang des Jahres zusätzliche Kapazität.", "Unternehmen erwarten im Winter ein langsameres Wachstum."], "caption": "Güterwagen an einem Terminal (Beispielillustration).", "correction": "In einer früheren Version wurde das falsche Quartal für die Terminaleröffnung genannt." },
+    "fa": { "headline": "حجم حمل بار ریلی منطقه برای سومین فصل پیاپی افزایش یافت", "standfirst": "شرکت‌های لجستیک ظرفیت پایانهٔ جدید و ثبات قیمت انرژی را دلایل اصلی می‌دانند.", "keyPoints": ["حمل بار ریلی برای سومین فصل پیاپی افزایش یافت.", "پایانهٔ جدید از اوایل امسال ظرفیت را بالا برد.", "شرکت‌ها رشد کندتری را در زمستان پیش‌بینی می‌کنند."], "caption": "واگن‌های باری در پایانه (تصویر نمونه).", "correction": "در نسخهٔ قبلی این گزارش، فصل افتتاح پایانه نادرست ذکر شده بود." }
+  },
+  {
+    "id": "e2", "section": "economy", "place": "shiraz",
+    "published": "2026-11-11T07:40:00Z", "author": "a3", "readMin": 3,
+    "en": { "headline": "Farmers report early start to the citrus harvest after a mild autumn", "standfirst": "Growers say quality is good, but transport costs remain the biggest concern for small farms.", "keyPoints": ["The citrus harvest started about two weeks early.", "Growers describe fruit quality as good.", "Transport costs are the main worry for small farms."], "caption": "Rows of fruit trees (sample illustration)." },
+    "de": { "headline": "Landwirte melden frühen Beginn der Zitrusernte nach mildem Herbst", "standfirst": "Die Qualität sei gut, sagen Erzeuger – die Transportkosten bleiben für kleine Betriebe aber die größte Sorge.", "keyPoints": ["Die Zitrusernte begann etwa zwei Wochen früher.", "Erzeuger bezeichnen die Qualität als gut.", "Transportkosten sind die größte Sorge kleiner Betriebe."], "caption": "Reihen von Obstbäumen (Beispielillustration)." },
+    "fa": { "headline": "کشاورزان از آغاز زودهنگام برداشت مرکبات پس از پاییزی معتدل خبر می‌دهند", "standfirst": "به گفتهٔ باغداران کیفیت محصول خوب است، اما هزینهٔ حمل‌ونقل همچنان بزرگ‌ترین نگرانی باغ‌های کوچک است.", "keyPoints": ["برداشت مرکبات حدود دو هفته زودتر آغاز شد.", "باغداران کیفیت محصول را خوب توصیف می‌کنند.", "هزینهٔ حمل‌ونقل نگرانی اصلی باغ‌های کوچک است."], "caption": "ردیف درختان میوه (تصویر نمونه)." }
+  },
+  {
+    "id": "e3", "section": "economy", "place": "berlin",
+    "published": "2026-11-10T12:30:00Z", "author": "a4", "readMin": 4,
+    "en": { "headline": "Start-up survey: half of new founders plan to hire within a year", "standfirst": "The annual survey of 800 young companies also finds that finding skilled staff is harder than finding funding.", "keyPoints": ["About half of new founders plan to hire within twelve months.", "Finding skilled staff is the most-cited challenge.", "800 companies took part in the survey."], "caption": "A shared office space (sample illustration)." },
+    "de": { "headline": "Start-up-Umfrage: Die Hälfte der Gründer will binnen eines Jahres einstellen", "standfirst": "Die jährliche Umfrage unter 800 jungen Firmen zeigt auch: Fachkräfte zu finden ist schwerer als Kapital.", "keyPoints": ["Etwa die Hälfte der Gründer will innerhalb eines Jahres einstellen.", "Fachkräftemangel ist die meistgenannte Herausforderung.", "800 Unternehmen nahmen an der Umfrage teil."], "caption": "Ein Gemeinschaftsbüro (Beispielillustration)." },
+    "fa": { "headline": "نظرسنجی استارتاپ‌ها: نیمی از بنیان‌گذاران تازه قصد استخدام در یک سال آینده را دارند", "standfirst": "نظرسنجی سالانه از ۸۰۰ شرکت نوپا همچنین نشان می‌دهد یافتن نیروی متخصص از یافتن سرمایه دشوارتر است.", "keyPoints": ["حدود نیمی از بنیان‌گذاران قصد استخدام در دوازده ماه آینده را دارند.", "کمبود نیروی متخصص پرتکرارترین چالش است.", "۸۰۰ شرکت در این نظرسنجی شرکت کردند."], "caption": "یک فضای کار اشتراکی (تصویر نمونه)." }
+  },
+  {
+    "id": "s1", "section": "sports", "place": "munich",
+    "published": "2026-11-12T08:15:00Z", "author": "a2", "readMin": 3,
+    "en": { "headline": "Women's handball side reaches cup semi-final after late comeback", "standfirst": "Trailing by four goals with ten minutes left, the team scored six in a row to win 27–25.", "keyPoints": ["The team won 27–25 after trailing by four goals.", "They scored six goals in a row in the last ten minutes.", "The semi-final is scheduled for early December."], "caption": "An indoor sports hall (sample illustration)." },
+    "de": { "headline": "Handballerinnen erreichen nach später Aufholjagd das Pokal-Halbfinale", "standfirst": "Zehn Minuten vor Schluss lag das Team mit vier Toren zurück – dann folgten sechs Treffer in Serie zum 27:25.", "keyPoints": ["Das Team gewann 27:25 nach einem Vier-Tore-Rückstand.", "In den letzten zehn Minuten fielen sechs Tore in Folge.", "Das Halbfinale ist für Anfang Dezember angesetzt."], "caption": "Eine Sporthalle (Beispielillustration)." },
+    "fa": { "headline": "تیم هندبال بانوان با بازگشتی دیرهنگام به نیمه‌نهایی جام رسید", "standfirst": "تیم ده دقیقه مانده به پایان چهار گل عقب بود، اما با شش گل پیاپی ۲۷ بر ۲۵ پیروز شد.", "keyPoints": ["تیم پس از چهار گل عقب‌ماندگی ۲۷ بر ۲۵ برد.", "در ده دقیقهٔ پایانی شش گل پیاپی به ثمر رسید.", "نیمه‌نهایی برای اوایل دسامبر برنامه‌ریزی شده است."], "caption": "سالن ورزشی سرپوشیده (تصویر نمونه)." }
+  },
+  {
+    "id": "s2", "section": "sports", "place": "tehran",
+    "published": "2026-11-11T13:00:00Z", "author": "a1", "readMin": 2,
+    "en": { "headline": "City marathon opens registration with a new family route", "standfirst": "Alongside the full and half marathon, a five-kilometre route through two parks is open to all ages.", "keyPoints": ["Registration for the city marathon is now open.", "A new five-kilometre family route goes through two parks.", "Entry for children under 12 is free."], "caption": "Runners on a park path (sample illustration)." },
+    "de": { "headline": "Stadtmarathon öffnet Anmeldung – mit neuer Familienstrecke", "standfirst": "Neben Marathon und Halbmarathon gibt es eine Fünf-Kilometer-Strecke durch zwei Parks für alle Altersgruppen.", "keyPoints": ["Die Anmeldung zum Stadtmarathon ist geöffnet.", "Eine neue Fünf-Kilometer-Familienstrecke führt durch zwei Parks.", "Kinder unter zwölf Jahren starten kostenlos."], "caption": "Läufer auf einem Parkweg (Beispielillustration)." },
+    "fa": { "headline": "ثبت‌نام ماراتن شهر با مسیر جدید خانوادگی آغاز شد", "standfirst": "در کنار ماراتن کامل و نیمه‌ماراتن، مسیری پنج‌کیلومتری از میان دو پارک برای همهٔ سنین در نظر گرفته شده است.", "keyPoints": ["ثبت‌نام ماراتن شهر آغاز شده است.", "مسیر خانوادگی پنج‌کیلومتری از دو پارک می‌گذرد.", "شرکت کودکان زیر ۱۲ سال رایگان است."], "caption": "دوندگان در مسیر پارک (تصویر نمونه)." }
+  },
+  {
+    "id": "s3", "section": "sports", "place": "kermanshah",
+    "published": "2026-11-09T17:30:00Z", "author": "a3", "readMin": 4,
+    "en": { "headline": "Local wrestling academy celebrates 40 years of youth training", "standfirst": "Former students, coaches and families gathered for an open day with demonstrations and a photo exhibition.", "keyPoints": ["The academy has trained young wrestlers for 40 years.", "An open day included demonstrations and a photo exhibition.", "The academy plans new classes for girls next spring."], "caption": "A training mat in a gym (sample illustration)." },
+    "de": { "headline": "Ringerakademie feiert 40 Jahre Nachwuchstraining", "standfirst": "Ehemalige Schüler, Trainer und Familien kamen zu einem Tag der offenen Tür mit Vorführungen und Fotoausstellung.", "keyPoints": ["Die Akademie bildet seit 40 Jahren junge Ringer aus.", "Der Tag der offenen Tür bot Vorführungen und eine Fotoausstellung.", "Ab dem Frühjahr sind neue Kurse für Mädchen geplant."], "caption": "Eine Trainingsmatte in einer Halle (Beispielillustration)." },
+    "fa": { "headline": "آکادمی کشتی محلی چهلمین سال آموزش نوجوانان را جشن گرفت", "standfirst": "شاگردان سابق، مربیان و خانواده‌ها در روز درهای باز با نمایش و نمایشگاه عکس گرد هم آمدند.", "keyPoints": ["این آکادمی ۴۰ سال است که کشتی‌گیران جوان را آموزش می‌دهد.", "روز درهای باز شامل نمایش و نمایشگاه عکس بود.", "آکادمی برای بهار آینده کلاس‌های جدید دختران را برنامه‌ریزی کرده است."], "caption": "تشک تمرین در سالن (تصویر نمونه)." }
+  },
+  {
+    "id": "t1", "section": "tech", "place": "berlin",
+    "published": "2026-11-12T04:30:00Z", "author": "a4", "readMin": 3,
+    "en": { "headline": "Public libraries test an open-source app for borrowing e-books", "standfirst": "The pilot lets readers borrow e-books without creating an account with a commercial platform.", "keyPoints": ["Twelve libraries are testing an open-source lending app.", "Readers do not need an account with a commercial platform.", "The pilot runs until the end of March."], "caption": "A phone showing a reading app (sample illustration)." },
+    "de": { "headline": "Öffentliche Bibliotheken testen Open-Source-App für E-Book-Ausleihe", "standfirst": "Im Pilotprojekt können Lesende E-Books ausleihen, ohne ein Konto bei einer kommerziellen Plattform anzulegen.", "keyPoints": ["Zwölf Bibliotheken testen eine Open-Source-Ausleih-App.", "Ein Konto bei einer kommerziellen Plattform ist nicht nötig.", "Der Test läuft bis Ende März."], "caption": "Ein Smartphone mit Lese-App (Beispielillustration)." },
+    "fa": { "headline": "کتابخانه‌های عمومی یک اپلیکیشن متن‌باز برای امانت کتاب الکترونیکی را آزمایش می‌کنند", "standfirst": "در این طرح آزمایشی، خوانندگان بدون ساخت حساب در پلتفرم‌های تجاری کتاب الکترونیکی امانت می‌گیرند.", "keyPoints": ["دوازده کتابخانه یک اپلیکیشن متن‌باز امانت را آزمایش می‌کنند.", "نیازی به حساب در پلتفرم تجاری نیست.", "طرح آزمایشی تا پایان مارس ادامه دارد."], "caption": "گوشی با اپلیکیشن مطالعه (تصویر نمونه)." }
+  },
+  {
+    "id": "t2", "section": "tech", "place": "tehran",
+    "published": "2026-11-10T10:10:00Z", "author": "a1", "readMin": 4,
+    "en": { "headline": "University team builds low-cost air-quality sensors for schools", "standfirst": "The sensors cost a fraction of commercial devices and publish readings on an open dashboard.", "keyPoints": ["A student team built air-quality sensors for under a tenth of the usual cost.", "Twenty schools will receive sensors this winter.", "Readings will be published on an open dashboard."], "caption": "A small sensor box on a wall (sample illustration)." },
+    "de": { "headline": "Uni-Team baut günstige Luftqualitätssensoren für Schulen", "standfirst": "Die Sensoren kosten nur einen Bruchteil kommerzieller Geräte und veröffentlichen Messwerte auf einem offenen Dashboard.", "keyPoints": ["Ein Studierendenteam baute Sensoren für weniger als ein Zehntel der üblichen Kosten.", "Zwanzig Schulen erhalten diesen Winter Sensoren.", "Die Messwerte erscheinen auf einem offenen Dashboard."], "caption": "Ein kleines Sensorgehäuse an einer Wand (Beispielillustration)." },
+    "fa": { "headline": "تیم دانشگاهی حسگرهای ارزان کیفیت هوا برای مدارس ساخت", "standfirst": "این حسگرها کسری از قیمت دستگاه‌های تجاری را دارند و داده‌ها را در داشبوردی باز منتشر می‌کنند.", "keyPoints": ["تیم دانشجویی حسگرها را با کمتر از یک‌دهم هزینهٔ معمول ساخت.", "بیست مدرسه این زمستان حسگر دریافت می‌کنند.", "داده‌ها در داشبوردی باز منتشر می‌شود."], "caption": "جعبهٔ کوچک حسگر روی دیوار (تصویر نمونه)." }
+  },
+  {
+    "id": "t3", "section": "tech", "place": "munich",
+    "published": "2026-11-09T09:45:00Z", "author": "a2", "readMin": 3,
+    "en": { "headline": "Researchers publish open dataset to improve weather forecasts for cyclists", "standfirst": "The dataset combines street-level wind and rain measurements collected over three years.", "keyPoints": ["The open dataset covers three years of street-level weather.", "It focuses on wind and rain on cycling routes.", "Developers can use it free of charge."], "caption": "A cycle lane in the rain (sample illustration)." },
+    "de": { "headline": "Forschende veröffentlichen offenen Datensatz für bessere Wetterprognosen für Radfahrende", "standfirst": "Der Datensatz kombiniert Wind- und Regenmessungen auf Straßenebene aus drei Jahren.", "keyPoints": ["Der offene Datensatz umfasst drei Jahre Wetterdaten auf Straßenebene.", "Im Fokus stehen Wind und Regen auf Radrouten.", "Entwickler können ihn kostenlos nutzen."], "caption": "Ein Radweg im Regen (Beispielillustration)." },
+    "fa": { "headline": "پژوهشگران مجموعه‌دادهٔ بازی برای بهبود پیش‌بینی هوا برای دوچرخه‌سواران منتشر کردند", "standfirst": "این مجموعه‌داده اندازه‌گیری‌های باد و باران در سطح خیابان را طی سه سال گرد آورده است.", "keyPoints": ["مجموعه‌دادهٔ باز سه سال دادهٔ هوا در سطح خیابان را پوشش می‌دهد.", "تمرکز آن بر باد و باران در مسیرهای دوچرخه است.", "توسعه‌دهندگان می‌توانند رایگان از آن استفاده کنند."], "caption": "مسیر دوچرخه در باران (تصویر نمونه)." }
+  },
+  {
+    "id": "l1", "section": "local", "place": "kermanshah",
+    "published": "2026-11-12T06:00:00Z", "author": "a3", "readMin": 3,
+    "en": { "headline": "New bus line connects the old bazaar with the university campus", "standfirst": "Buses will run every ten minutes during the day, with a night service at weekends.", "keyPoints": ["A new bus line links the old bazaar and the university.", "Buses run every ten minutes during the day.", "A night service runs at weekends."], "caption": "A city bus at a stop (sample illustration)." },
+    "de": { "headline": "Neue Buslinie verbindet den alten Basar mit dem Universitätscampus", "standfirst": "Tagsüber fahren die Busse alle zehn Minuten, am Wochenende gibt es einen Nachtverkehr.", "keyPoints": ["Eine neue Buslinie verbindet den alten Basar mit der Universität.", "Tagsüber fahren Busse alle zehn Minuten.", "Am Wochenende gibt es einen Nachtverkehr."], "caption": "Ein Stadtbus an einer Haltestelle (Beispielillustration)." },
+    "fa": { "headline": "خط اتوبوس جدید بازار قدیم را به پردیس دانشگاه متصل می‌کند", "standfirst": "اتوبوس‌ها در طول روز هر ده دقیقه حرکت می‌کنند و آخر هفته‌ها سرویس شبانه دارند.", "keyPoints": ["خط اتوبوس جدید بازار قدیم و دانشگاه را به هم وصل می‌کند.", "اتوبوس‌ها در طول روز هر ده دقیقه حرکت می‌کنند.", "آخر هفته‌ها سرویس شبانه برقرار است."], "caption": "اتوبوس شهری در ایستگاه (تصویر نمونه)." }
+  },
+  {
+    "id": "l2", "section": "local", "place": "cologne",
+    "published": "2026-11-11T09:30:00Z", "author": "a2", "readMin": 3,
+    "en": { "headline": "Neighbourhood gardens project plants 500 trees along the river", "standfirst": "Volunteers from twelve neighbourhoods took part; the city will water the young trees for three summers.", "keyPoints": ["Volunteers planted 500 trees along the river.", "Twelve neighbourhoods took part.", "The city will water the trees for their first three summers."], "caption": "Young trees along a riverbank (sample illustration)." },
+    "de": { "headline": "Nachbarschaftsgärten pflanzen 500 Bäume am Rheinufer", "standfirst": "Freiwillige aus zwölf Vierteln machten mit; die Stadt gießt die jungen Bäume drei Sommer lang.", "keyPoints": ["Freiwillige pflanzten 500 Bäume am Fluss.", "Zwölf Stadtviertel beteiligten sich.", "Die Stadt gießt die Bäume in den ersten drei Sommern."], "caption": "Junge Bäume am Flussufer (Beispielillustration)." },
+    "fa": { "headline": "طرح باغ‌های محله‌ای ۵۰۰ درخت در کنار رودخانه کاشت", "standfirst": "داوطلبانی از دوازده محله شرکت کردند و شهرداری سه تابستان درختان جوان را آبیاری می‌کند.", "keyPoints": ["داوطلبان ۵۰۰ درخت در کنار رودخانه کاشتند.", "دوازده محله در این طرح شرکت کردند.", "شهرداری درختان را در سه تابستان نخست آبیاری می‌کند."], "caption": "درختان جوان در کنار رودخانه (تصویر نمونه)." }
+  },
+  {
+    "id": "l3", "section": "local", "place": "shiraz",
+    "published": "2026-11-10T15:20:00Z", "author": "a3", "readMin": 2,
+    "en": { "headline": "Historic garden extends opening hours for the autumn season", "standfirst": "Visitors can now stay until 9 pm on weekdays, with guided evening walks twice a week.", "keyPoints": ["The garden is now open until 9 pm on weekdays.", "Guided evening walks take place twice a week.", "Ticket prices are unchanged."], "caption": "A garden path with cypress trees (sample illustration)." },
+    "de": { "headline": "Historischer Garten verlängert Öffnungszeiten im Herbst", "standfirst": "Besucher können werktags bis 21 Uhr bleiben; zweimal pro Woche gibt es geführte Abendrundgänge.", "keyPoints": ["Der Garten ist werktags bis 21 Uhr geöffnet.", "Zweimal pro Woche gibt es geführte Abendrundgänge.", "Die Eintrittspreise bleiben gleich."], "caption": "Ein Gartenweg mit Zypressen (Beispielillustration)." },
+    "fa": { "headline": "باغ تاریخی ساعت بازدید را در فصل پاییز تمدید کرد", "standfirst": "بازدیدکنندگان اکنون در روزهای کاری تا ساعت ۹ شب می‌توانند بمانند و هفته‌ای دو بار گشت شبانهٔ راهنمادار برگزار می‌شود.", "keyPoints": ["باغ در روزهای کاری تا ساعت ۹ شب باز است.", "هفته‌ای دو بار گشت شبانهٔ راهنمادار برگزار می‌شود.", "قیمت بلیت تغییری نکرده است."], "caption": "مسیر باغ با درختان سرو (تصویر نمونه)." }
+  }
+]

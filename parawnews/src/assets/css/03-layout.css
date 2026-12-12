@@ -1,0 +1,33 @@
+/* ===== Grid =====
+   mobile  < 600px : 4 columns
+   tablet  600-1023: 8 columns
+   desktop >= 1024 : 12 columns (container max 1240px)
+   Children use .span-* classes; mobile-first, every span defaults to full width. */
+.grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--grid-gap); }
+.grid > * { grid-column: 1 / -1; min-width: 0; }
+@media (min-width: 600px) {
+  .grid { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .md-span-4 { grid-column: span 4; } .md-span-8 { grid-column: span 8; }
+}
+@media (min-width: 1024px) {
+  .grid { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .lg-span-3 { grid-column: span 3; } .lg-span-4 { grid-column: span 4; } .lg-span-5 { grid-column: span 5; }
+  .lg-span-6 { grid-column: span 6; } .lg-span-7 { grid-column: span 7; } .lg-span-8 { grid-column: span 8; }
+  .lg-span-12 { grid-column: span 12; }
+}
+
+.page-main { display: block; padding-block: var(--sp-5) var(--sp-8); }
+.page-main:focus { outline: none; }
+.section { margin-block-start: var(--sp-7); }
+.section--band { background: var(--c-surface-alt); padding-block: var(--sp-7); margin-block-start: var(--sp-7); }
+.page-head { margin-block-end: var(--sp-6); max-width: 48rem; }
+.page-head h1 { font-size: var(--fs-3xl); letter-spacing: -0.01em; }
+.page-head p { color: var(--c-text-muted); font-size: var(--fs-lg); margin-block-start: var(--sp-3); }
+:lang(fa) .page-head h1 { letter-spacing: 0; }
+
+/* card rails: horizontal scroll on mobile, grid on wider screens */
+.rail { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(16rem, 78%); gap: var(--grid-gap);
+  overflow-x: auto; scroll-snap-type: x mandatory; padding-block-end: var(--sp-3); overscroll-behavior-x: contain; }
+.rail > * { scroll-snap-align: start; }
+@media (min-width: 600px) { .rail { grid-auto-columns: minmax(16rem, 45%); } }
+@media (min-width: 1024px) { .rail { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: visible; } }

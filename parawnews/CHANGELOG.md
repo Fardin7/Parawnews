@@ -1,0 +1,41 @@
+# Changelog
+
+A record of every decision, newest first. "Why" is noted so another developer can take the project over.
+
+## v0.1.1 – 2026-11-12: topic illustrations
+- The abstract placeholder images were replaced with **19 hand-crafted editorial illustrations**, one per story, each matching its caption: caravanserai library, cathedral concert, poetry stage, committee room, council budget, step-free polling station, freight terminal, citrus orchard, coworking office, handball, family run, wrestling academy, e-book app, school air sensor, cycling in the rain, bazaar bus line, river tree planting, Persian garden and power outage.
+- *Why not stock photos:* this session's network allowlist blocks open-licence image sources (Openverse, Wikimedia). Illustrations also avoid licence, attribution and real-person issues, and they're tiny SVGs (about 3–55 KB).
+- Each image still carries a "SAMPLE IMAGE" label, as the brief requires. Generator: `tools/make-illustrations.mjs`, which replaces `make-placeholders.mjs`.
+
+## v0.1.0 – 2026-11-12: first front-end prototype
+
+### Process
+- Hedi chose to **build all pages now and include both homepage options**, instead of the strict staging in the brief. The homepage choice is still open, and both are live.
+- Hedi chose a **self-contained SVG map** for the prototype. The real library is still open (SPEC §9).
+- Delivery is a zip with run instructions.
+
+### Architecture
+- Plain HTML, CSS and JS, plus a zero-dependency Node generator (`build.mjs`). *Why:* the brief keeps the framework choice open, and templates written once per page meet "build each page once" without committing to a framework.
+- One folder per language (`/en`, `/de`, `/fa`) with `hreflang`. Static HTML per language.
+- CSS is split into numbered files and concatenated at build time, with no build tool.
+- JS is progressive enhancement only. Every page and link works without JS.
+
+### Design system
+- Brand red `#C8102E` is used as an accent only. Errors use burnt orange `#A53A08`, and breaking news uses a dark bar with an amber label. *Why:* the brief says to keep red away from errors and alerts.
+- The focus ring is blue `#1F5BD8`, so it's visible on red buttons and distinct from the brand.
+- Fonts: Inter, Source Serif 4 and Vazirmatn, all self-hosted. *Why:* privacy (no third-party font requests) and good Persian rendering.
+- The grid is 4/8/12 columns, with breakpoints at 600 and 1024 px, on a 4 px spacing scale.
+
+### Components and pages
+- Homepage A (lead + compact map), Homepage B (news-first + map band), the breaking state, the breaking article, the article (18 samples, one with a correction note), all sections, the full map with a list alternative, 6 place pages, About, Contact, Search (sample), Sign-in (design only), Privacy (placeholder) and the style guide.
+- The breaking ticker renders only when an editor confirmation is present in the data. It doesn't scroll.
+- The key-points box always comes first and is labelled "Written by the journalist". There's room for the phase-two AI draft.
+- Ad and paywall slots are in the markup but hidden. `?slots=1` reveals them.
+
+### QA fixes
+- Form validation no longer runs on the first blur. Inserting the error message moved the submit button mid-click and swallowed the click.
+- In the error state the select keeps its chevron (`background` was changed to `background-color`).
+- The prototype banner moved into an `aside` landmark, and the map panel got a unique accessible name (axe `region` and `landmark-unique`).
+- Persian timestamps use "به وقت تهران" instead of ICU's "(+۰۳:۳۰ گرینویچ)".
+- Map labels: Kermanshah's label sits on the left so it doesn't collide with Tehran's marker.
+- The logo mark no longer shrinks in the mobile header (`flex: none`).

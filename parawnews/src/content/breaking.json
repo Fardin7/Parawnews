@@ -1,0 +1,46 @@
+{
+  "id": "b1", "section": "local", "place": "cologne", "author": "a2",
+  "published": "2026-11-12T10:42:00Z",
+  "confirmedBy": "Duty editor (sample)", "confirmedAt": "2026-11-12T10:47:00Z",
+  "en": {
+    "label": "Power outage affects parts of the city; utility says repairs under way",
+    "headline": "Power outage affects several districts; utility says repairs are under way",
+    "standfirst": "Around 20,000 households are without electricity. Trams on two lines are running a replacement bus service.",
+    "keyPoints": ["Around 20,000 households in several districts have no power.", "The utility expects most supply to return within three hours.", "Two tram lines are replaced by buses for now."],
+    "caption": "Sample illustration for a developing story.",
+    "updates": [
+      { "t": "2026-11-12T11:20:00Z", "text": "The utility says power is back for about half of the affected households." },
+      { "t": "2026-11-12T11:02:00Z", "text": "The transport company confirms replacement buses on two tram lines." },
+      { "t": "2026-11-12T10:42:00Z", "text": "First reports of a power outage in several districts, confirmed by the utility." }
+    ]
+  },
+  "de": {
+    "label": "Stromausfall in Teilen der Stadt – Versorger: Reparaturen laufen",
+    "headline": "Stromausfall in mehreren Stadtteilen – Versorger: Reparaturen laufen",
+    "standfirst": "Rund 20.000 Haushalte sind ohne Strom. Auf zwei Straßenbahnlinien fahren Ersatzbusse.",
+    "keyPoints": ["Rund 20.000 Haushalte in mehreren Stadtteilen sind ohne Strom.", "Der Versorger rechnet damit, dass der Großteil binnen drei Stunden wieder versorgt ist.", "Zwei Straßenbahnlinien werden vorerst durch Busse ersetzt."],
+    "caption": "Beispielillustration für eine laufende Meldung.",
+    "updates": [
+      { "t": "2026-11-12T11:20:00Z", "text": "Laut Versorger hat etwa die Hälfte der betroffenen Haushalte wieder Strom." },
+      { "t": "2026-11-12T11:02:00Z", "text": "Das Verkehrsunternehmen bestätigt Ersatzbusse auf zwei Straßenbahnlinien." },
+      { "t": "2026-11-12T10:42:00Z", "text": "Erste Meldungen über einen Stromausfall in mehreren Stadtteilen, vom Versorger bestätigt." }
+    ]
+  },
+  "fa": {
+    "label": "قطعی برق در بخش‌هایی از شهر؛ شرکت برق: تعمیرات در جریان است",
+    "headline": "قطعی برق در چند منطقهٔ شهر؛ شرکت برق می‌گوید تعمیرات در جریان است",
+    "standfirst": "حدود ۲۰ هزار خانوار بدون برق‌اند. در دو خط تراموا اتوبوس جایگزین فعال شده است.",
+    "keyPoints": ["حدود ۲۰ هزار خانوار در چند منطقه برق ندارند.", "شرکت برق انتظار دارد بیشتر مشترکان ظرف سه ساعت دوباره برق داشته باشند.", "فعلاً دو خط تراموا با اتوبوس جایگزین شده است."],
+    "caption": "تصویر نمونه برای خبری در حال تکمیل.",
+    "updates": [
+      { "t": "2026-11-12T11:20:00Z", "text": "شرکت برق می‌گوید برق حدود نیمی از خانوارهای آسیب‌دیده وصل شده است." },
+      { "t": "2026-11-12T11:02:00Z", "text": "شرکت حمل‌ونقل اتوبوس‌های جایگزین را در دو خط تراموا تأیید کرد." },
+      { "t": "2026-11-12T10:42:00Z", "text": "نخستین گزارش‌ها از قطعی برق در چند منطقه، با تأیید شرکت برق." }
+    ]
+  },
+  "sources": [
+    { "en": "Statement from the city utility, 10:40 (sample)", "de": "Mitteilung der Stadtwerke, 10:40 Uhr (Beispiel)", "fa": "اطلاعیهٔ شرکت برق شهر، ساعت ۱۰:۴۰ (نمونه)" },
+    { "en": "Transport company service update, 11:00 (sample)", "de": "Betriebsmeldung des Verkehrsunternehmens, 11:00 Uhr (Beispiel)", "fa": "اطلاعیهٔ شرکت حمل‌ونقل، ساعت ۱۱:۰۰ (نمونه)" },
+    { "en": "ParawNews reporter on site (sample)", "de": "ParawNews-Reporterin vor Ort (Beispiel)", "fa": "خبرنگار ParawNews در محل (نمونه)" }
+  ]
+}

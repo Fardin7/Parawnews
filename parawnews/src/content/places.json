@@ -1,0 +1,105 @@
+[
+  {
+    "id": "berlin",
+    "lat": 52.52,
+    "lon": 13.4,
+    "name": {
+      "en": "Berlin",
+      "de": "Berlin",
+      "fa": "برلین"
+    },
+    "region": {
+      "en": "Germany",
+      "de": "Deutschland",
+      "fa": "آلمان"
+    },
+    "x": 22.94,
+    "y": 17.28
+  },
+  {
+    "id": "cologne",
+    "lat": 50.94,
+    "lon": 6.96,
+    "name": {
+      "en": "Cologne",
+      "de": "Köln",
+      "fa": "کلن"
+    },
+    "region": {
+      "en": "Germany",
+      "de": "Deutschland",
+      "fa": "آلمان"
+    },
+    "x": 13.58,
+    "y": 22.99
+  },
+  {
+    "id": "munich",
+    "lat": 48.14,
+    "lon": 11.58,
+    "name": {
+      "en": "Munich",
+      "de": "München",
+      "fa": "مونیخ"
+    },
+    "region": {
+      "en": "Germany",
+      "de": "Deutschland",
+      "fa": "آلمان"
+    },
+    "x": 20.3,
+    "y": 32.65
+  },
+  {
+    "id": "kermanshah",
+    "lat": 34.31,
+    "lon": 47.07,
+    "name": {
+      "en": "Kermanshah",
+      "de": "Kermanschah",
+      "fa": "کرمانشاه"
+    },
+    "region": {
+      "en": "Iran",
+      "de": "Iran",
+      "fa": "ایران"
+    },
+    "x": 71.92,
+    "y": 74.06,
+    "labelSide": "start"
+  },
+  {
+    "id": "tehran",
+    "lat": 35.69,
+    "lon": 51.39,
+    "name": {
+      "en": "Tehran",
+      "de": "Teheran",
+      "fa": "تهران"
+    },
+    "region": {
+      "en": "Iran",
+      "de": "Iran",
+      "fa": "ایران"
+    },
+    "x": 78.21,
+    "y": 70.29
+  },
+  {
+    "id": "shiraz",
+    "lat": 29.59,
+    "lon": 52.58,
+    "name": {
+      "en": "Shiraz",
+      "de": "Schiras",
+      "fa": "شیراز"
+    },
+    "region": {
+      "en": "Iran",
+      "de": "Iran",
+      "fa": "ایران"
+    },
+    "x": 79.94,
+    "y": 86.51
+  }
+]

@@ -1,0 +1,14 @@
+[
+  { "id": "politics", "name": { "en": "Politics", "de": "Politik", "fa": "سیاست" },
+    "desc": { "en": "Parliaments, city halls and the decisions that shape public life, reported without spin.", "de": "Parlamente, Rathäuser und Entscheidungen, die das öffentliche Leben prägen – sachlich berichtet.", "fa": "پارلمان‌ها، شوراهای شهر و تصمیم‌هایی که زندگی عمومی را شکل می‌دهند؛ بی‌طرفانه و دقیق." } },
+  { "id": "economy", "name": { "en": "Economy", "de": "Wirtschaft", "fa": "اقتصاد" },
+    "desc": { "en": "Jobs, prices, businesses and trade, explained with the numbers that matter to households.", "de": "Arbeit, Preise, Unternehmen und Handel – erklärt mit den Zahlen, die für Haushalte zählen.", "fa": "اشتغال، قیمت‌ها، کسب‌وکار و تجارت؛ با اعدادی که برای خانواده‌ها مهم است." } },
+  { "id": "culture", "name": { "en": "Culture", "de": "Kultur", "fa": "فرهنگ" },
+    "desc": { "en": "Books, music, heritage and the arts, from local stages to international festivals.", "de": "Bücher, Musik, Kulturerbe und Kunst – von lokalen Bühnen bis zu internationalen Festivals.", "fa": "کتاب، موسیقی، میراث فرهنگی و هنر؛ از صحنه‌های محلی تا جشنواره‌های بین‌المللی." } },
+  { "id": "sports", "name": { "en": "Sports", "de": "Sport", "fa": "ورزش" },
+    "desc": { "en": "Results, clubs and athletes, with room for grassroots and women's sport.", "de": "Ergebnisse, Vereine und Athletinnen und Athleten – mit Platz für Breiten- und Frauensport.", "fa": "نتایج، باشگاه‌ها و ورزشکاران؛ با توجه ویژه به ورزش همگانی و ورزش بانوان." } },
+  { "id": "tech", "name": { "en": "Tech", "de": "Technik", "fa": "فناوری" },
+    "desc": { "en": "Science and technology that changes daily life, without the hype.", "de": "Wissenschaft und Technik, die den Alltag verändern – ohne Hype.", "fa": "علم و فناوری‌ای که زندگی روزمره را تغییر می‌دهد؛ بدون اغراق." } },
+  { "id": "local", "name": { "en": "Local & Regional", "de": "Lokales & Regionales", "fa": "محلی و منطقه‌ای" },
+    "desc": { "en": "Neighbourhoods, transport and services in the cities and regions we cover.", "de": "Stadtviertel, Verkehr und Dienstleistungen in den Städten und Regionen, über die wir berichten.", "fa": "محله‌ها، حمل‌ونقل و خدمات شهری در شهرها و مناطقی که پوشش می‌دهیم." } }
+]
