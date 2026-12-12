@@ -116,7 +116,7 @@ test('Autosave writes without creating a version; recovery copy is offered after
 
   // "crash": type, wait for the recovery copy, then reload before autosave runs
   await page.fill('#ed-headline', 'متن نجات‌یافته پس از قطع برق');
-  await page.waitForFunction(() => localStorage.getItem('pn.admin.recovery.d1'));
+  await page.waitForFunction(() => localStorage.getItem('pn.admin.recovery.a1.d1'));
   await page.evaluate(() => { window.onbeforeunload = null; });
   page.on('dialog', (d) => d.accept());
   await page.reload();

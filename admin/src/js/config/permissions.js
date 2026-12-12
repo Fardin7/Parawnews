@@ -42,6 +42,7 @@ export const PERMISSIONS = Object.freeze({
   'audit.view':          [E, C, A],
   'settings.manage':     [A],
   'record.hardDelete':   [A],          // never offered on normal screens
+  'source.confidential.view': [E, C], // plus the story's own author; NOT administrators (they run accounts, not stories)
 });
 
 /** All permissions a role holds (what GET /auth/me returns as `permissions`). */
@@ -68,6 +69,12 @@ export function canEditArticle(user, article) {
   if (article.status === 'published') return can(user, 'article.correct');
   if (can(user, 'article.edit.any')) return true;
   return can(user, 'article.edit.own') && article.authorId === user.id && OWN_EDITABLE.includes(article.status);
+}
+
+/** Confidential sources (names + notes) are shown only to editors, the chief editor and the story's author. */
+export function canSeeConfidential(user, article) {
+  if (!user || !article) return false;
+  return can(user, 'source.confidential.view') || (can(user, 'article.view.own') && article.authorId === user.id);
 }
 
 /** Approving a language version needs the role AND native-reviewer status for that language. */

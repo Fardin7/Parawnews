@@ -11,10 +11,12 @@ import { LIMITS, validateTranslation } from '../domain/article-rules.js';
 import { translationActions, isLive, liveLanguages, WF_LIMITS, checkCorrectionNote } from '../domain/workflow.js';
 import { statusBadge, langChip, notConnected, toast, announce } from '../ui/components.js';
 import { state, person } from '../state.js';
+import { writeRecovery, readRecovery, removeRecovery } from '../editor/recovery.js';
 import { api } from '../api/index.js';
 
 export const LANG_DIR = { fa: 'rtl', en: 'ltr', de: 'ltr' };
-const RECOVERY = (id, lang) => `pn.admin.recovery.${id}.${lang}`;
+const recKey = (id, lang) => `${id}.${lang}`;
+const dropRecovery = (id, lang) => removeRecovery(localStorage, state.me?.id, recKey(id, lang));
 let ctx = null;
 export const isActive = () => Boolean(ctx);
 
@@ -112,9 +114,10 @@ export async function render(main, { id, lang }) {
   if (window.matchMedia('(min-width: 1024px)').matches) $('#tr-src-details').open = true;
   wireFields(main);
 
+  const mine = ctx;
   const mod = await import('../editor/editor.js');
-  if (ctx?.id !== id || ctx.lang !== lang) return undefined;
-  const surface = $('#tr-surface');
+  const surface = $('#tr-surface', main);
+  if (ctx !== mine || !main.isConnected || !surface) return undefined; // stale render
   surface.innerHTML = '';
   surface.removeAttribute('data-loading');
   ctx.ed = mod.createArticleEditor(surface, {
@@ -141,6 +144,17 @@ function cleanup() {
   ctx = null;
 }
 function beforeUnload(e) { if (ctx?.dirty) { e.preventDefault(); e.returnValue = ''; } }
+
+/** Last save before signing out (phase 6). true = nothing unsaved is left; false = the caller must not sign out
+ *  silently (a pending correction needs its note, a conflict needs a reload, or the server save failed). */
+export async function flush() {
+  const c = ctx;
+  if (!c || !c.editable) return true;
+  for (let i = 0; i < 100 && c.saving; i++) await new Promise((r) => setTimeout(r, 50));
+  if (!c.dirty) return true;
+  if (c.correction || c.stopped) return false;
+  return (await save({ autosave: true })) && !c.dirty;
+}
 
 // ---------------------------------------------------------------- notices + buttons
 const TR_BUTTONS = { request_review: ['tr.requestReview', 'primary'], approve: ['tr.approve', 'primary'], send_back: ['tr.sendBack', 'secondary'] };
@@ -216,7 +230,7 @@ function markDirty() {
   const snap = collect();
   ctx.dirty = JSON.stringify(snap) !== ctx.baseline;
   if (ctx.dirty) {
-    localStorage.setItem(RECOVERY(ctx.id, ctx.lang), JSON.stringify({ at: new Date().toISOString(), rev: ctx.rev, snap }));
+    writeRecovery(localStorage, state.me?.id, recKey(ctx.id, ctx.lang), { at: new Date().toISOString(), rev: ctx.rev, snap });
     setStatus(t('ed.unsaved'));
   }
 }
@@ -242,7 +256,7 @@ export async function save({ autosave = false, correctionNote } = {}) {
     c.tr = res;
     c.baseline = JSON.stringify(snap);
     c.dirty = JSON.stringify(collect()) !== c.baseline;
-    if (!c.dirty) localStorage.removeItem(RECOVERY(c.id, c.lang));
+    if (!c.dirty) dropRecovery(c.id, c.lang);
     setStatus(c.dirty ? t('ed.unsaved') : null, c.dirty ? '' : 'ok');
     if (!autosave) announce(t('ed.saved', { time: fmtDateTime(res.updatedAt) }));
     if (res.status !== before && !correctionNote) toast(t('tr.backToDraft', { lang: t(`lang.${c.lang}`) }), 'info');
@@ -260,19 +274,17 @@ export async function save({ autosave = false, correctionNote } = {}) {
 }
 
 function offerRecovery() {
-  const raw_ = localStorage.getItem(RECOVERY(ctx.id, ctx.lang));
-  if (!raw_) return;
-  let rec;
-  try { rec = JSON.parse(raw_); } catch { localStorage.removeItem(RECOVERY(ctx.id, ctx.lang)); return; }
-  if (JSON.stringify(rec.snap) === ctx.baseline) { localStorage.removeItem(RECOVERY(ctx.id, ctx.lang)); return; }
+  const rec = readRecovery(localStorage, state.me?.id, recKey(ctx.id, ctx.lang));
+  if (!rec?.snap) return;
+  if (JSON.stringify(rec.snap) === ctx.baseline) { dropRecovery(ctx.id, ctx.lang); return; }
   renderDom($('#ed-recovery'), html`<div class="notice notice--warn recovery" role="alert">${icon('history')}<div><strong>${t('ed.recoveryTitle')}</strong>
     <p>${t('ed.recoveryBody', { time: fmtDateTime(rec.at) })}</p>
     <div class="side-actions"><button type="button" class="btn btn--primary btn--sm" data-action="tr-restore">${t('ed.restore')}</button>
     <button type="button" class="btn btn--ghost btn--sm" data-action="tr-discard">${t('ed.discard')}</button></div></div></div>`);
 }
 export function restoreRecovery() {
-  const rec = JSON.parse(localStorage.getItem(RECOVERY(ctx.id, ctx.lang)) || 'null');
-  if (!rec) return;
+  const rec = readRecovery(localStorage, state.me?.id, recKey(ctx.id, ctx.lang));
+  if (!rec?.snap) return;
   const s = rec.snap;
   $('#tr-headline').value = s.headline;
   ctx.ed?.load({ keyPoints: s.keyPoints, bodyHtml: s.bodyHtml });
@@ -283,7 +295,7 @@ export function restoreRecovery() {
   toast(t('ed.restored'), 'success');
 }
 export function discardRecovery() {
-  localStorage.removeItem(RECOVERY(ctx.id, ctx.lang));
+  dropRecovery(ctx.id, ctx.lang);
   renderDom($('#ed-recovery'), html``);
 }
 
@@ -355,7 +367,7 @@ async function transition(req, onFieldError) {
     toast(t(key) === key ? t('err.generic') : t(key), 'info');
     return false;
   }
-  localStorage.removeItem(RECOVERY(c.id, c.lang));
+  dropRecovery(c.id, c.lang);
   toast(t(`tr.done.${req.action}`, { lang: t(`lang.${c.lang}`) }), 'success');
   window.dispatchEvent(new HashChangeEvent('hashchange'));
   return true;

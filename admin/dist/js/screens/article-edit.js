@@ -5,7 +5,7 @@
 //   confirms the save; on reopen the editor offers to restore it.
 import { html, icon, render, $, $$ } from '../ui/dom.js';
 import { t, nameOf, fmtDateTime, fmtNum, getLang } from '../i18n/index.js';
-import { can, canEditArticle } from '../config/permissions.js';
+import { can, canEditArticle, canSeeConfidential } from '../config/permissions.js';
 import { APP_CONFIG } from '../config/app-config.js';
 import { validateForReview, LIMITS } from '../domain/article-rules.js';
 import { statusBadge, langChip, notConnected, hint, toast, announce } from '../ui/components.js';
@@ -14,11 +14,13 @@ import { api } from '../api/index.js';
 import { languageTabs } from './article-languages.js';
 import { breakingBox, breakingDialog, onFlagChange } from './article-breaking.js';
 import { liveLanguages } from '../domain/workflow.js';
+import { writeRecovery, readRecovery, removeRecovery, stripConfidential } from '../editor/recovery.js';
 import { actionButtons, statusNotices, isCorrectionMode, workflowDialog, correctionDialog, versionDialog, historyList, openCorrection } from './article-workflow.js';
 
 export const title = () => t('placeholder.editor');
 
-const RECOVERY = (id) => `pn.admin.recovery.${id}`;
+const myId = () => state.me?.id;
+const dropRecovery = (id) => removeRecovery(localStorage, myId(), id);
 let ctx = null; // one editor screen at a time
 export const getEditorCtx = () => ctx;
 
@@ -97,10 +99,10 @@ export async function render_(main, { id }) {
         ${editable ? html`<div class="side-actions"><button type="button" class="btn btn--secondary btn--sm" data-action="ed-pick-lead">${icon('image')}${t('side.leadPick')}</button>
         ${notConnected('fileStorage', t('media.upload'), { iconName: 'image', block: true })}</div>` : ''}
       </section>
-      <section class="side-box" id="f-sources" aria-labelledby="conf-h"><h2 id="conf-h">${icon('lock')}${t('side.confidential')}</h2>
+      ${canSeeConfidential(me, article) ? html`<section class="side-box" id="f-sources" aria-labelledby="conf-h"><h2 id="conf-h">${icon('lock')}${t('side.confidential')}</h2>
         <p class="field__hint">${t('side.confidentialHint')}</p><div id="ed-conf"></div>
         ${editable ? html`<button type="button" class="btn btn--ghost btn--sm" data-action="ed-add-conf">${icon('plus')}${t('side.addConfidential')}</button>` : ''}
-      </section>
+      </section>` : ''}
       <section class="side-box" aria-labelledby="lang-h"><h2 id="lang-h">${t('side.languages')}</h2>
         <ul class="lang-status">${article.translations.map((tr) => html`<li>${tr.language === 'fa' ? t('lang.fa') : html`<a href="#/articles/${article.id}/lang/${tr.language}">${t(`lang.${tr.language}`)}</a>`} ${langChip(tr.language, tr.status)}${liveLanguages(article).includes(tr.language) ? html` <span class="live-mark">${t('wf.live')}</span>` : ''}</li>`)}</ul>
         ${notConnected('aiTranslation', t('side.translate'), { iconName: 'translate', block: true })}
@@ -118,9 +120,11 @@ export async function render_(main, { id }) {
   wireFields(main);
 
   // Lazy-load TipTap only now.
+  const mine = ctx;
   const mod = await import('../editor/editor.js');
-  if (!ctx || ctx.id !== id) return; // navigated away while loading
-  const surface = $('#ed-surface');
+  // Navigated away (or the same story re-rendered) while loading: this render is stale, leave it.
+  const surface = $('#ed-surface', main);
+  if (ctx !== mine || !main.isConnected || !surface) return undefined;
   surface.innerHTML = '';
   surface.removeAttribute('data-loading');
   ctx.ed = mod.createArticleEditor(surface, {
@@ -150,6 +154,17 @@ function cleanup() {
   ctx = null;
 }
 function beforeUnload(e) { if (ctx?.dirty) { e.preventDefault(); e.returnValue = ''; } }
+
+/** Last save before signing out (phase 6). true = nothing unsaved is left; false = the caller must not sign out
+ *  silently (a pending correction needs its note, a conflict needs a reload, or the server save failed). */
+export async function flush() {
+  const c = ctx;
+  if (!c || !c.editable) return true;
+  for (let i = 0; i < 100 && c.saving; i++) await new Promise((r) => setTimeout(r, 50));
+  if (!c.dirty) return true;
+  if (c.correction || c.stopped) return false;
+  return (await save({ autosave: true })) && !c.dirty;
+}
 
 const toLocalInput = (iso) => { if (!iso) return ''; const d = new Date(iso); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 
@@ -278,6 +293,7 @@ function renderLead() {
     ${ctx.editable ? html`<button type="button" class="btn btn--ghost btn--sm" data-action="ed-remove-lead">${t('side.leadRemove')}</button>` : ''}` : '');
 }
 function renderConfidential() {
+  if (!$('#ed-conf')) return; // not shown to this role
   render($('#ed-conf'), html`${ctx.meta.confidential.map((c, i) => html`<div class="conf" data-conf="${i}">
     <div class="field"><label class="field__label" for="conf-l-${i}">${t('side.confLabel')}</label><input class="input" id="conf-l-${i}" data-conf-field="label" value="${c.label}" dir="auto" ${ctx.editable ? '' : html`readonly`}></div>
     <div class="field"><label class="field__label" for="conf-n-${i}">${t('side.confNote')}</label><textarea class="textarea" id="conf-n-${i}" data-conf-field="note" rows="2" dir="auto" ${ctx.editable ? '' : html`readonly`}>${c.note}</textarea></div>
@@ -339,8 +355,9 @@ function markDirty() {
   clearTimeout(ctx.recTimer);
   ctx.recTimer = setTimeout(() => {
     if (!ctx) return;
-    if (ctx.dirty) localStorage.setItem(RECOVERY(ctx.id), JSON.stringify({ savedAt: new Date().toISOString(), baseRevision: ctx.rev, data: snapshot }));
-    else localStorage.removeItem(RECOVERY(ctx.id));
+    // Confidential sources are left out on purpose: they never sit in browser storage.
+    if (ctx.dirty) writeRecovery(localStorage, myId(), ctx.id, { savedAt: new Date().toISOString(), baseRevision: ctx.rev, data: stripConfidential(snapshot) });
+    else dropRecovery(ctx.id);
   }, 600);
 }
 
@@ -370,7 +387,7 @@ export async function save({ autosave = false, correctionNote } = {}) {
     ctx.article = a;
     ctx.baseline = JSON.stringify(snap);
     ctx.dirty = JSON.stringify(collect()) !== ctx.baseline; // typing during the save keeps it dirty
-    if (!ctx.dirty) localStorage.removeItem(RECOVERY(ctx.id));
+    if (!ctx.dirty) dropRecovery(ctx.id);
     setStatus(ctx.dirty ? t('ed.unsaved') : null, ctx.dirty ? '' : 'ok');
     if (!autosave) announce(t('ed.saved', { time: fmtDateTime(a.updatedAt) }));
     refreshHistory();
@@ -452,7 +469,7 @@ export async function submitForReview() {
   try {
     await api.transitionArticle(ctx.id, { action: 'submit' }, { revision: ctx.rev });
     ctx.dirty = false;
-    localStorage.removeItem(RECOVERY(ctx.id));
+    dropRecovery(ctx.id);
     toast(t('ed.submitted'), 'success');
     location.hash = '#/dashboard';
   } catch (e) {
@@ -463,28 +480,26 @@ export async function submitForReview() {
 
 // ---------------------------------------------------------------- crash recovery
 function offerRecovery() {
-  let rec = null;
-  try { rec = JSON.parse(localStorage.getItem(RECOVERY(ctx.id)) || 'null'); } catch { rec = null; }
+  const rec = readRecovery(localStorage, myId(), ctx.id);
   if (!rec?.data) return;
-  if (JSON.stringify(rec.data) === ctx.baseline) { localStorage.removeItem(RECOVERY(ctx.id)); return; }
+  if (JSON.stringify(rec.data) === JSON.stringify(stripConfidential(JSON.parse(ctx.baseline)))) { dropRecovery(ctx.id); return; }
   render($('#ed-recovery'), html`<div class="notice notice--warn recovery" role="alert">${icon('history')}<div><strong>${t('ed.recoveryTitle')}</strong>
     <p>${t('ed.recoveryBody', { time: fmtDateTime(rec.savedAt) })}</p>
     <div class="side-actions"><button type="button" class="btn btn--primary btn--sm" data-action="ed-restore">${t('ed.restore')}</button>
     <button type="button" class="btn btn--ghost btn--sm" data-action="ed-discard">${t('ed.discard')}</button></div></div></div>`);
 }
 export function restoreRecovery() {
-  const rec = JSON.parse(localStorage.getItem(RECOVERY(ctx.id)) || 'null');
-  if (!rec) return;
+  const rec = readRecovery(localStorage, myId(), ctx.id);
+  if (!rec?.data) return;
   const { text, meta } = rec.data;
   $('#ed-headline').value = text.headline;
   ctx.ed.load({ keyPoints: text.keyPoints, bodyHtml: text.bodyHtml, sources: meta.sources.filter((s) => !s.confidential).map((s) => ({ label: s.label.fa, url: s.url })) });
   Object.assign(ctx.meta, {
-    sectionIds: meta.sectionIds, placeId: meta.place?.placeId || '', bylineHidden: meta.bylineHidden, isBreaking: meta.isBreaking, deadline: meta.deadline || '',
-    leadId: meta.images[0]?.mediaId || '', confidential: meta.sources.filter((s) => s.confidential).map((s) => ({ id: s.id, label: s.label.fa, note: s.note || '' })),
+    sectionIds: meta.sectionIds, placeId: meta.place?.placeId || '', bylineHidden: meta.bylineHidden, deadline: meta.deadline || '',
+    leadId: meta.images[0]?.mediaId || '', // confidential sources: kept as saved on the server (never in the copy)
   });
   $('#ed-sec1').value = ctx.meta.sectionIds[0] || ''; $('#ed-sec2').value = ctx.meta.sectionIds[1] || ''; $('#ed-place').value = ctx.meta.placeId;
   const by = $('[data-meta="byline"]'); if (by) by.checked = ctx.meta.bylineHidden;
-  const br = $('[data-meta="breaking"]'); if (br) br.checked = ctx.meta.isBreaking;
   $('#ed-deadline').value = toLocalInput(ctx.meta.deadline);
   renderCoords(); renderLead(); renderConfidential();
   $('#ed-recovery').innerHTML = '';
@@ -492,7 +507,7 @@ export function restoreRecovery() {
   toast(t('ed.restored'), 'success');
   $('#ed-headline').focus();
 }
-export function discardRecovery() { localStorage.removeItem(RECOVERY(ctx.id)); $('#ed-recovery').innerHTML = ''; $('#ed-headline').focus(); }
+export function discardRecovery() { dropRecovery(ctx.id); $('#ed-recovery').innerHTML = ''; $('#ed-headline').focus(); }
 
 /** Preview shows the saved text: save pending edits first (a pending correction is not saved silently). */
 export async function openPreview() {

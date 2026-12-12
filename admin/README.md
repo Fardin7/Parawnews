@@ -1,7 +1,14 @@
 # ParawNews admin panel (editor CMS), front end
 
 The newsroom panel where reporters write, editors review and the chief editor confirms. Persian first (RTL), English UI too.
-**Status: v0.5.0, phase 5 of 6 (breaking lane, media library, sections, users, preview).** See [CHANGELOG](CHANGELOG.md) and the phase plan below.
+**Status: v0.6.0, all 6 phases built: the first complete version of the panel front end (mock back end).** See
+[CHANGELOG](CHANGELOG.md), the phase plan below and the handover documents:
+
+- [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md): each acceptance criterion of the brief and the test that proves it
+- [docs/SECURITY.md](docs/SECURITY.md): security controls, what is built and what must be server-side (for Elena)
+- [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md): WCAG 2.2 AA checklist
+- [docs/OPEN-QUESTIONS.md](docs/OPEN-QUESTIONS.md): open questions and the defaults used meanwhile
+- [docs/adr/](docs/adr/): decisions (0001–0006), [LICENSES.md](LICENSES.md): third-party code
 
 ## Run it locally
 
@@ -12,7 +19,7 @@ cd admin
 node build.mjs                        # -> admin/dist  ("built N files")
 python -m http.server 8081 -d dist    # open http://localhost:8081
 npm test                              # unit tests (node:test, no install needed)
-npm run test:browser                  # browser tests (needs Playwright + Chromium, see below)
+npm run test:browser                  # browser tests (needs Playwright + Chromium, and axe-core for the a11y sweep)
 ```
 
 Windows: `cd admin; node build.mjs; python -m http.server 8081 -d dist; start http://localhost:8081`
@@ -36,11 +43,13 @@ node build.mjs
 
 ### Browser tests
 
-`test/browser/*.test.mjs` drive Chromium with Playwright (paste from Word / Google Docs, ZWNJ and Persian punctuation,
-mixed-direction paragraphs, autosave + crash recovery, reporter create → submit, reporter scoping).
-Playwright is **not** an npm dependency here; install it once where the registry is reachable:
-`npm i -g playwright && npx playwright install chromium` (set `NODE_PATH` to the global `node_modules` if needed).
-Without Playwright the browser tests are reported as skipped.
+`test/browser/*.test.mjs` drive Chromium with Playwright: editor (paste from Word / Google Docs, ZWNJ and Persian
+punctuation, mixed-direction text, autosave + crash recovery), workflow, languages, phase 5 screens, **e2e** (the full
+newsroom journey across four roles, menus per role, "Not connected yet" controls, sign-out and idle sign-out,
+confidential sources, no request to another host) and **a11y** (axe-core on 148 views + keyboard-only use).
+Playwright and axe-core are **not** npm dependencies here; install them once where the registry is reachable:
+`npm i -g playwright axe-core && npx playwright install chromium` (set `NODE_PATH` to the global `node_modules` if
+needed). Without them the browser tests (or only the axe sweep) are reported as skipped.
 
 ## How it is built
 
@@ -62,15 +71,17 @@ admin/
     errors.js               RFC 9457 problem details (matches ASP.NET Core ProblemDetails)
   src/js/i18n/              fa.js (default), en.js, formatters (Solar Hijri dates for Persian via Intl)
   src/js/ui/                dom.js (escape-by-default templates, icons), components.js, shell.js
-  src/js/screens/           login, dashboard, articles (list), article-new, article-edit (editor), settings, placeholder
+  src/js/screens/           login, dashboard, articles (list), article-new, article-edit (editor), article-workflow,
+                            article-languages, article-breaking, article-preview, media, sections, users, settings
+  src/js/preview/           frame.js (runs in preview.html with the public templates), preview-model.js (pure)
   src/js/editor/            editor.js (TipTap setup, lazy-loaded), nodes.js (Key points, Sources, Figure, caret guard),
                             paste.js (Word/Docs/web clean-up), sanitize.js (DOMPurify + shared allow-list),
-                            doc-model.js (editor document <-> API fields, pure)
-  src/js/domain/            article-rules.js (review readiness, limits, diff summaries; pure, shared with the mock)
+                            doc-model.js (editor document <-> API fields, pure), recovery.js (per-user crash copies)
+  src/js/domain/            pure rules shared by screens and mock: article-rules, workflow, breaking, media-rules, accounts
   src/vendor/               editor-vendor.js: TipTap core + StarterKit + Placeholder + DOMPurify (built by npm run vendor)
   scripts/                  bundle-vendor.mjs, vendor-entry.js
   test/                     node:test unit tests; browser/ Playwright tests; fixtures/ (Word + Google Docs paste HTML)
-  docs/adr/                 architecture decision records
+  docs/                     ACCEPTANCE, SECURITY, ACCESSIBILITY, OPEN-QUESTIONS, adr/ (architecture decisions)
 ```
 
 Shared with the public site: `../shared/css/01-tokens.css`, `../shared/fonts/`, `../shared/sanitize-policy.json`.
@@ -81,8 +92,10 @@ API contract: `../contracts/openapi.yaml`.
 - All data lives in this browser's `localStorage` under `pn.admin.db.v1`; the session in `sessionStorage` (`pn.admin.session`).
 - It behaves like the server will: checks the session on every call (401), checks the permission matrix (403), hides other
   reporters' articles (404), validates input (400 with field errors), checks revisions (412) and writes the audit log.
-- Unfinished integrations answer **501 `not_connected`**; contract operations planned for later phases answer
-  **501 `not_in_mock_yet`**. Nothing pretends to succeed.
+- Unfinished integrations answer **501 `not_connected`**. Nothing pretends to succeed. Changing feature flags through the API answers
+  **501 `not_in_mock_yet`** (flags live in `feature-flags.js` in this stage). If the browser storage is full
+  it answers **507 `storage_full`** and the change is not kept (mock only).
+- Confidential sources are returned only to editors, the chief editor and the story's author, as the real API must do.
 - Nothing is sent over the network. To switch to a real back end later: implement `contracts/openapi.yaml` in .NET,
   finish `http-adapter.js`, set `apiMode: 'http'` in `app-config.js`. No screen changes.
 
@@ -93,7 +106,7 @@ component (`notConnected()` in `ui/components.js`): grey, disabled, labelled **"
 It stays keyboard-focusable so the tooltip is reachable; Escape closes the tooltip.
 
 To enable a feature once its back end exists: set `enabled: true` in `feature-flags.js` (or serve it from
-`GET /feature-flags`). For local experiments only: `localStorage.setItem('pn.admin.flags', '{"aiTranslation":true}')`.
+`GET /feature-flags`). For local experiments only (mock mode): `localStorage.setItem('pn.admin.flags', '{"aiTranslation":true}')`.
 
 | Flag | Where it shows today |
 |---|---|
@@ -114,7 +127,7 @@ To enable a feature once its back end exists: set `enabled: true` in `feature-fl
 | Reporter | Neda Karimi, Arash Rostami | Dashboard (own drafts, sent back, overdue), Articles (own), Media |
 | Editor | Lena Hoffmann (reviews DE, EN), Jonas Weber (DE, EN) | + review queue, scheduled, breaking, Sections, Audit log |
 | Chief editor | Maria (FA, EN) | Everything an editor sees + breaking confirmation, corrections, override |
-| Administrator | System administrator | Users, Sections (activate), Settings (flags), Audit log, hard delete (never on normal screens) |
+| Administrator | System administrator | Users, Sections (activate), Settings (flags), Audit log, hard delete (never on normal screens); no confidential sources |
 
 Permission checks in the browser are UX only. **Real enforcement is server-side, not built yet.**
 
@@ -125,7 +138,20 @@ Permission checks in the browser are UX only. **Real enforcement is server-side,
 3. ✅ Workflow transitions, send back, schedule, unpublish with reason, corrections, version history + restore, audit filters
 4. ✅ Language tabs with per-language status and approval, side-by-side review, disabled Translate button
 5. ✅ Breaking lane with chief confirmation, media library, sections, users, preview with the public templates
-6. Playwright tests (RTL, paste, end-to-end), accessibility checklist, security notes, licence list
+6. ✅ Hardening (sign-out, recovery copies, idle sign-out, confidential sources, error handling), end-to-end and
+   accessibility tests, security notes, accessibility checklist, acceptance map, licence list
+
+Signing out saves open work first and deletes your unsaved-text copies; after 30 minutes without input the panel signs
+out by itself (`APP_CONFIG.idleMinutes`).
+
+## Verified in phase 6
+
+- `npm test`: 109 unit tests pass (adds recovery copies per user, confidential-source rules and redaction, storage full).
+- `npm run test:browser`: 38 browser tests pass (adds the end-to-end journey, role menus, "Not connected yet" controls,
+  sign-out / idle sign-out, confidential sources, no third-party requests, axe sweep of 148 views, keyboard-only use).
+- axe-core: 0 violations and no sideways scroll on 148 views (login, every screen and dialog of every role; Persian and
+  English; 360 px and 1366 px). Found and fixed: sideways scroll on the phone login page.
+- Redocly lint: contract valid. Public site: rebuild gives no change. Pattern scan: no secrets in the repository.
 
 ## Verified in phase 5
 

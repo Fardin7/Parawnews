@@ -2,6 +2,37 @@
 
 Every decision, newest first, with the reason. Details of the architecture: [ADR 0001](docs/adr/0001-structure-contract-flags.md).
 
+## v0.6.0 – 2026-12-12: phase 6, hardening, end-to-end + accessibility tests, security notes
+
+Architecture: [ADR 0006](docs/adr/0006-hardening-tests-handover.md). First complete version of the panel front end.
+
+### Decisions
+- **Unsaved-text recovery copies belong to one person** (key includes the user id) and **never contain confidential
+  sources**. *Why:* newsroom computers are shared; before, a second account was offered the first person's text.
+- **Signing out saves first, then deletes your recovery copies.** If the save fails (for example a correction still needs
+  its note), signing out stops and says why; the demo role switcher behaves the same. *Why:* the last edits were lost.
+- **Idle sign-out after 30 minutes** without input; open work is saved first; the login page says why.
+- **Confidential sources only for editors, the chief editor and the story's author** (new permission
+  `source.confidential.view`); administrators no longer receive them (also not in version snapshots). *Why:* brief:
+  sources are sensitive; administrators manage accounts, not stories.
+- **Errors are never silent:** a global handler shows a message (or returns to sign-in when the session ended); a full
+  browser storage answers "storage full, change not kept"; the sign-in button cannot be pressed twice.
+- **API client ready for the real back end:** anti-CSRF header on every change, 15-second timeout ("server could not
+  be reached"), no caching, no redirects. Developer flag overrides apply only to the mock.
+- **Phones keep the "Not connected yet" bell** in the top bar (icon only) instead of hiding it. *Why:* Hedi's rule.
+
+### Fixed
+- Login page scrolled sideways on phones (long "Not connected yet" buttons now wrap).
+- Opening the same story twice quickly could leave a console error (stale editor render).
+- The "Signed out" notice could be cleared by a second render of the login page.
+- Removed a leftover from phase 5 in crash recovery (old breaking check box).
+
+### Tests and docs
+- 5 new unit tests (`hardening`), 12 new browser tests: `e2e` (full newsroom journey across four roles mapped to the
+  acceptance criteria, menus per role, every "Not connected yet" control, sign-out, idle sign-out, confidential
+  sources, no request to any other host) and `a11y` (axe-core on 148 views + keyboard-only test).
+- New: `docs/SECURITY.md`, `docs/ACCESSIBILITY.md`, `docs/ACCEPTANCE.md`, ADR 0006. LICENSES lists axe-core.
+
 ## v0.5.0 – 2026-12-12: phase 5, breaking lane, media library, sections, users, preview
 
 Architecture: [ADR 0005](docs/adr/0005-breaking-media-admin-preview.md).

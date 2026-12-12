@@ -1,6 +1,6 @@
 // Boot + hash router + delegated events. Vanilla ES modules, no framework.
 import { $, render, html } from './ui/dom.js';
-import { t } from './i18n/index.js';
+import { t, fmtNum } from './i18n/index.js';
 import { can } from './config/permissions.js';
 import { loadOverrides, applyServerFlags } from './config/feature-flags.js';
 import { state, initLang, changeLang, loadSession, clearSession } from './state.js';
@@ -21,6 +21,8 @@ import * as media from './screens/media.js';
 import * as sections from './screens/sections.js';
 import * as users from './screens/users.js';
 import * as preview from './screens/article-preview.js';
+import { purgeRecovery } from './editor/recovery.js';
+import { APP_CONFIG } from './config/app-config.js';
 
 const root = $('#app');
 
@@ -41,10 +43,12 @@ const ROUTES = [
 
 let loginNotice = null;
 let cleanup = null; // returned by a screen's render(); runs before the next route (editor: stop autosave, flush)
+let current = null; // screen module on display (sign-out asks it to flush unsaved text first)
 
 async function route() {
   if (typeof cleanup === 'function') { try { cleanup(); } catch (e) { console.error(e); } }
   cleanup = null;
+  current = null;
   const [rawPath, query = ''] = (location.hash.replace(/^#/, '') || '/').split('?');
   const path = rawPath || '/';
   if (path === '/login' || !state.me) {
@@ -72,7 +76,7 @@ async function route() {
     else {
       const done = await r.x.screen.render(main, r.x.params ? r.x.params(r.m, query) : {});
       // A newer route may have started while this one awaited data: stop this screen's timers at once.
-      if (main.isConnected) cleanup = done; else if (typeof done === 'function') done();
+      if (main.isConnected) { cleanup = done; current = r.x.screen; } else if (typeof done === 'function') done();
     }
   } catch (e) {
     handleError(e, main);
@@ -86,7 +90,7 @@ function notFound(main, key = 'err.not_found') {
 }
 
 function handleError(e, main) {
-  if (e?.status === 401) { clearSession(); loginNotice = t('login.expired'); location.hash = '#/login'; return; }
+  if (e?.status === 401) { endSession('login.expired'); return; }
   const key = e?.problem?.code ? `err.${e.problem.code}` : 'err.generic';
   render(main, html`<p class="notice notice--error" role="alert">${t(key) === key ? t('err.generic') : t(key)}</p>`);
   console.error(e);
@@ -96,6 +100,48 @@ function focusHeading(main) {
   const h = main && main.querySelector('h1');
   if (h) h.focus({ preventScroll: false });
 }
+
+/** Session ended by the server (401): no save is possible any more; recovery copies stay for the next sign-in. */
+function endSession(noticeKey) {
+  if (typeof cleanup === 'function') { try { cleanup(); } catch { /* ignore */ } }
+  cleanup = null; current = null;
+  clearSession(); loginNotice = t(noticeKey); toLogin();
+}
+/** One login render, so the notice is not consumed by a second route() from the hashchange. */
+function toLogin() { if (location.hash === '#/login') route(); else location.hash = '#/login'; }
+
+/** Sign out (button, role switch, idle timer). Open editors save first. If that fails, a manual sign-out stops and
+ *  says why; the idle sign-out goes ahead but keeps the recovery copy, because losing text is worse. Otherwise the
+ *  user's recovery copies are deleted: newsroom computers are shared. Returns false when it stopped. */
+async function signOut({ noticeKey = 'login.signedOut', idle = false, then = null } = {}) {
+  const uid = state.me?.id;
+  const saved = typeof current?.flush === 'function' ? await current.flush().catch(() => false) : true;
+  if (!saved && !idle) { toast(t('logout.unsaved'), 'info'); return false; }
+  try { await api.logout(); } catch { /* the session may already be gone */ }
+  if (saved) purgeRecovery(localStorage, uid);
+  if (typeof cleanup === 'function') { try { cleanup(); } catch { /* ignore */ } }
+  cleanup = null; current = null;
+  clearSession();
+  if (then) { await then(); return true; }
+  loginNotice = t(noticeKey, { n: fmtNum(APP_CONFIG.idleMinutes) }); toLogin();
+  return true;
+}
+
+// Idle sign-out for shared newsroom computers (front-end courtesy; the real session lifetime is server-side).
+let lastActive = Date.now();
+for (const ev of ['pointerdown', 'keydown', 'input', 'wheel', 'touchstart']) document.addEventListener(ev, () => { lastActive = Date.now(); }, { capture: true, passive: true });
+setInterval(() => {
+  if (state.me && Date.now() - lastActive > APP_CONFIG.idleMinutes * 60000) { lastActive = Date.now(); signOut({ noticeKey: 'login.idle', idle: true }); }
+}, 30000);
+
+// Last line of defence: an error nobody caught must not fail silently (or leave a half-signed-in screen).
+window.addEventListener('unhandledrejection', (ev) => {
+  const e = ev.reason;
+  if (e?.status === 401) { ev.preventDefault(); endSession('login.expired'); return; }
+  const key = e?.problem?.code ? `err.${e.problem.code}` : 'err.generic';
+  toast(t(key) === key ? t('err.generic') : t(key), 'info');
+  console.error(e);
+});
 
 async function signIn(email, password) {
   await api.login({ username: email, password });
@@ -111,7 +157,7 @@ document.addEventListener('click', async (ev) => {
   if (!el) return;
   const a = el.dataset.action;
   if (a === 'ui-lang') { changeLang(el.dataset.lang); route(); }
-  else if (a === 'logout') { await api.logout(); clearSession(); loginNotice = t('login.signedOut'); location.hash = '#/login'; route(); }
+  else if (a === 'logout') await signOut();
   else if (a === 'demo-login') { await signIn(el.dataset.email, 'demo'); location.hash = '#/dashboard'; route(); }
   else if (a === 'dismiss-hint') { dismissHint(el.dataset.hintId); el.closest('.hint')?.remove(); focusHeading($('#main')); }
   else if (a === 'toggle-menu') {
@@ -170,7 +216,9 @@ document.addEventListener('click', (ev) => {
 document.addEventListener('change', async (ev) => {
   const el = ev.target.closest('[data-action="role-switch"]');
   if (!el) return;
-  await signIn(el.value, 'demo');
+  const target = el.value;
+  const ok = await signOut({ then: () => signIn(target, 'demo') });
+  if (!ok) { el.value = [...el.options].find((o) => o.defaultSelected)?.value ?? el.value; return; } // unsaved text: stay
   const name = el.selectedOptions[0].textContent.trim();
   toast(t('proto.switched', { role: t(`role.${state.me.role}`), name: name.split('·')[1]?.trim() || '' }), 'info');
   route();
@@ -203,13 +251,16 @@ document.addEventListener('submit', async (ev) => {
   const { values, errors } = validateLogin(form);
   showLoginErrors(form, errors);
   if (Object.keys(errors).length) return;
+  const btn = form.querySelector('button[type="submit"]');
+  if (btn?.getAttribute('aria-busy') === 'true') return; // no double submit
+  btn?.setAttribute('aria-busy', 'true');
   try {
     await signIn(values.username, values.password);
     location.hash = '#/dashboard';
     route();
   } catch (e) {
     showLoginErrors(form, { form: e?.problem?.code === 'invalid_credentials' ? 'err.invalid_credentials' : 'err.generic' });
-  }
+  } finally { btn?.removeAttribute('aria-busy'); }
 });
 
 // Tooltips: Escape hides an open "Not connected yet" tooltip (WCAG 1.4.13 dismissible).
@@ -226,5 +277,5 @@ document.addEventListener('mouseout', (ev) => { const nc = ev.target.closest?.('
 window.addEventListener('hashchange', route);
 
 initLang();
-loadOverrides(localStorage);
+if (APP_CONFIG.apiMode === 'mock') loadOverrides(localStorage); // dev overrides never apply against a real API
 route();

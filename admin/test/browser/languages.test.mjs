@@ -146,7 +146,7 @@ test('translation autosave makes no version; the recovery copy is offered after 
   assert.equal((await trOf(page, 'd2', 'en')).headline, 'Bread prices in Tehran up 15 percent (sample)');
   assert.equal(await versions(), v0);
   await page.fill('#tr-headline', 'Recovered English headline');
-  await page.waitForFunction(() => localStorage.getItem('pn.admin.recovery.d2.en'));
+  await page.waitForFunction(() => localStorage.getItem('pn.admin.recovery.a2.d2.en'));
   page.on('dialog', (d) => d.accept());
   await page.reload();
   await page.waitForSelector('[data-action="tr-restore"]');

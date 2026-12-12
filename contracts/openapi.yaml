@@ -219,6 +219,7 @@ paths:
       tags: [articles]
       operationId: getArticle
       summary: One article with all language versions
+      description: Confidential sources are removed unless the caller holds source.confidential.view or is the author (see Source.confidential).
       x-permission: article.view.own | article.view.all
       responses:
         '200': { description: OK, headers: { ETag: { schema: { type: string } } }, content: { application/json: { schema: { $ref: '#/components/schemas/Article' } } } }
@@ -700,7 +701,7 @@ components:
         url: { type: string, format: uri, description: 'http(s) only' }
         confidential:
           type: boolean
-          description: Protected source. Shown to editors only, never published, excluded from Publishing.Api.
+          description: 'Protected source. Returned only to holders of source.confidential.view (editors, chief editor) and to the story author; removed from responses (also version snapshots) for everyone else, administrators included. Writes by others keep the stored confidential sources unchanged. Never published, excluded from Publishing.Api, never written to browser storage.'
         note: { type: string, description: 'Internal note, never published' }
     ArticleImage:
       type: object

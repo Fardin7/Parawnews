@@ -37,6 +37,8 @@ export async function start() {
       page.errors = [];
       page.on('console', (m) => { if (m.type() === 'error') page.errors.push(m.text()); });
       page.on('pageerror', (e) => page.errors.push(e.message));
+      page.external = []; // privacy check: the panel must never call another host (no CDN, analytics, fonts, translation)
+      page.on('request', (r) => { const u = r.url(); if (!u.startsWith(base) && !/^(data|blob|about):/.test(u)) page.external.push(u); });
       return page;
     },
     async close() { await browser.close(); server.close(); },

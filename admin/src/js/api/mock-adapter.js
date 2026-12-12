@@ -5,7 +5,7 @@
 // Nothing here talks to the network.
 
 import { ApiError, unauthorized, forbidden, notFound, staleRevision, validation, notConnected, notInMockYet } from './errors.js';
-import { can, canViewArticle, canEditArticle, canApproveTranslation, permissionsFor, ROLES, PERMISSIONS } from '../config/permissions.js';
+import { can, canViewArticle, canEditArticle, canSeeConfidential, canApproveTranslation, permissionsFor, ROLES, PERMISSIONS } from '../config/permissions.js';
 import { diffSummary, LIMITS } from '../domain/article-rules.js';
 import { TRANSITIONS, checkTransition, checkCorrectionNote, approvedLanguages, unpublishedApproved, isLive, checkTranslationTransition } from '../domain/workflow.js';
 import { checkBreakingConfirm, checkBreakingWithdraw, checkTickerLabel, tickerItem } from '../domain/breaking.js';
@@ -75,11 +75,16 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
     try { db = JSON.parse(storage.getItem(DB_KEY) || 'null'); } catch { db = null; }
     if (!db || db.schemaVersion !== SCHEMA_VERSION) {
       db = buildSeed(seedContent, now());
-      save(db);
+      try { save(db); } catch { /* full storage: run from memory, every later write reports storage_full */ }
     }
     return db;
   }
-  const save = (db) => storage.setItem(DB_KEY, JSON.stringify(db));
+  // Browser storage is small (about 5 MB). If it is full the change is NOT kept (the next call reloads the last
+  // stored state) and the screen says so instead of pretending it saved. Mock-only: the real API has no such limit.
+  const save = (db) => {
+    try { storage.setItem(DB_KEY, JSON.stringify(db)); }
+    catch { throw new ApiError(507, 'storage_full', 'Browser storage is full; the change was not kept.'); }
+  };
   let db = load();
 
   // ---------- simulated server-side checks ----------
@@ -139,6 +144,9 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
     if (!a || !canViewArticle(user, a)) throw notFound('Article'); // 404, not 403: don't reveal existence
     return a;
   }
+
+  /** Confidential sources leave the "server" only for editors, the chief editor and the author. */
+  const redact = (a, u) => (canSeeConfidential(u, a) ? a : { ...a, sources: (a.sources || []).filter((x) => !x.confidential) });
 
   // Every public method: simulated latency, then a fresh read of storage (another tab may have written).
   const op = (fn) => async (...args) => { await sleep(latencyMs); db = load(); return clone(await fn(...args)); };
@@ -314,7 +322,7 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       const page = paginate(list, q);
       return { ...page, items: page.items.map(summarize) };
     }),
-    getArticle: op((id) => findArticle(id, requireUser())),
+    getArticle: op((id) => { const u = requireUser(); return redact(findArticle(id, u), u); }),
     createArticle: op((input = {}) => {
       const u = requirePerm('article.create');
       const sectionIds = asList(input.sectionIds);
@@ -409,6 +417,8 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
             label: { ...(a.sources.find((o) => x.id && o.id === x.id)?.label || {}), ...(typeof x.label === 'string' ? { fa: x.label } : (x.label || {})) },
             ...(x.url ? { url: x.url } : {}), confidential: Boolean(x.confidential), ...(x.note ? { note: String(x.note).slice(0, 1000) } : {}),
           }));
+          // Someone who may not see confidential sources can neither add, change nor (by omission) delete them.
+          if (!canSeeConfidential(u, a)) next.splice(0, next.length, ...next.filter((x) => !x.confidential), ...a.sources.filter((x) => x.confidential));
           const strip = (arr) => JSON.stringify(arr.map(({ id: _i, ...r }) => r));
           if (strip(next) !== strip(a.sources)) { a.sources = next; changed.push('sources'); }
           else db.counters.source -= next.filter((x, i) => !list[i].id).length; // ids not used
@@ -612,7 +622,7 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       const a = findArticle(id, requireUser());
       const v = db.versions.find((x) => x.articleId === a.id && x.id === versionId);
       if (!v) throw notFound('Version');
-      return v;
+      return { ...v, snapshot: redact(v.snapshot, requireUser()) };
     }),
     restoreVersion: op((id, versionId, body = {}, { revision } = {}) => {
       const u = requirePerm('version.restore');

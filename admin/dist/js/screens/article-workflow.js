@@ -5,7 +5,8 @@ import { t, nameOf, fmtDateTime, fmtNum } from '../i18n/index.js';
 import { can } from '../config/permissions.js';
 import { availableActions, approvedLanguages, liveLanguages, unpublishedApproved, WF_LIMITS } from '../domain/workflow.js';
 import { notConnectedNote, toast, announce } from '../ui/components.js';
-import { person } from '../state.js';
+import { state, person } from '../state.js';
+import { removeRecovery } from '../editor/recovery.js';
 import { api } from '../api/index.js';
 import { getEditorCtx, save, submitForReview, showErrors } from './article-edit.js';
 
@@ -171,7 +172,7 @@ async function transition(req, { onFieldError } = {}) {
     return false;
   }
   c.dirty = false;
-  localStorage.removeItem(`pn.admin.recovery.${c.id}`);
+  removeRecovery(localStorage, state.me?.id, c.id);
   toast(t(`wf.done.${req.action}`), 'success');
   window.dispatchEvent(new HashChangeEvent('hashchange')); // re-render with the new status
   return true;
@@ -258,7 +259,7 @@ export async function submitVersion(form, submitter) {
   }
   dlg.close();
   c.dirty = false;
-  localStorage.removeItem(`pn.admin.recovery.${c.id}`);
+  removeRecovery(localStorage, state.me?.id, c.id);
   toast(t('ver.restored', { n: fmtNum(viewing.number) }), 'success');
   announce(t('ver.restored', { n: fmtNum(viewing.number) }));
   window.dispatchEvent(new HashChangeEvent('hashchange'));

@@ -7,6 +7,8 @@ export class MemoryStorage {
   setItem(k, v) { this.m.set(k, String(v)); }
   removeItem(k) { this.m.delete(k); }
   clear() { this.m.clear(); }
+  get length() { return this.m.size; }
+  key(i) { return [...this.m.keys()][i] ?? null; }
 }
 
 const load = (f) => JSON.parse(readFileSync(new URL(`../../parawnews/src/content/${f}`, import.meta.url), 'utf8'));

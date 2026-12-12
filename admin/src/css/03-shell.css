@@ -55,7 +55,7 @@
 .proto-bar__role .select { max-width: 100%; min-width: 0; }
 
 /* login */
-.login { min-height: 100vh; display: grid; align-content: start; justify-items: center; gap: var(--sp-5); padding: var(--sp-5) var(--gutter) var(--sp-8); }
+.login { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; justify-items: center; gap: var(--sp-5); padding: var(--sp-5) var(--gutter) var(--sp-8); }
 .login__top { width: 100%; max-width: 30rem; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
 .login__card { width: 100%; max-width: 30rem; background: var(--c-bg); border: 1px solid var(--c-border); border-radius: var(--radius-lg); padding: var(--sp-6) var(--sp-5); box-shadow: var(--shadow-1); }
 .login__card > h1 { margin-block-end: var(--sp-4); }

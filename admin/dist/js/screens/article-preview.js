@@ -49,7 +49,7 @@ export async function render_(main, { id, query = '' }) {
   <p class="field__hint">${t('pv.note')}</p>
 </div>`);
   onMsg = (e) => {
-    if (e.origin !== location.origin || e.data?.type !== 'pn-preview') return;
+    if (e.origin !== location.origin || e.source !== $('#pv-frame')?.contentWindow || e.data?.type !== 'pn-preview') return;
     const s = $('#pv-status');
     if (s) s.textContent = e.data.state === 'ready' ? t('pv.ready') : t('pv.failed');
   };
