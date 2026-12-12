@@ -1,0 +1,141 @@
+# ParawNews admin panel (editor CMS), front end
+
+The newsroom panel where reporters write, editors review and the chief editor confirms. Persian first (RTL), English UI too.
+**Status: v0.2.0, phase 2 of 6 (articles list + editor).** See [CHANGELOG](CHANGELOG.md) and the phase plan below.
+
+## Run it locally
+
+Needs Node 22+ (build and tests) and any static server.
+
+```bash
+cd admin
+node build.mjs                        # -> admin/dist  ("built N files")
+python -m http.server 8081 -d dist    # open http://localhost:8081
+npm test                              # unit tests (node:test, no install needed)
+npm run test:browser                  # browser tests (needs Playwright + Chromium, see below)
+```
+
+Windows: `cd admin; node build.mjs; python -m http.server 8081 -d dist; start http://localhost:8081`
+
+Sign in with any **sample account** on the login page (or type its email and any password). Use the **Demo role**
+switcher in the yellow prototype bar to see what each role sees. **Reset sample data** restores the seed.
+
+`dist/` is build output: edit `src/`, rebuild, and commit both (same rule as the public site).
+
+### The editor bundle (TipTap + DOMPurify)
+
+The editor libraries are bundled once into **`src/vendor/editor-vendor.js`**, which is committed. `node build.mjs`
+only copies it, so building and running need **no `npm install`** (useful where the npm registry is blocked).
+Only to change library versions:
+
+```bash
+npm install            # dev dependencies only (exact versions in package.json, see LICENSES.md)
+npm run vendor         # esbuild -> src/vendor/editor-vendor.js (+ .meta.json size report, not shipped)
+node build.mjs
+```
+
+### Browser tests
+
+`test/browser/*.test.mjs` drive Chromium with Playwright (paste from Word / Google Docs, ZWNJ and Persian punctuation,
+mixed-direction paragraphs, autosave + crash recovery, reporter create → submit, reporter scoping).
+Playwright is **not** an npm dependency here; install it once where the registry is reachable:
+`npm i -g playwright && npx playwright install chromium` (set `NODE_PATH` to the global `node_modules` if needed).
+Without Playwright the browser tests are reported as skipped.
+
+## How it is built
+
+```
+admin/
+  build.mjs                 zero-dep build: shared tokens + src/css -> assets/css/admin.css, copies JS/fonts, writes seed
+  src/index.html            app shell with a strict Content-Security-Policy (no inline script)
+  src/css/                  02 base/controls, 03 frame (top bar, menu, login), 04 components, 05 list + editor
+  src/js/main.js            boot, hash router (#/dashboard, #/articles, #/settings/audit ...), delegated events
+  src/js/config/
+    permissions.js          role -> permission matrix + ownership rules (pure, tested)
+    feature-flags.js        THE central list of unfinished features (pure, tested)
+    app-config.js           apiMode 'mock' | 'http', page size, autosave interval ...
+  src/js/api/
+    index.js                the only thing screens import for data
+    mock-adapter.js         implements contracts/openapi.yaml on localStorage (simulates server checks + audit log)
+    http-adapter.js         same methods over fetch, for the future .NET Admin.Api (not used yet)
+    seed.js                 builds demo data from parawnews/src/content (same stories as the public site)
+    errors.js               RFC 9457 problem details (matches ASP.NET Core ProblemDetails)
+  src/js/i18n/              fa.js (default), en.js, formatters (Solar Hijri dates for Persian via Intl)
+  src/js/ui/                dom.js (escape-by-default templates, icons), components.js, shell.js
+  src/js/screens/           login, dashboard, articles (list), article-new, article-edit (editor), settings, placeholder
+  src/js/editor/            editor.js (TipTap setup, lazy-loaded), nodes.js (Key points, Sources, Figure, caret guard),
+                            paste.js (Word/Docs/web clean-up), sanitize.js (DOMPurify + shared allow-list),
+                            doc-model.js (editor document <-> API fields, pure)
+  src/js/domain/            article-rules.js (review readiness, limits, diff summaries; pure, shared with the mock)
+  src/vendor/               editor-vendor.js: TipTap core + StarterKit + Placeholder + DOMPurify (built by npm run vendor)
+  scripts/                  bundle-vendor.mjs, vendor-entry.js
+  test/                     node:test unit tests; browser/ Playwright tests; fixtures/ (Word + Google Docs paste HTML)
+  docs/adr/                 architecture decision records
+```
+
+Shared with the public site: `../shared/css/01-tokens.css`, `../shared/fonts/`, `../shared/sanitize-policy.json`.
+API contract: `../contracts/openapi.yaml`.
+
+## The mock adapter
+
+- All data lives in this browser's `localStorage` under `pn.admin.db.v1`; the session in `sessionStorage` (`pn.admin.session`).
+- It behaves like the server will: checks the session on every call (401), checks the permission matrix (403), hides other
+  reporters' articles (404), validates input (400 with field errors), checks revisions (412) and writes the audit log.
+- Unfinished integrations answer **501 `not_connected`**; contract operations planned for later phases answer
+  **501 `not_in_mock_yet`**. Nothing pretends to succeed.
+- Nothing is sent over the network. To switch to a real back end later: implement `contracts/openapi.yaml` in .NET,
+  finish `http-adapter.js`, set `apiMode: 'http'` in `app-config.js`. No screen changes.
+
+## Feature flags ("Not connected yet")
+
+Every unfinished feature is listed in `src/js/config/feature-flags.js` with `enabled: false` and renders through one
+component (`notConnected()` in `ui/components.js`): grey, disabled, labelled **"Not connected yet"**, with a tooltip.
+It stays keyboard-focusable so the tooltip is reachable; Escape closes the tooltip.
+
+To enable a feature once its back end exists: set `enabled: true` in `feature-flags.js` (or serve it from
+`GET /feature-flags`). For local experiments only: `localStorage.setItem('pn.admin.flags', '{"aiTranslation":true}')`.
+
+| Flag | Where it shows today |
+|---|---|
+| `realAuth` | Login: "Sign in with organisation account" |
+| `passwordReset` | Login: "Forgot password?" |
+| `serverPermissions` | Prototype bar: "Server-side permission checks" |
+| `emailNotifications` | Top bar: notifications bell |
+| `aiTranslation`, `fileStorage`, `scheduledPublishing` | Editor, media library, scheduling (phases 2–5) |
+
+## Roles (demo accounts)
+
+| Role | Sample account | Sees |
+|---|---|---|
+| Reporter | Neda Karimi, Arash Rostami | Dashboard (own drafts, sent back, overdue), Articles (own), Media |
+| Editor | Lena Hoffmann (reviews DE, EN), Jonas Weber (DE, EN) | + review queue, scheduled, breaking, Sections, Audit log |
+| Chief editor | Maria (FA, EN) | Everything an editor sees + breaking confirmation, corrections, override |
+| Administrator | System administrator | Users, Sections (activate), Settings (flags), Audit log, hard delete (never on normal screens) |
+
+Permission checks in the browser are UX only. **Real enforcement is server-side, not built yet.**
+
+## Phase plan
+
+1. ✅ API contract, mock adapter, roles, feature flags, shell, login, dashboard, settings
+2. ✅ Article list (filters, search, pagination, two sections) and the TipTap editor (lazy-loaded), paste cleanup, autosave + recovery
+3. Workflow transitions, send back, schedule, unpublish with reason, corrections, version history + restore, audit filters
+4. Language tabs with per-language status and approval, side-by-side review, disabled Translate button
+5. Breaking lane with chief confirmation, media library, sections, users, preview with the public templates
+6. Playwright tests (RTL, paste, end-to-end), accessibility checklist, security notes, licence list
+
+## Verified in phase 2
+
+- `npm test`: 64 unit tests pass (adds editor document mapping, review rules, diff summaries, mock update/save/
+  autosave/submit/scoping/correction_required).
+- `npm run test:browser`: 7 browser tests pass (Word paste, Google Docs paste, mixed Persian/English with per-paragraph
+  direction, Key points lines, autosave without a version + crash recovery, reporter create → submit, reporter scoping).
+- axe-core: 0 violations on the list (incl. move-section dialog), new article and editor (draft, in review, published
+  read-only) as reporter and editor; Persian and English; 360 px and 1366 px. No horizontal scroll, no console errors.
+
+## Verified in phase 1
+
+- `npm test`: 51 tests pass (permissions, feature flags, mock adapter incl. contract conformance, i18n parity, contrast).
+- axe-core: 0 violations on login (incl. error state), all four role dashboards, settings, audit log, placeholder;
+  Persian and English; 360 px and 1366 px.
+- No horizontal scroll at 360 px. No console errors. No third-party requests (CSP `default-src 'self'`).
+- `contracts/openapi.yaml`: valid (`npx @redocly/cli@1 lint contracts/openapi.yaml --config contracts/redocly.yaml`).

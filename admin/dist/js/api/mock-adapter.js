@@ -1,0 +1,443 @@
+// Mock implementation of contracts/openapi.yaml, backed by localStorage (this stage only).
+// Method names = OpenAPI operationIds. It SIMULATES the server: it checks the session token and the
+// permission matrix on every call and writes the audit log, so screens behave as they will against
+// the .NET Admin.Api. It is not security: anything in the browser can be changed by the user.
+// Nothing here talks to the network.
+
+import { ApiError, unauthorized, forbidden, notFound, staleRevision, validation, notConnected, notInMockYet } from './errors.js';
+import { can, canViewArticle, canEditArticle, canApproveTranslation, permissionsFor, ROLES, PERMISSIONS } from '../config/permissions.js';
+import { validateForReview, diffSummary, LIMITS } from '../domain/article-rules.js';
+import { flagList } from '../config/feature-flags.js';
+import { buildSeed } from './seed.js';
+
+const DB_KEY = 'pn.admin.db.v1';
+const SESSION_KEY = 'pn.admin.session';
+const SCHEMA_VERSION = 1;
+const LANGS = ['fa', 'en', 'de'];
+const STATUSES = ['draft', 'in_review', 'approved', 'scheduled', 'published', 'unpublished'];
+const OPEN_STATUSES = ['draft', 'in_review', 'approved'];
+
+const clone = (x) => (x === undefined ? x : structuredClone(x));
+const sleep = (ms) => (ms > 0 ? new Promise((r) => setTimeout(r, ms)) : Promise.resolve());
+/** Search normalisation: Arabic vs Persian letters, ZWNJ, digits, case. */
+export function normalize(s = '') {
+  return String(s).toLowerCase()
+    .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/‌/g, ' ')
+    .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+    .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    .replace(/\s+/g, ' ').trim();
+}
+function randomToken() {
+  const b = new Uint8Array(24);
+  globalThis.crypto.getRandomValues(b);
+  return 'mock_' + Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+}
+function paginate(list, { page = 1, pageSize = 20 } = {}) {
+  const size = Math.min(100, Math.max(1, Number(pageSize) || 20));
+  const total = list.length;
+  const last = Math.max(1, Math.ceil(total / size));
+  const p = Math.min(last, Math.max(1, Number(page) || 1));
+  return { items: list.slice((p - 1) * size, p * size), page: p, pageSize: size, total };
+}
+const asList = (v) => (v == null || v === '' ? [] : Array.isArray(v) ? v : String(v).split(','));
+
+export function summarize(a) {
+  const t = Object.fromEntries(a.translations.map((x) => [x.language, x]));
+  return {
+    id: a.id, slug: a.slug, status: a.status,
+    headline: Object.fromEntries(LANGS.map((l) => [l, t[l]?.headline || ''])),
+    sectionIds: a.sectionIds, placeId: a.placeId, authorId: a.authorId, bylineHidden: a.bylineHidden,
+    isBreaking: a.isBreaking, breakingConfirmed: Boolean(a.breaking?.confirmedAt),
+    languageStatus: Object.fromEntries(LANGS.map((l) => [l, t[l]?.status || 'not_started'])),
+    deadline: a.deadline, scheduledAt: a.scheduledAt, publishedAt: a.publishedAt, correctedAt: a.correctedAt, updatedAt: a.updatedAt,
+  };
+}
+
+export function isOverdue(a, now = Date.now()) {
+  return Boolean(a.deadline) && OPEN_STATUSES.includes(a.status) && Date.parse(a.deadline) < now;
+}
+
+export function needsReviewBy(user, a) {
+  if (a.status === 'in_review' && can(user, 'article.approve')) return true;
+  return a.translations.some((t) => t.status === 'awaiting_review' && canApproveTranslation(user, t.language));
+}
+
+export function createMockAdapter({ storage, sessionStorage, seedContent, latencyMs = 0, now = () => new Date() } = {}) {
+  if (!storage || !sessionStorage) throw new Error('mock adapter needs storage + sessionStorage');
+
+  // ---------- persistence ----------
+  function load() {
+    let db = null;
+    try { db = JSON.parse(storage.getItem(DB_KEY) || 'null'); } catch { db = null; }
+    if (!db || db.schemaVersion !== SCHEMA_VERSION) {
+      db = buildSeed(seedContent, now());
+      save(db);
+    }
+    return db;
+  }
+  const save = (db) => storage.setItem(DB_KEY, JSON.stringify(db));
+  let db = load();
+
+  // ---------- simulated server-side checks ----------
+  function currentUser() {
+    let s = null;
+    try { s = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null'); } catch { s = null; }
+    if (!s || !s.token || Date.parse(s.expiresAt) < now().getTime()) return null;
+    const u = db.users.find((x) => x.id === s.userId);
+    return u && u.active ? u : null;
+  }
+  function requireUser() {
+    const u = currentUser();
+    if (!u) throw unauthorized();
+    return u;
+  }
+  function requirePerm(perm) {
+    const u = requireUser();
+    if (!can(u, perm)) throw forbidden(Array.isArray(perm) ? perm.join('|') : perm);
+    return u;
+  }
+  function audit(actor, action, entityType, entityId, summary, reason, details) {
+    db.counters.audit += 1;
+    db.audit.unshift({
+      id: `al-${String(db.counters.audit).padStart(4, '0')}`, at: now().toISOString(), actorId: actor.id, actorRole: actor.role,
+      action, entityType, entityId, summary, ...(reason ? { reason } : {}), ...(details ? { details } : {}),
+    });
+  }
+  function checkRevision(entity, revision) {
+    if (revision != null && Number(revision) !== entity.revision) throw staleRevision();
+  }
+  function pushVersion(a, u, kind, summary, extra = {}) {
+    const number = Math.max(0, ...db.versions.filter((v) => v.articleId === a.id).map((v) => v.number)) + 1;
+    db.versions.push({ id: `${a.id}-v${number}`, articleId: a.id, number, createdAt: now().toISOString(), createdBy: u.id, kind, summary, ...extra, snapshot: clone(a) });
+  }
+  function findArticle(id, user) {
+    const a = db.articles.find((x) => x.id === id);
+    if (!a || !canViewArticle(user, a)) throw notFound('Article'); // 404, not 403: don't reveal existence
+    return a;
+  }
+
+  // Every public method: simulated latency, then a fresh read of storage (another tab may have written).
+  const op = (fn) => async (...args) => { await sleep(latencyMs); db = load(); return clone(await fn(...args)); };
+  const todo = (name) => op(() => { throw notInMockYet(name); });
+
+  const api = {
+    kind: 'mock',
+
+    // ---------- auth ----------
+    login: op(({ username, password } = {}) => {
+      const errors = {};
+      if (!username) errors.username = ['required'];
+      if (!password) errors.password = ['required'];
+      if (Object.keys(errors).length) throw validation(errors);
+      const u = db.users.find((x) => x.email.toLowerCase() === String(username).trim().toLowerCase() && x.active);
+      if (!u) throw new ApiError(401, 'invalid_credentials', 'Email or password is not correct'); // generic: no account enumeration
+      // MOCK: any non-empty password is accepted. Real check happens in the identity provider (flag realAuth).
+      const session = { token: randomToken(), userId: u.id, expiresAt: new Date(now().getTime() + 8 * 3600e3).toISOString() };
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+      u.lastSeenAt = now().toISOString();
+      audit(u, 'session.login', 'session', u.id, 'Signed in (mock)');
+      save(db);
+      return { token: session.token, expiresAt: session.expiresAt, user: u };
+    }),
+    logout: op(() => {
+      const u = currentUser();
+      if (u) { audit(u, 'session.logout', 'session', u.id, 'Signed out'); save(db); }
+      sessionStorage.removeItem(SESSION_KEY);
+    }),
+    getMe: op(() => {
+      const u = requireUser();
+      return { ...u, permissions: permissionsFor(u.role) };
+    }),
+    requestPasswordReset: op(() => { throw notConnected('passwordReset'); }),
+
+    // ---------- users & roles ----------
+    listRoles: op(() => {
+      requirePerm('user.manage');
+      return ROLES.map((id) => ({ id, permissions: Object.keys(PERMISSIONS).filter((p) => PERMISSIONS[p].includes(id)) }));
+    }),
+    listUsers: op((q = {}) => {
+      requirePerm('user.manage');
+      let list = db.users;
+      if (q.role) list = list.filter((u) => u.role === q.role);
+      if (q.active != null) list = list.filter((u) => u.active === (q.active === true || q.active === 'true'));
+      if (q.q) { const n = normalize(q.q); list = list.filter((u) => normalize(Object.values(u.displayName).join(' ') + ' ' + u.email).includes(n)); }
+      return paginate(list, q);
+    }),
+    getUser: op((id) => {
+      requirePerm('user.manage');
+      const u = db.users.find((x) => x.id === id);
+      if (!u) throw notFound('User');
+      return u;
+    }),
+    /** Directory of names for bylines and audit display. Not in the contract as a separate call:
+     *  the real API embeds display names in responses. Emails are NOT included (sensitive). */
+    listPeople: op(() => {
+      requireUser();
+      return db.users.map(({ id, displayName, role, reviewLanguages, active }) => ({ id, displayName, role, reviewLanguages, active }));
+    }),
+    createUser: todo('createUser'),
+    updateUser: todo('updateUser'),
+    hardDeleteUser: todo('hardDeleteUser'),
+
+    // ---------- sections ----------
+    listSections: op(() => {
+      requireUser();
+      return db.sections.map((s) => {
+        const inSec = db.articles.filter((a) => a.sectionIds.includes(s.id));
+        return { ...s, counts: {
+          published: inSec.filter((a) => a.status === 'published').length,
+          unpublished: inSec.filter((a) => a.status === 'unpublished').length,
+          inProgress: inSec.filter((a) => !['published', 'unpublished'].includes(a.status)).length,
+        } };
+      });
+    }),
+    updateSection: op((id, patch = {}, { revision } = {}) => {
+      const u = requirePerm('section.manage');
+      const s = db.sections.find((x) => x.id === id);
+      if (!s) throw notFound('Section');
+      checkRevision(s, revision);
+      if (typeof patch.active === 'boolean' && patch.active !== s.active) {
+        s.active = patch.active;
+        audit(u, patch.active ? 'section.activate' : 'section.deactivate', 'section', id, `${patch.active ? 'Activated' : 'Deactivated'} section ${id}`);
+      }
+      s.revision += 1;
+      save(db);
+      return s;
+    }),
+    listPlaces: op(() => { requireUser(); return db.places; }),
+
+    // ---------- articles ----------
+    listArticles: op((q = {}) => {
+      const u = requirePerm(['article.view.own', 'article.view.all']);
+      const t = now().getTime();
+      let list = db.articles.filter((a) => canViewArticle(u, a)); // server-side scoping: reporters see their own
+      const statuses = asList(q.status).filter((s) => STATUSES.includes(s));
+      if (statuses.length) list = list.filter((a) => statuses.includes(a.status));
+      if (q.section) list = list.filter((a) => a.sectionIds.includes(q.section));
+      if (q.authorId) list = list.filter((a) => a.authorId === q.authorId);
+      if (q.breaking != null && q.breaking !== '') list = list.filter((a) => a.isBreaking === (q.breaking === true || q.breaking === 'true'));
+      if (q.language) {
+        list = list.filter((a) => {
+          const st = a.translations.find((x) => x.language === q.language)?.status || 'not_started';
+          return q.languageStatus ? st === q.languageStatus : st !== 'not_started';
+        });
+      }
+      if (q.overdue === true || q.overdue === 'true') list = list.filter((a) => isOverdue(a, t));
+      if (q.reviewableBy) {
+        const rv = db.users.find((x) => x.id === q.reviewableBy);
+        list = rv ? list.filter((a) => needsReviewBy(rv, a)) : [];
+      }
+      if (q.from) list = list.filter((a) => a.updatedAt >= q.from);
+      if (q.to) list = list.filter((a) => a.updatedAt <= q.to);
+      if (q.q) {
+        const n = normalize(q.q);
+        list = list.filter((a) => normalize(a.translations.map((x) => `${x.headline} ${x.standfirst}`).join(' ')).includes(n));
+      }
+      const sort = q.sort || '-updatedAt';
+      const key = sort.replace(/^-/, '');
+      const dirn = sort.startsWith('-') ? -1 : 1;
+      list = [...list].sort((a, b) => dirn * String(a[key] || '￿').localeCompare(String(b[key] || '￿')));
+      const page = paginate(list, q);
+      return { ...page, items: page.items.map(summarize) };
+    }),
+    getArticle: op((id) => findArticle(id, requireUser())),
+    createArticle: op((input = {}) => {
+      const u = requirePerm('article.create');
+      const sectionIds = asList(input.sectionIds);
+      const errors = {};
+      if (!sectionIds.length || sectionIds.length > 2 || !sectionIds.every((s) => db.sections.some((x) => x.id === s && x.active))) errors.sectionIds = ['sectionInvalid'];
+      if (Object.keys(errors).length) throw validation(errors);
+      db.counters.article += 1;
+      const id = `n${db.counters.article}`;
+      const ts = now().toISOString();
+      const place = input.place?.placeId ? db.places.find((p) => p.id === input.place.placeId) : null;
+      const a = {
+        id, slug: `article-${id}`, status: 'draft', sectionIds, placeId: place?.id, place: place ? { placeId: place.id, name: place.name, lat: place.lat, lon: place.lon } : undefined,
+        tags: [], authorId: u.id, bylineHidden: false, isBreaking: Boolean(input.isBreaking),
+        translations: LANGS.map((l) => ({ language: l, isSource: l === 'fa', status: l === 'fa' ? 'draft' : 'not_started', headline: '', standfirst: '', keyPoints: ['', '', ''], bodyHtml: '', origin: 'human' })),
+        sources: [], images: [], corrections: [], deadline: input.deadline, createdAt: ts, createdBy: u.id, updatedAt: ts, revision: 1,
+      };
+      db.articles.push(a);
+      db.versions.push({ id: `${id}-v1`, articleId: id, number: 1, createdAt: ts, createdBy: u.id, kind: 'created', summary: 'Created', snapshot: clone(a) });
+      audit(u, 'article.create', 'article', id, 'Draft created');
+      save(db);
+      return a;
+    }),
+    updateArticle: op((id, patch = {}, { revision } = {}) => {
+      const u = requireUser();
+      const a = findArticle(id, u);
+      checkRevision(a, revision);
+      const keys = Object.keys(patch).filter((k) => patch[k] !== undefined);
+      const onlySections = keys.length > 0 && keys.every((k) => k === 'sectionIds');
+      // Moving / double-tagging a story is allowed at any status for editors ("without rewriting").
+      const allowed = onlySections && can(u, 'article.moveSection') ? true : canEditArticle(u, a);
+      if (!allowed) throw forbidden(onlySections ? 'article.moveSection' : 'article.edit');
+      if (a.status === 'published' && !onlySections) {
+        throw new ApiError(409, 'correction_required', 'Published stories change only through a correction (phase 3)');
+      }
+      const errors = {};
+      const changed = [];
+      if (patch.sectionIds !== undefined) {
+        const ids = [...new Set(asList(patch.sectionIds))];
+        if (!ids.length || ids.length > 2 || !ids.every((x) => db.sections.some((sct) => sct.id === x && sct.active))) errors.sectionIds = ['val.sections'];
+        else if (JSON.stringify(ids) !== JSON.stringify(a.sectionIds)) { a.sectionIds = ids; changed.push('sections'); }
+      }
+      if (patch.place !== undefined) {
+        const pl = patch.place;
+        if (pl === null) { if (a.place) { a.place = undefined; a.placeId = undefined; changed.push('place'); } }
+        else {
+          const known = pl.placeId && db.places.find((x) => x.id === pl.placeId);
+          const lat = Number(pl.lat ?? known?.lat), lon = Number(pl.lon ?? known?.lon);
+          if (!known || !(lat >= -90 && lat <= 90) || !(lon >= -180 && lon <= 180)) errors.place = ['val.place'];
+          else if (a.place?.placeId !== known.id || a.place.lat !== lat || a.place.lon !== lon) { a.place = { placeId: known.id, name: known.name, lat, lon }; a.placeId = known.id; changed.push('place'); }
+        }
+      }
+      if (patch.bylineHidden !== undefined && Boolean(patch.bylineHidden) !== a.bylineHidden) { a.bylineHidden = Boolean(patch.bylineHidden); changed.push('byline'); }
+      if (patch.isBreaking !== undefined && Boolean(patch.isBreaking) !== a.isBreaking) {
+        if (!can(u, 'breaking.flag')) throw forbidden('breaking.flag');
+        a.isBreaking = Boolean(patch.isBreaking);
+        a.breaking = a.isBreaking ? { flaggedBy: u.id, flaggedAt: now().toISOString() } : undefined; // confirmation resets
+        changed.push('breaking');
+      }
+      if (patch.deadline !== undefined && (patch.deadline || undefined) !== a.deadline) { a.deadline = patch.deadline || undefined; changed.push('deadline'); }
+      if (patch.tags !== undefined) { const tags = asList(patch.tags).map(String).slice(0, 20); if (JSON.stringify(tags) !== JSON.stringify(a.tags)) { a.tags = tags; changed.push('tags'); } }
+      if (patch.sources !== undefined) {
+        const list = Array.isArray(patch.sources) ? patch.sources : [];
+        if (list.length > LIMITS.sources) errors.sources = ['val.sourcesMany'];
+        const bad = list.some((x) => x.url && !/^(https?:\/\/|mailto:)/i.test(x.url));
+        if (bad) errors.sources = ['val.sourceUrl'];
+        if (!errors.sources) {
+          const next = list.map((x) => ({
+            id: x.id || `${a.id}-s${++db.counters.source}`, label: typeof x.label === 'string' ? { fa: x.label } : (x.label || {}),
+            ...(x.url ? { url: x.url } : {}), confidential: Boolean(x.confidential), ...(x.note ? { note: String(x.note).slice(0, 1000) } : {}),
+          }));
+          const strip = (arr) => JSON.stringify(arr.map(({ id: _i, ...r }) => r));
+          if (strip(next) !== strip(a.sources)) { a.sources = next; changed.push('sources'); }
+          else db.counters.source -= next.filter((x, i) => !list[i].id).length; // ids not used
+        }
+      }
+      if (patch.images !== undefined) {
+        const list = (Array.isArray(patch.images) ? patch.images : []).filter((im) => db.media.some((m) => m.id === im.mediaId));
+        const next = list.map((im, i) => ({ mediaId: im.mediaId, role: i === 0 && im.role !== 'inline' ? 'lead' : (im.role || 'inline') }));
+        if (JSON.stringify(next) !== JSON.stringify(a.images)) { a.images = next; changed.push('images'); }
+      }
+      if (Object.keys(errors).length) throw validation(errors);
+      if (changed.length) {
+        a.revision += 1; a.updatedAt = now().toISOString();
+        const isMove = changed.length === 1 && changed[0] === 'sections' && a.authorId !== u.id;
+        audit(u, isMove ? 'article.moveSection' : 'article.update', 'article', a.id, `Changed: ${changed.join(', ')}`, undefined, isMove ? { sectionIds: a.sectionIds } : undefined);
+        save(db);
+      }
+      return a;
+    }),
+    hardDeleteArticle: todo('hardDeleteArticle'),
+    transitionArticle: op((id, req = {}, { revision } = {}) => {
+      const u = requireUser();
+      const a = findArticle(id, u);
+      checkRevision(a, revision);
+      if (req.action !== 'submit') throw notInMockYet(`transitionArticle:${req.action} (phase 3)`);
+      if (!can(u, 'article.submit')) throw forbidden('article.submit');
+      if (a.status !== 'draft') throw new ApiError(409, 'transition_not_allowed', `Cannot submit from ${a.status}`);
+      if (!canEditArticle(u, a)) throw forbidden('article.edit');
+      const mediaById = Object.fromEntries(db.media.map((m) => [m.id, m]));
+      const errors = validateForReview(a, { mediaById });
+      if (Object.keys(errors).length) throw new ApiError(422, 'preconditions_failed', 'Article is not ready for review', { errors });
+      a.status = 'in_review';
+      const fa = a.translations.find((t) => t.language === 'fa');
+      fa.status = 'awaiting_review';
+      a.revision += 1; a.updatedAt = now().toISOString();
+      pushVersion(a, u, 'transition', 'Submitted for review');
+      audit(u, 'article.submit', 'article', a.id, 'Submitted for review');
+      save(db);
+      return a;
+    }),
+    confirmBreaking: todo('confirmBreaking'),
+    saveTranslation: op((id, lang, input = {}, { revision, autosave = false } = {}) => {
+      const u = requirePerm('translation.edit');
+      const a = findArticle(id, u);
+      if (!LANGS.includes(lang)) throw notFound('Language');
+      if (!canEditArticle(u, a)) throw forbidden('article.edit');
+      if (a.status === 'published') throw new ApiError(409, 'correction_required', 'Published stories change only through a correction (phase 3)');
+      checkRevision(a, revision);
+      const t = a.translations.find((x) => x.language === lang);
+      const before = clone(t);
+      const errors = {};
+      const str = (v, max, key) => { if (v === undefined) return undefined; const x = String(v); if (x.length > max) errors[key] = ['val.tooLong']; return x; };
+      const next = {
+        headline: str(input.headline, LIMITS.headline, 'headline'),
+        standfirst: str(input.standfirst, LIMITS.standfirst, 'standfirst'),
+        keyPoints: input.keyPoints === undefined ? undefined : [0, 1, 2].map((i) => str(input.keyPoints[i] ?? '', LIMITS.keyPoint, 'keyPoints')),
+        // MOCK: the client sanitises before sending. The real server MUST sanitise again with
+        // shared/sanitize-policy.json (server-side, not built yet). The mock never renders this HTML itself.
+        bodyHtml: input.bodyHtml === undefined ? undefined : String(input.bodyHtml).slice(0, 200000),
+      };
+      if (Object.keys(errors).length) throw validation(errors);
+      for (const [k, v] of Object.entries(next)) if (v !== undefined) t[k] = v;
+      if (input.origin === 'pasted_from_tool' || input.origin === 'human') t.origin = input.origin;
+      if (t.status === 'not_started') t.status = 'draft';
+      // Changed approved text needs a new approval (no silent edits after sign-off).
+      if (t.status === 'approved' && ['headline', 'standfirst', 'keyPoints', 'bodyHtml'].some((k) => JSON.stringify(before[k]) !== JSON.stringify(t[k]))) t.status = 'draft';
+      t.updatedAt = now().toISOString(); t.updatedBy = u.id;
+      a.revision += 1; a.updatedAt = t.updatedAt;
+      if (!autosave) {
+        const summary = diffSummary(lang, before, t);
+        pushVersion(a, u, 'edit', summary);
+        audit(u, 'translation.save', 'translation', `${a.id}:${lang}`, summary);
+      }
+      save(db);
+      return { ...t, revision: a.revision };
+    }),
+    transitionTranslation: todo('transitionTranslation'),
+    requestMachineTranslation: op(() => { requirePerm('translation.edit'); throw notConnected('aiTranslation'); }),
+    listVersions: op((id) => {
+      requirePerm('version.view');
+      const a = findArticle(id, requireUser());
+      return db.versions.filter((v) => v.articleId === a.id).sort((x, y) => y.number - x.number).map(({ snapshot, ...rest }) => rest);
+    }),
+    getVersion: op((id, versionId) => {
+      requirePerm('version.view');
+      const a = findArticle(id, requireUser());
+      const v = db.versions.find((x) => x.articleId === a.id && x.id === versionId);
+      if (!v) throw notFound('Version');
+      return v;
+    }),
+    restoreVersion: todo('restoreVersion'),
+
+    // ---------- media ----------
+    listMedia: op((q = {}) => {
+      requirePerm('media.view');
+      let list = db.media.filter((m) => (q.status ? m.status === q.status : m.status === 'active'));
+      if (q.q) { const n = normalize(q.q); list = list.filter((m) => normalize(`${Object.values(m.alt).join(' ')} ${Object.values(m.caption).join(' ')} ${m.credit} ${m.fileName}`).includes(n)); }
+      return paginate(list, q);
+    }),
+    getMedia: op((id) => { requirePerm('media.view'); const m = db.media.find((x) => x.id === id); if (!m) throw notFound('Media'); return m; }),
+    uploadMedia: todo('uploadMedia'),
+    updateMedia: todo('updateMedia'),
+
+    // ---------- audit ----------
+    listAuditLog: op((q = {}) => {
+      requirePerm('audit.view');
+      let list = db.audit;
+      if (q.actorId) list = list.filter((e) => e.actorId === q.actorId);
+      if (q.action) list = list.filter((e) => e.action === q.action || e.action.startsWith(q.action + '.'));
+      if (q.entityType) list = list.filter((e) => e.entityType === q.entityType);
+      if (q.entityId) list = list.filter((e) => e.entityId === q.entityId);
+      if (q.from) list = list.filter((e) => e.at >= q.from);
+      if (q.to) list = list.filter((e) => e.at <= q.to);
+      return paginate(list, q);
+    }),
+
+    // ---------- feature flags ----------
+    listFeatureFlags: op(() => flagList()),
+    updateFeatureFlag: op(() => { requirePerm('settings.manage'); throw notInMockYet('updateFeatureFlag (flags are set in admin/src/js/config/feature-flags.js in this stage)'); }),
+
+    // ---------- prototype-only helpers (not part of the contract) ----------
+    /** Re-seed the demo data. Prototype tools only. */
+    resetDemoData: async () => { storage.removeItem(DB_KEY); db = load(); },
+    /** True when a mock session exists (used by the router before calling getMe). */
+    hasSession: () => Boolean(currentUser()),
+    /** Demo sign-in for the role switcher: same path as login with the demo account email. */
+    demoAccounts: () => db.users.filter((u) => u.active).map(({ id, role, displayName, email }) => ({ id, role, displayName, email })),
+  };
+  return api;
+}

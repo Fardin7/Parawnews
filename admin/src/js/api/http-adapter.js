@@ -1,0 +1,44 @@
+// HTTP adapter for the future .NET Admin.Api. NOT USED in this stage (APP_CONFIG.apiMode = 'mock').
+// It shows the swap point: same method names (OpenAPI operationIds), same return shapes, same ApiError.
+// Token handling: prefer an HttpOnly, SameSite=Strict cookie set by the server (credentials:'include');
+// if the identity provider issues bearer tokens, keep them in memory only, never in localStorage.
+import { ApiError, notConnected } from './errors.js';
+
+export function createHttpAdapter({ baseUrl, getToken = () => null }) {
+  async function call(method, path, { query, body, revision } = {}) {
+    const url = new URL(baseUrl.replace(/\/$/, '') + path);
+    for (const [k, v] of Object.entries(query || {})) if (v != null && v !== '') url.searchParams.set(k, Array.isArray(v) ? v.join(',') : v);
+    const headers = { Accept: 'application/json' };
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    if (revision != null) headers['If-Match'] = `"${revision}"`;
+    const token = getToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const res = await fetch(url, { method, headers, credentials: 'include', body: body === undefined ? undefined : JSON.stringify(body) });
+    if (res.status === 204) return undefined;
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw Object.assign(new ApiError(res.status, data.code || 'http_error', data.detail || res.statusText), { problem: { ...data, status: res.status } });
+    return data;
+  }
+  return {
+    kind: 'http',
+    login: (b) => call('POST', '/auth/session', { body: b }),
+    logout: () => call('DELETE', '/auth/session'),
+    getMe: () => call('GET', '/auth/me'),
+    requestPasswordReset: (b) => call('POST', '/auth/password-reset', { body: b }),
+    listRoles: () => call('GET', '/roles'),
+    listUsers: (q) => call('GET', '/users', { query: q }),
+    getUser: (id) => call('GET', `/users/${encodeURIComponent(id)}`),
+    listSections: () => call('GET', '/sections'),
+    updateSection: (id, patch, o = {}) => call('PATCH', `/sections/${encodeURIComponent(id)}`, { body: patch, revision: o.revision }),
+    listArticles: (q) => call('GET', '/articles', { query: q }),
+    getArticle: (id) => call('GET', `/articles/${encodeURIComponent(id)}`),
+    createArticle: (b) => call('POST', '/articles', { body: b }),
+    listMedia: (q) => call('GET', '/media', { query: q }),
+    getMedia: (id) => call('GET', `/media/${encodeURIComponent(id)}`),
+    listAuditLog: (q) => call('GET', '/audit-log', { query: q }),
+    listFeatureFlags: () => call('GET', '/feature-flags'),
+    // Remaining operations are added together with their screens in later phases.
+    requestMachineTranslation: async () => { throw notConnected('aiTranslation'); },
+    hasSession: () => true,
+  };
+}

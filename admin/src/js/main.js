@@ -1,0 +1,179 @@
+// Boot + hash router + delegated events. Vanilla ES modules, no framework.
+import { $, render, html } from './ui/dom.js';
+import { t } from './i18n/index.js';
+import { can } from './config/permissions.js';
+import { loadOverrides, applyServerFlags } from './config/feature-flags.js';
+import { state, initLang, changeLang, loadSession, clearSession } from './state.js';
+import { api } from './api/index.js';
+import { shell } from './ui/shell.js';
+import { toast, announce, dismissHint } from './ui/components.js';
+import { renderLogin, validateLogin, showLoginErrors } from './screens/login.js';
+import * as dashboard from './screens/dashboard.js';
+import * as settings from './screens/settings.js';
+import { renderPlaceholder } from './screens/placeholder.js';
+import * as articles from './screens/articles.js';
+import * as articleNew from './screens/article-new.js';
+import * as articleEdit from './screens/article-edit.js';
+
+const root = $('#app');
+
+// route table: pattern -> { nav, perm, screen }
+const ROUTES = [
+  { re: /^\/?$/, redirect: '/dashboard' },
+  { re: /^\/dashboard$/, nav: 'dashboard', perm: 'dashboard.view', screen: dashboard },
+  { re: /^\/articles\/new$/, nav: 'articles', perm: 'article.create', screen: articleNew },
+  { re: /^\/articles\/([\w-]+)$/, nav: 'articles', perm: ['article.view.own', 'article.view.all'], screen: articleEdit, params: (m) => ({ id: m[1] }) },
+  { re: /^\/articles$/, nav: 'articles', perm: ['article.view.own', 'article.view.all'], screen: articles, params: (m, query) => ({ query }) },
+  { re: /^\/media$/, nav: 'media', perm: 'media.view', placeholder: { key: 'nav.media', phase: 5 } },
+  { re: /^\/sections$/, nav: 'sections', perm: 'section.view', placeholder: { key: 'nav.sections', phase: 5 } },
+  { re: /^\/users$/, nav: 'users', perm: 'user.manage', placeholder: { key: 'nav.users', phase: 5 } },
+  { re: /^\/settings(?:\/(audit))?$/, nav: 'settings', perm: ['audit.view', 'settings.manage'], screen: settings, params: (m) => ({ sub: m[1] }) },
+];
+
+let loginNotice = null;
+let cleanup = null; // returned by a screen's render(); runs before the next route (editor: stop autosave, flush)
+
+async function route() {
+  if (typeof cleanup === 'function') { try { cleanup(); } catch (e) { console.error(e); } }
+  cleanup = null;
+  const [rawPath, query = ''] = (location.hash.replace(/^#/, '') || '/').split('?');
+  const path = rawPath || '/';
+  if (path === '/login' || !state.me) {
+    if (!state.me) await loadSession();
+    if (!state.me) {
+      if (path !== '/login') { history.replaceState(null, '', '#/login'); }
+      document.title = t('app.title', { page: t('login.title') });
+      renderLogin(root, { notice: loginNotice });
+      loginNotice = null;
+      return;
+    }
+    if (path === '/login') { location.hash = '#/dashboard'; return; }
+  }
+  const r = ROUTES.map((x) => ({ x, m: path.match(x.re) })).find((o) => o.m);
+  if (r?.x.redirect) { location.hash = '#' + r.x.redirect; return; }
+
+  render(root, shell(r?.x.nav));
+  const main = $('#main');
+  if (!r) return notFound(main);
+  if (!can(state.me, r.x.perm)) return notFound(main, 'err.forbidden'); // each role sees only its own screens
+  const pageTitle = r.x.placeholder ? t(r.x.placeholder.key) : r.x.screen.title();
+  document.title = t('app.title', { page: pageTitle });
+  try {
+    if (r.x.placeholder) renderPlaceholder(main, { titleText: pageTitle, phase: r.x.placeholder.phase });
+    else cleanup = await r.x.screen.render(main, r.x.params ? r.x.params(r.m, query) : {});
+  } catch (e) {
+    handleError(e, main);
+  }
+  focusHeading(main);
+}
+
+function notFound(main, key = 'err.not_found') {
+  render(main, html`<div class="page-head"><h1 tabindex="-1">${t(key)}</h1></div><p><a href="#/dashboard">${t('placeholder.back')}</a></p>`);
+  focusHeading(main);
+}
+
+function handleError(e, main) {
+  if (e?.status === 401) { clearSession(); loginNotice = t('login.expired'); location.hash = '#/login'; return; }
+  const key = e?.problem?.code ? `err.${e.problem.code}` : 'err.generic';
+  render(main, html`<p class="notice notice--error" role="alert">${t(key) === key ? t('err.generic') : t(key)}</p>`);
+  console.error(e);
+}
+
+function focusHeading(main) {
+  const h = main && main.querySelector('h1');
+  if (h) h.focus({ preventScroll: false });
+}
+
+async function signIn(email, password) {
+  await api.login({ username: email, password });
+  await loadSession();
+  try { applyServerFlags(await api.listFeatureFlags()); } catch { /* flags fall back to config */ }
+}
+
+// ---------- delegated events ----------
+document.addEventListener('click', async (ev) => {
+  const nc = ev.target.closest('[aria-disabled="true"]');
+  if (nc) { ev.preventDefault(); const tip = nc.parentElement?.querySelector('.nc__tip'); if (tip) announce(tip.textContent); return; }
+  const el = ev.target.closest('[data-action]');
+  if (!el) return;
+  const a = el.dataset.action;
+  if (a === 'ui-lang') { changeLang(el.dataset.lang); route(); }
+  else if (a === 'logout') { await api.logout(); clearSession(); loginNotice = t('login.signedOut'); location.hash = '#/login'; route(); }
+  else if (a === 'demo-login') { await signIn(el.dataset.email, 'demo'); location.hash = '#/dashboard'; route(); }
+  else if (a === 'dismiss-hint') { dismissHint(el.dataset.hintId); el.closest('.hint')?.remove(); focusHeading($('#main')); }
+  else if (a === 'toggle-menu') {
+    const open = el.getAttribute('aria-expanded') !== 'true';
+    el.setAttribute('aria-expanded', String(open));
+    $('#sidenav')?.classList.toggle('is-open', open);
+  }
+  else if (a === 'reset-demo') { await api.resetDemoData(); await loadSession(); toast(t('proto.resetDone'), 'success'); route(); }
+  else if (a === 'audit-page') { ev.preventDefault(); const main = $('#main'); await settings.render(main, { sub: 'audit', page: el.dataset.page }); focusHeading(main); }
+  else if (a === 'skip') { ev.preventDefault(); $('#main')?.focus(); }
+  else if (a === 'focus-field') { ev.preventDefault(); const target = $(el.getAttribute('href')); (target?.querySelector?.('[contenteditable]') || target)?.focus(); }
+  // articles list
+  else if (a === 'articles-page') { ev.preventDefault(); articles.goPage(el.dataset.page); }
+  else if (a === 'move-section') articles.openMove(el.dataset.id);
+  // editor
+  else if (a === 'ed-save') articleEdit.save();
+  else if (a === 'ed-submit') articleEdit.submitForReview();
+  else if (a === 'ed-pick-lead') articleEdit.pickLead();
+  else if (a === 'ed-remove-lead') articleEdit.removeLead();
+  else if (a === 'ed-add-conf') articleEdit.addConfidential();
+  else if (a === 'ed-remove-conf') articleEdit.removeConfidential(el.dataset.index);
+  else if (a === 'ed-restore') articleEdit.restoreRecovery();
+  else if (a === 'ed-discard') articleEdit.discardRecovery();
+});
+// toolbar buttons (mousedown would steal the selection; click keeps it because TipTap refocuses)
+document.addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-tb]');
+  if (b && !b.disabled) articleEdit.runTool(b.dataset.tb);
+});
+
+document.addEventListener('change', async (ev) => {
+  const el = ev.target.closest('[data-action="role-switch"]');
+  if (!el) return;
+  await signIn(el.value, 'demo');
+  const name = el.selectedOptions[0].textContent.trim();
+  toast(t('proto.switched', { role: t(`role.${state.me.role}`), name: name.split('·')[1]?.trim() || '' }), 'info');
+  route();
+});
+
+document.addEventListener('submit', async (ev) => {
+  const f = ev.target.closest('form');
+  const kind = f?.dataset.form;
+  if (f?.closest('#media-dialog')) { ev.preventDefault(); articleEdit.pickMedia(ev.submitter?.value || ''); return; }
+  if (kind === 'article-filters') { ev.preventDefault(); articles.applyFilters(f); return; }
+  if (kind === 'move-section') { ev.preventDefault(); articles.submitMove(f, ev.submitter); return; }
+  if (kind === 'new-article') { ev.preventDefault(); articleNew.submitNew(f); return; }
+  if (kind === 'ed-link') { ev.preventDefault(); articleEdit.submitLink(f, ev.submitter); return; }
+  const form = ev.target.closest('[data-form="login"]');
+  if (!form) return;
+  ev.preventDefault();
+  const { values, errors } = validateLogin(form);
+  showLoginErrors(form, errors);
+  if (Object.keys(errors).length) return;
+  try {
+    await signIn(values.username, values.password);
+    location.hash = '#/dashboard';
+    route();
+  } catch (e) {
+    showLoginErrors(form, { form: e?.problem?.code === 'invalid_credentials' ? 'err.invalid_credentials' : 'err.generic' });
+  }
+});
+
+// Tooltips: Escape hides an open "Not connected yet" tooltip (WCAG 1.4.13 dismissible).
+document.addEventListener('keydown', (ev) => {
+  if (ev.key !== 'Escape') return;
+  const nc = document.activeElement?.closest('.nc');
+  if (nc) nc.classList.add('nc--dismissed');
+  const nav = $('#sidenav.is-open');
+  if (nav) { nav.classList.remove('is-open'); $('[data-action="toggle-menu"]')?.setAttribute('aria-expanded', 'false'); $('[data-action="toggle-menu"]')?.focus(); }
+});
+document.addEventListener('focusout', (ev) => ev.target.closest?.('.nc')?.classList.remove('nc--dismissed'));
+document.addEventListener('mouseout', (ev) => { const nc = ev.target.closest?.('.nc'); if (nc && !nc.contains(ev.relatedTarget)) nc.classList.remove('nc--dismissed'); });
+
+window.addEventListener('hashchange', route);
+
+initLang();
+loadOverrides(localStorage);
+route();

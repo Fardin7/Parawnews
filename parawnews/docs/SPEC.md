@@ -1,6 +1,6 @@
 # ParawNews front-end spec (v0.1)
 
-This spec matches the code. Tokens live in `src/assets/css/01-tokens.css`, and every value below appears there under the same name.
+This spec matches the code. Tokens live in `../shared/css/01-tokens.css` (shared with the admin panel since 2026-12-12), and every value below appears there under the same name.
 `/en/styleguide.html` shows all the tokens and component states live.
 
 ---
@@ -47,6 +47,18 @@ Brand red is an **accent only**: links, primary buttons, section markers and map
 | Form border `#767676` vs white | 4.54:1 | non-text 3:1 ✔ |
 | Map marker red vs land `#FBFBFA` | 5.68:1 | non-text 3:1 ✔ |
 | Disabled text `#6B6B6B` on `#EDEDEB` | 4.55:1 | exempt, but still passes |
+
+Admin panel additions (checked by `admin/test/contrast.test.mjs`):
+
+| Pair | Ratio | Requirement |
+|---|---|---|
+| Info `#173F94` on info-bg `#EEF3FD` / on white (in-review badge, hints) | 8.68 / 9.65:1 | ✔ |
+| Success `#166534` on success-bg `#EEFAF1` (approved badge) | 6.65:1 | ✔ |
+| White on success `#166534` (published badge) | 7.13:1 | ✔ |
+| Ink on `#EDEDEB` (draft badge) | 16.11:1 | ✔ |
+| "Not connected yet" text `#6B6B6B` on `#EDEDEB` | 4.55:1 | ✔ |
+| `#555` / `#4D4D4D` on prototype bar `#FFFBEA` | 7.19 / 8.15:1 | ✔ |
+| Breaking icon `#8A5A00` on white | 5.9:1 | non-text 3:1 ✔ |
 
 ### 1.3 Typography
 

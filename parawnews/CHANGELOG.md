@@ -2,6 +2,10 @@
 
 A record of every decision, newest first. "Why" is noted so another developer can take the project over.
 
+## Unreleased – 2026-12-12: tokens and fonts moved to `../shared/`
+- `01-tokens.css` and the self-hosted fonts now live in `shared/` at the repo root, so the new admin panel (`admin/`) uses the same tokens instead of a copy. `build.mjs` reads them from there.
+- *Verified:* a rebuild produces a byte-identical `dist/` (md5 of all 109 pages and assets compared before and after).
+
 ## v0.1.1 – 2026-11-12: topic illustrations
 - The abstract placeholder images were replaced with **19 hand-crafted editorial illustrations**, one per story, each matching its caption: caravanserai library, cathedral concert, poetry stage, committee room, council budget, step-free polling station, freight terminal, citrus orchard, coworking office, handball, family run, wrestling academy, e-book app, school air sensor, cycling in the rain, bazaar bus line, river tree planting, Persian garden and power outage.
 - *Why not stock photos:* this session's network allowlist blocks open-licence image sources (Openverse, Wikimedia). Illustrations also avoid licence, attribution and real-person issues, and they're tiny SVGs (about 3–55 KB).
