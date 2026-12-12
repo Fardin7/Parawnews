@@ -25,6 +25,7 @@ test:browser` (Playwright + Chromium; axe-core for the accessibility sweep). Sta
 | No secrets in the repo; dependencies and licences listed | ✅ | Pattern scan in phase 6 found none; [LICENSES.md](../LICENSES.md) |
 | README: run locally, how the mock adapter works, how to enable a feature flag | ✅ | [README.md](../README.md) |
 | Short ADR with the decisions (TipTap, contract, feature flags, security notes) | ✅ | [docs/adr/](adr/) 0001–0006, [SECURITY.md](SECURITY.md) |
+| Editor: resize an inserted image (drag handle + keyboard buttons), public page shows the size | ✅ | `test/figure.test.mjs`, `test/browser/editor.test.mjs` "Image size" |
 | Accessibility checklist completed | ✅ | [ACCESSIBILITY.md](ACCESSIBILITY.md) (open items: screen reader sessions, usability check) |
 
 ## Privacy check (brief: no tracking; unpublished text never leaves the system)

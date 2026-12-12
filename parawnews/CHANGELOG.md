@@ -2,6 +2,12 @@
 
 A record of every decision, newest first. "Why" is noted so another developer can take the project over.
 
+## Unreleased – 2026-12-12: image size chosen in the admin editor
+- `06-pages.css`: `.figure[data-width="20"]` … `"95"` (steps of 5) set the figure width in % of the text column,
+  centred, from 600 px up. Phones keep full-width images. *Why:* editors can now resize images in the admin panel and
+  the published page must show the same size. The attribute is allowed by `shared/sanitize-policy.json`.
+- *Verified:* only `dist/assets/css/main.css` changes; all HTML pages are byte-identical.
+
 ## Unreleased – 2026-12-12: `articleView()` for the admin preview
 - `pages.mjs`: the article page body moved into `articleView(ctx, story, view)`; `article()` calls it without options.
   The admin panel renders its preview with this same function (real body, public sources, byline or none, lead image

@@ -51,7 +51,7 @@ Legend: ✅ pass · ⚠️ pass with a note · ⏳ needs a person / the real bac
 | 2.4.7 Focus visible | ✅ | 3 px blue ring on every focus stop (keyboard test) |
 | 2.4.11 Focus not obscured (minimum) | ✅ | **Fixed in phase 5:** the sticky editor bar sat over the top bar; it now starts below it |
 | 2.5.3 Label in name | ✅ | Visible text is part of the accessible name |
-| 2.5.7 Dragging movements | ✅ | No drag needed (image picking and section moves are buttons) |
+| 2.5.7 Dragging movements | ✅ | No drag needed: image picking and section moves are buttons; image resizing has a drag handle AND toolbar buttons (smaller / larger / full width) with the size announced |
 | 2.5.8 Target size (minimum) | ✅ | 44 × 44 px for main controls; axe target-size rule passes on all views |
 
 ## Understandable

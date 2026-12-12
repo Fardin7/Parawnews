@@ -51,7 +51,8 @@ export default {
       "data-node"
     ],
     "figure": [
-      "data-media-id"
+      "data-media-id",
+      "data-width"
     ]
   },
   "allowedUrlSchemes": [
@@ -64,5 +65,6 @@ export default {
   "customNodes": {
     "keyPoints": "aside[data-node=key-points]",
     "sources": "section[data-node=sources]"
-  }
+  },
+  "figureWidths": "data-width on figure: whole-number percent 20-95 in steps of 5 (absent = full width). Anything else is removed."
 };

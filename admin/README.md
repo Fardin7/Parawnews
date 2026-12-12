@@ -74,7 +74,7 @@ admin/
   src/js/screens/           login, dashboard, articles (list), article-new, article-edit (editor), article-workflow,
                             article-languages, article-breaking, article-preview, media, sections, users, settings
   src/js/preview/           frame.js (runs in preview.html with the public templates), preview-model.js (pure)
-  src/js/editor/            editor.js (TipTap setup, lazy-loaded), nodes.js (Key points, Sources, Figure, caret guard),
+  src/js/editor/            editor.js (TipTap setup, lazy-loaded), nodes.js (Key points, Sources, resizable Figure, caret guard),
                             paste.js (Word/Docs/web clean-up), sanitize.js (DOMPurify + shared allow-list),
                             doc-model.js (editor document <-> API fields, pure), recovery.js (per-user crash copies)
   src/js/domain/            pure rules shared by screens and mock: article-rules, workflow, breaking, media-rules, accounts

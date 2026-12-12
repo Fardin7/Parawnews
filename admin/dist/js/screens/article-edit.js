@@ -14,6 +14,7 @@ import { api } from '../api/index.js';
 import { languageTabs } from './article-languages.js';
 import { breakingBox, breakingDialog, onFlagChange } from './article-breaking.js';
 import { liveLanguages } from '../domain/workflow.js';
+import { normWidth, stepWidth, FIGURE_PRESETS } from '../domain/figure.js';
 import { writeRecovery, readRecovery, removeRecovery, stripConfidential } from '../editor/recovery.js';
 import { actionButtons, statusNotices, isCorrectionMode, workflowDialog, correctionDialog, versionDialog, historyList, openCorrection } from './article-workflow.js';
 
@@ -129,7 +130,7 @@ export async function render_(main, { id }) {
   surface.removeAttribute('data-loading');
   ctx.ed = mod.createArticleEditor(surface, {
     lang: 'fa', editable,
-    labels: { keyPoints: t('ed.keyPoints'), sources: t('ed.sources'), keyPointN: t('ed.keyPointN'), num: fmtNum, sourcePlaceholder: t('ed.sourcePlaceholder'), bodyPlaceholder: t('ed.bodyPlaceholder'), bodyLabel: t('ed.bodyLabel') },
+    labels: { keyPoints: t('ed.keyPoints'), sources: t('ed.sources'), keyPointN: t('ed.keyPointN'), num: fmtNum, sourcePlaceholder: t('ed.sourcePlaceholder'), bodyPlaceholder: t('ed.bodyPlaceholder'), bodyLabel: t('ed.bodyLabel'), imgSize: (n) => t('ed.imgPct', { n: fmtNum(n) }) },
     content: { keyPoints: fa.keyPoints, bodyHtml: fa.bodyHtml, sources: article.sources.filter((s) => !s.confidential).map((s) => ({ label: s.label.fa || s.label.en || '', url: s.url })) },
     onChange: () => markDirty(),
     onSelection: () => updateToolbar(),
@@ -174,12 +175,25 @@ const TB = [
   ['h2', null, 'tb.h2', 'H2'], ['h3', null, 'tb.h3', 'H3'], ['paragraph', null, 'tb.paragraph', '¶'], null,
   ['bold', null, 'tb.bold', 'B'], ['italic', null, 'tb.italic', 'I'], ['link', 'link', 'tb.link'], null,
   ['bullets', 'listBullet', 'tb.bullets'], ['numbers', 'listNumber', 'tb.numbers'], ['quote', 'quote', 'tb.quote'], ['image', 'image', 'tb.image'], null,
+  ['imgSmaller', null, 'tb.imgSmaller', '−'], ['imgLarger', null, 'tb.imgLarger', '+'], ['imgFull', null, 'tb.imgFull', '100%'], null,
   ['rtl', null, 'tb.rtl', 'RTL'], ['ltr', null, 'tb.ltr', 'LTR'],
 ];
+// Image size buttons: work on the selected image (click it, or move onto it with the arrow keys).
+const IMG_TOOLS = ['imgSmaller', 'imgLarger', 'imgFull'];
+const TB_LABEL = { imgSmaller: 'tb.imgSmaller', imgLarger: 'tb.imgLarger', imgFull: 'tb.imgFull' };
+const selectedFigure = (ed) => (ed.state.selection.node?.type.name === 'figure' ? ed.state.selection.node : null);
+function resizeFigure(ed, name) {
+  const fig = selectedFigure(ed);
+  if (!fig) return;
+  const cur = fig.attrs.width;
+  const next = name === 'imgFull' ? 100 : stepWidth(cur, name === 'imgLarger' ? 1 : -1);
+  ed.chain().focus().setFigureWidth(next).run();
+  announce(t('tb.imgSize', { n: fmtNum(normWidth(next)) }));
+}
 function toolbar() {
   return html`<div class="tb" role="toolbar" aria-label="${t('tb.label')}" aria-controls="ed-surface">${TB.map((b) => (b === null
     ? html`<span class="tb__sep" aria-hidden="true"></span>`
-    : html`<button type="button" class="tb__btn tb__btn--${b[0]}" data-tb="${b[0]}" aria-label="${b[3] ? `${b[3]} ${t(b[2])}` : t(b[2])}" title="${t(b[2])}" ${['undo', 'redo', 'link', 'image'].includes(b[0]) ? '' : html`aria-pressed="false"`}>${b[1] ? icon(b[1], { dir: b[0] === 'redo' || b[0] === 'undo' }) : html`<span aria-hidden="true" lang="en">${b[3]}</span>`}</button>`))}</div>`;
+    : html`<button type="button" class="tb__btn tb__btn--${b[0]}" data-tb="${b[0]}" aria-label="${b[3] ? `${b[3]} ${t(b[2])}` : t(b[2])}" title="${t(b[2])}" ${['undo', 'redo', 'link', 'image', ...IMG_TOOLS].includes(b[0]) ? '' : html`aria-pressed="false"`}>${b[1] ? icon(b[1], { dir: b[0] === 'redo' || b[0] === 'undo' }) : html`<span aria-hidden="true" lang="en">${b[3]}</span>`}</button>`))}</div>`;
 }
 
 export function runTool(name) {
@@ -201,6 +215,7 @@ export function runTool(name) {
     case 'ltr': c.setTextDirection('ltr').run(); break;
     case 'link': openLink(); break;
     case 'image': openMedia('body'); break;
+    case 'imgSmaller': case 'imgLarger': case 'imgFull': resizeFigure(ed, name); break;
     default: break;
   }
   updateToolbar();
@@ -221,6 +236,13 @@ function updateToolbar() {
     if (k in state_) btn.setAttribute('aria-pressed', String(state_[k]));
     // Formatting other than links does not apply inside the Key points / Sources boxes.
     const blocked = !inBody && !['undo', 'redo', 'link', 'rtl', 'ltr'].includes(k);
+    const fig = selectedFigure(ed);
+    if (IMG_TOOLS.includes(k)) {
+      const w = fig ? normWidth(fig.attrs.width) : 0;
+      btn.disabled = !fig || !ed.isEditable || (k === 'imgSmaller' && w <= FIGURE_PRESETS[0]) || (k !== 'imgSmaller' && w >= 100);
+      btn.title = fig ? `${t(TB_LABEL[k])} (${t('tb.imgSize', { n: fmtNum(w) })})` : t('tb.imgHint');
+      continue;
+    }
     btn.disabled = blocked || (k === 'undo' && !ed.can().undo()) || (k === 'redo' && !ed.can().redo());
   }
 }

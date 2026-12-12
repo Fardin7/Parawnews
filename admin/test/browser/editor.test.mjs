@@ -68,6 +68,8 @@ test('Mixed Persian/English: LTR toggle sets dir on one paragraph only, saved HT
   assert.equal(await page.getAttribute('[data-tb="ltr"]', 'aria-pressed'), 'true');
   await page.keyboard.press('Enter');
   await page.click('[data-tb="rtl"]');
+  // Put the caret back into the new (empty) last paragraph: under a busy CPU the toolbar click can leave it elsewhere.
+  await page.click('.ed-body > p:last-of-type');
   await page.keyboard.insertText(`گفت${ZWNJ}وگو؛ «نمونه»، چرا؟`);
   const dirs = await page.$$eval('.ed-body > p', (ps) => ps.slice(-2).map((p) => p.getAttribute('dir')));
   assert.deepEqual(dirs, ['ltr', 'rtl']);
@@ -159,5 +161,70 @@ test('Reporter cannot open another reporter\'s draft (server-side scoping -> not
   await signIn(env, page, 'arash@paranews.example', '#/articles/d1');
   await page.waitForSelector('#main .notice--error, #main h1');
   assert.equal(await page.$('.ed-body'), null);
+  await page.context().close();
+});
+
+test('Image size: select an inserted image, toolbar presets (keyboard) and drag handle change data-width; saved HTML + preview keep it', { skip }, async () => {
+  const page = await env.page();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signIn(env, page, NEDA, null);
+  await openEditor(env, page, 'd1');
+  await caretInBody(page);
+  const small = page.locator('[data-tb="imgSmaller"]');
+  assert.equal(await small.isDisabled(), true, 'size buttons are off until an image is selected');
+  await page.click('[data-tb="image"]');
+  await page.click('#media-dialog .media-pick >> nth=0');
+  const fig = page.locator('.ed-body figure.ed-figure').last();
+  await fig.waitFor();
+  assert.equal(await fig.getAttribute('data-width'), null, 'inserted at full column width');
+  await fig.locator('img').click();
+  await page.waitForSelector('.ed-figure.ProseMirror-selectednode');
+  assert.equal(await small.isDisabled(), false);
+  // Keyboard: focus the toolbar button and press Enter twice -> 75 -> 50
+  await small.focus(); await page.keyboard.press('Enter');
+  await page.waitForSelector('.ed-figure.ProseMirror-selectednode[data-width="75"]');
+  await small.focus(); await page.keyboard.press('Enter');
+  await page.waitForSelector('.ed-figure.ProseMirror-selectednode[data-width="50"]');
+  await page.waitForFunction(() => /۵۰|50/.test(document.querySelector('#live').textContent), null, { timeout: 3000 });
+  const col = await page.$eval('.ed-body', (el) => { const cs = getComputedStyle(el); return el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); });
+  const w50 = (await fig.boundingBox()).width;
+  assert.ok(Math.abs(w50 - col / 2) < 3, `figure is half the column (${w50} vs ${col / 2})`);
+  // Drag the handle outwards: 2 x distance from the centre / column width -> about 80 %
+  const box = await fig.boundingBox();
+  const h = await page.locator('.ed-figure.ProseMirror-selectednode .ed-figure__handle').boundingBox();
+  const center = box.x + box.width / 2;
+  const sideX = h.x + h.width / 2 < center ? -1 : 1; // handle sits at inline-end: left side in RTL
+  await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(center + sideX * col * 0.4, h.y, { steps: 6 });
+  assert.match(await page.textContent('.ed-figure.is-resizing .ed-figure__size'), /۸۰|80/, 'live size badge');
+  await page.mouse.up();
+  await page.waitForSelector('.ed-figure.ProseMirror-selectednode[data-width="80"]');
+  await page.click('[data-tb="imgFull"]');
+  await page.waitForFunction(() => !document.querySelector('.ed-figure.ProseMirror-selectednode')?.hasAttribute('data-width'));
+  await page.click('[data-tb="imgSmaller"]');
+  await page.waitForSelector('.ed-figure.ProseMirror-selectednode[data-width="75"]');
+  await page.keyboard.press('Control+z');
+  await page.waitForFunction(() => !document.querySelector('.ed-body figure.ed-figure:last-of-type')?.hasAttribute('data-width'));
+  await page.keyboard.press('Control+Shift+z');
+  await page.waitForSelector('.ed-body figure.ed-figure[data-width="75"]');
+  await save(page);
+  const a = await dbArticle(page, 'd1');
+  assert.match(a.translations.find((x) => x.language === 'fa').bodyHtml, /<figure [^>]*data-media-id="[^"]+" data-width="75"/);
+  assert.doesNotMatch(a.translations.find((x) => x.language === 'fa').bodyHtml, /style=|ed-figure__handle|ed-figure__size/, 'no inline style or editor-only markup saved');
+  // Reload: the width comes back from the saved HTML
+  await openEditor(env, page, 'd1');
+  await page.waitForSelector('.ed-body figure.ed-figure[data-width="75"]');
+  // Preview with the public style sheet: 75 % of the article text column on desktop, full width on a phone
+  await page.click('[data-action="ed-preview"]');
+  await page.waitForFunction(() => document.querySelector('#pv-frame')?.contentDocument?.querySelector('.prose figure.figure[data-width="75"]'));
+  const frame = () => page.frame({ url: /preview\.html/ });
+  const r = await frame().evaluate(() => { const f = document.querySelector('.prose figure.figure[data-width="75"]'); return f.getBoundingClientRect().width / f.parentElement.getBoundingClientRect().width; });
+  assert.ok(Math.abs(r - 0.75) < 0.02, `public render at 75 % (${r})`);
+  await page.click('.seg a[href*="device=mobile"]');
+  await page.waitForSelector('.pv__frame--mobile');
+  await page.waitForFunction(() => { const f = document.querySelector('#pv-frame')?.contentDocument?.querySelector('.prose figure.figure[data-width="75"]'); return f && Math.abs(f.getBoundingClientRect().width - f.parentElement.getBoundingClientRect().width) < 2; });
+  assert.deepEqual(page.errors, []);
+  assert.deepEqual(page.external || [], []);
   await page.context().close();
 });

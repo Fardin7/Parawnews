@@ -8,6 +8,13 @@ const perTag = (tag) => new Set([...(POLICY.allowedAttributes['*'] || []), ...(P
 // Same shape as DOMPurify's default, limited to http(s) and mailto (+ relative same-origin URLs).
 const URI_RE = /^(?:(?:https?|mailto):|[^a-z]|[a-z+.-]+(?:[^a-z+.\-:]|$))/i;
 
+/** True for the stored image widths "20" … "95" (multiples of 5). 100 % is stored as no attribute. */
+export function isFigureWidth(v) {
+  if (!/^\d{2}$/.test(String(v))) return false;
+  const n = Number(v);
+  return n >= 20 && n <= 95 && n % 5 === 0;
+}
+
 let hooked = false;
 function addHooks() {
   if (hooked) return;
@@ -15,6 +22,8 @@ function addHooks() {
   DOMPurify.addHook('uponSanitizeAttribute', (node, data) => {
     if (!perTag(node.nodeName.toLowerCase()).has(data.attrName)) data.keepAttr = false;
     if (data.attrName === 'dir' && !['rtl', 'ltr', 'auto'].includes(data.attrValue)) data.keepAttr = false;
+    // Image width (percent of the text column): only 20-95 in steps of 5, so CSS has a rule for every value.
+    if (data.attrName === 'data-width' && !isFigureWidth(data.attrValue)) data.keepAttr = false;
   });
   DOMPurify.addHook('afterSanitizeAttributes', (node) => {
     if (node.nodeName === 'A') {

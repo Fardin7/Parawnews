@@ -2,6 +2,26 @@
 
 Every decision, newest first, with the reason. Details of the architecture: [ADR 0001](docs/adr/0001-structure-contract-flags.md).
 
+## v0.7.0 – 2026-12-12: resize images in the editor
+
+### Decisions
+- **Images can be resized after inserting them.** Select the image (click it, or move onto it with the arrow keys),
+  then drag the corner handle, or use the new toolbar buttons "smaller" (−), "larger" (+) and "full width" (100%).
+  The buttons step through 25 / 50 / 75 / 100 %; dragging gives 5 % steps between 20 % and 100 %. A badge on the
+  image shows the current size; the buttons announce it to screen readers. Undo/redo works. *Why:* Fardin asked to
+  adjust the size of an image in the text box; keyboard buttons keep it usable without a mouse (WCAG 2.5.7 Dragging).
+- **Width is a percent of the text column, stored as `data-width="N"` on `<figure>`** (no attribute = full width).
+  *Why:* the CSP forbids inline styles, and a percent works at every screen width; pixel sizes would break on phones.
+- **Only 20–95 in steps of 5 is allowed** (`shared/sanitize-policy.json` + a check in `editor/sanitize.js`).
+  *Why:* a closed list means the style sheets have a rule for every value and nothing else can get through.
+- **The public site respects the size** (`parawnews/src/assets/css/06-pages.css`: same values, centred) from 600 px up;
+  **on phones images stay full width** so they don't become tiny. The preview uses the public style sheet, so it shows
+  the same result. Free TipTap only (own node view, no Pro extension, no new dependency).
+- Test fix: the "Mixed Persian/English" browser test clicked the toolbar and typed at once; under load the text could
+  land in the Sources box (this also happened on v0.6.0). The test now clicks into the new line before typing.
+- Tests: `test/figure.test.mjs` (4 unit tests: steps, presets, drag maths, policy and both style sheets agree) and a
+  browser test (keyboard, drag, undo/redo, save, reload, preview desktop + phone). 113 unit + 39 browser tests pass.
+
 ## v0.6.0 – 2026-12-12: phase 6, hardening, end-to-end + accessibility tests, security notes
 
 Architecture: [ADR 0006](docs/adr/0006-hardening-tests-handover.md). First complete version of the panel front end.

@@ -744,7 +744,7 @@ components:
           maxItems: 3
           items: { type: string, maxLength: 240 }
           description: Journalist-written "Key points" box. Required (all 3) before review.
-        bodyHtml: { type: string, description: Sanitised HTML (allow-list in shared/sanitize-policy.json) }
+        bodyHtml: { type: string, description: 'Sanitised HTML (allow-list in shared/sanitize-policy.json). An image is <figure data-media-id> with optional data-width 20-95 (percent of the text column, steps of 5; absent = full width).' }
         origin: { type: string, enum: [human, pasted_from_tool, machine], description: How the text was produced. Never published unreviewed. }
         reviewerId: { type: string }
         reviewedAt: { type: string, format: date-time }

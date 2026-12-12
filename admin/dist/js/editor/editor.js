@@ -33,7 +33,7 @@ export function createArticleEditor(el, { lang = 'fa', labels, content, editable
       KeyPoints.configure({ label: labels.keyPoints }),
       KeyPoint,
       ...(withSources ? [Sources.configure({ label: labels.sources }), SourceItem] : []),
-      Figure,
+      Figure.configure({ sizeLabel: labels.imgSize || ((n) => `${n}%`) }),
       Placeholder.configure({
         includeChildren: true, showOnlyCurrent: false,
         placeholder: ({ node, pos, editor: ed }) => {
