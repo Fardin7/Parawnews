@@ -2,6 +2,36 @@
 
 Every decision, newest first, with the reason. Details of the architecture: [ADR 0001](docs/adr/0001-structure-contract-flags.md).
 
+## v0.4.0 – 2026-12-12: phase 4, language versions and per-language approval
+
+Architecture: [ADR 0004](docs/adr/0004-language-versions.md).
+
+### Decisions
+- **Language tabs are links** (Persian source, English, German) on the Persian editor and the language screen, each
+  with its own status chip and a "Live" mark. *Why:* each language has its own status and approval (brief).
+- **Side-by-side language screen** `#/articles/<id>/lang/<en|de>`: Persian original read-only next to the translation
+  on wide screens; on phones the original starts folded. *Why:* reviewers compare sentence by sentence.
+- **Per-language workflow:** Request review → Approve (native reviewer, with a "I compared it with the Persian
+  original" confirmation) or Send back (comment). The person who last edited a translation cannot approve it (chief
+  can override). *Why:* human, native approval before publishing; no self-approval.
+- **"Pasted from a translation tool"** checkbox records the origin and shows a warning; still needs normal approval.
+- **Translations have key points + body; source names are translated in a small form** (sources are set once in
+  Persian). Confidential sources are never translated.
+- **"Publish languages…"** adds a language approved after the story went live. Only live languages need a correction
+  note; a live language cannot be sent back. *Why:* adding a German version later is not a correction.
+- **Dashboard:** the review list links each waiting language straight to its side-by-side screen.
+- **Translate from Persian** stays visible, disabled, "Not connected yet" (flag `aiTranslation`).
+- Audit log: translation entries link to their language screen; filtering by story id includes its languages.
+- Demo data: texts awaiting review get a sample body.
+
+### Verified
+- `npm test`: 82 unit tests (adds per-language rules, codes, live languages, full mock paths).
+- `npm run test:browser`: 20 browser tests (adds 5: tabs + side by side + disabled Translate, write/request/approve
+  with four-eyes and confirmation, native-reviewer limits + send back, publish languages later + live correction,
+  translation autosave + recovery).
+- axe-core: 0 violations on the language screens (draft, awaiting review, live/correction, dialogs), Persian editor,
+  dashboard, audit; Persian and English; 360 px and 1366 px. No horizontal page scroll, no console errors.
+
 ## v0.3.0 – 2026-12-12: phase 3, workflow, corrections, versions, audit filters
 
 Architecture: [ADR 0003](docs/adr/0003-workflow-corrections-versions.md).

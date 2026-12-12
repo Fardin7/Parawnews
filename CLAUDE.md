@@ -7,7 +7,7 @@ Read this first. It exists so a new session does not have to re-explore the repo
 
 ParawNews (brand spelling fixed, domain **paranews.com**, no tagline — "Voice of Kermanshah" is removed) is a professional multi-section news site for readers in Iran, Germany and worldwide. Sections: Politics, Economy, Culture, Sports, Tech, Local/Regional. This repo is the **first front-end release** (v0.1.x): static HTML/CSS/minimal JS in **English, German (LTR) and Persian (RTL)**, desktop/tablet/mobile, hosted locally. Signature feature: an **interactive map** where clicking a place shows its local stories. Brand owner/client: Hedi. Principles: trust first, calm, no ads shown, no autoplay, WCAG 2.2 AA, no analytics/tracking.
 
-**Admin panel (editor CMS)** lives in `admin/` (v0.3.x, phase 3 of 6 done): Persian-first newsroom panel for reporters, editors, chief editor (Maria) and administrators, with a mock data layer behind `contracts/openapi.yaml` so future C#/.NET back ends (Admin.Api + Publishing.Api, later in `backend/`) can replace it. Brief + phase plan: `admin/README.md`, decisions: `admin/docs/adr/`.
+**Admin panel (editor CMS)** lives in `admin/` (v0.4.x, phase 4 of 6 done): Persian-first newsroom panel for reporters, editors, chief editor (Maria) and administrators, with a mock data layer behind `contracts/openapi.yaml` so future C#/.NET back ends (Admin.Api + Publishing.Api, later in `backend/`) can replace it. Brief + phase plan: `admin/README.md`, decisions: `admin/docs/adr/`.
 
 **Out of scope for now:** backend, real auth, analytics, paywall logic, AI summaries, TTS, automatic translation, live blog. **Framework choice is open** (decided in a separate expert meeting) — do not introduce one without asking.
 
@@ -66,7 +66,7 @@ admin/
                          rebuild the vendor bundle - build/run/test need NO npm install
   LICENSES.md            third-party versions + licences (TipTap MIT, DOMPurify MPL/Apache, esbuild MIT)
   scripts/               bundle-vendor.mjs + vendor-entry.js -> src/vendor/editor-vendor.js (committed, lazy-loaded)
-  README.md / CHANGELOG.md / docs/adr/0001-*.md, 0002-editor-*.md, 0003-workflow-*.md / docs/OPEN-QUESTIONS.md
+  README.md / CHANGELOG.md / docs/adr/0001-*.md, 0002-editor-*.md, 0003-workflow-*.md, 0004-language-*.md / docs/OPEN-QUESTIONS.md
   src/index.html         SPA shell, strict CSP meta (no inline script)
   src/css/02-05*.css     admin base/controls, frame (top bar, menu, login), components (badges, board, "Not connected yet"),
                          05-editor (list, dialogs, editor, toolbar, ProseMirror base CSS because injectCSS is off for CSP)
@@ -82,13 +82,16 @@ admin/
   src/js/screens/        login, dashboard (task board per role), articles (list, filters in hash query, move-section dialog),
                          article-new, article-edit (editor; render() returns a cleanup the router calls; stale screens are discarded),
                          article-workflow (action buttons, status notices, workflow/correction/version dialogs, history list),
+                         article-languages (#/articles/<id>/lang/<en|de>: side-by-side translation + per-language review, languageTabs()),
                          settings (planned features, audit log with URL filters), placeholder
   src/js/editor/         editor.js (TipTap setup), nodes.js (keyPoints x3, sources, figure, caret guard), paste.js (Word/Docs
                          clean-up, never touches text nodes), sanitize.js (DOMPurify + shared policy), doc-model.js (pure)
   src/js/domain/         article-rules.js: validateForReview, LIMITS, diffSummary; workflow.js: TRANSITIONS table, WF_LIMITS,
-                         availableActions, checkTransition (four-eyes, preconditions), checkCorrectionNote (pure; used by UI AND mock)
+                         availableActions, checkTransition (four-eyes, preconditions), checkCorrectionNote, liveLanguages/isLive,
+                         TR_TRANSITIONS + checkTranslationTransition (native reviewer, own_text); article-rules validateTranslation
+                         (pure; used by UI AND mock)
   test/                  node:test: permissions, feature-flags, mock-adapter (+ contract conformance), mock-editor, editor-rules,
-                         workflow, i18n, contrast; test/browser/ Playwright editor + workflow tests (harness.mjs serves dist; skipped if Playwright missing);
+                         workflow, translations, i18n, contrast; test/browser/ Playwright editor + workflow + languages tests (harness.mjs serves dist; skipped if Playwright missing);
                          test/fixtures/ Word + Google Docs paste HTML
   dist/                  BUILT OUTPUT, committed (same rule as the public site)
 ```
@@ -107,7 +110,8 @@ admin/
 **Admin panel — built (phase 1, v0.1.0):** contract, mock adapter + seed (public stories + 7 in-progress Persian demo stories), roles/permissions + six-item menu per role, central feature flags + "Not connected yet" component, login (mock), shell with FA/EN switch and demo role switcher, dashboard task board per role, settings (planned features, audit log). 51 unit tests, axe 0 violations (FA/EN, 360 px + desktop).
 **Admin panel — built (phase 2, v0.2.0):** articles list (search, filters, sort, pagination, change section), new article, TipTap editor (Key points box, sources box, toolbar, per-paragraph RTL/LTR, link + media-library image, Word/Docs paste clean-up, sanitiser, autosave 5 s + crash recovery, readiness checklist, submit for review, confidential sources panel, read-only published). 64 unit + 7 browser tests, axe 0 violations (FA/EN, 360 px + desktop).
 **Admin panel — built (phase 3, v0.3.0):** workflow bar in the editor (approve, send back with comment, schedule + cancel, publish chosen languages, unpublish with reason, back to draft), four-eyes rule, approved-text edit returns to review, corrections on published stories (note required, no autosave, corrections list), version history view + restore (copy into a new version), audit log filters (person, action, story, dates; in the URL). Auto-publish at the scheduled time is "Not connected yet". 75 unit + 15 browser tests, axe 0 violations (FA/EN, 360 px + desktop).
-**Admin panel — not built yet:** language tabs + per-language approval (4), breaking lane, media, sections, users, preview (5), Playwright + final docs (6). Those routes show a placeholder naming the phase.
+**Admin panel — built (phase 4, v0.4.0):** language tabs (links with status + Live mark), side-by-side language screen (Persian original read-only + English/German editor, source names), per-language request review / approve (native reviewer, confirmation, four-eyes on text) / send back, "pasted from a tool" origin, publish languages later, corrections only for live languages, dashboard links per waiting language, Translate button disabled "Not connected yet". 82 unit + 20 browser tests, axe 0 violations (FA/EN, 360 px + desktop).
+**Admin panel — not built yet:** breaking lane, media, sections, users, preview (5), Playwright + final docs (6). Those routes show a placeholder naming the phase.
 
 **Not built / open:** real map library + tiles (SPEC §9; current map is a self-contained SVG), homepage A/B decision, per-section pages with pagination, real personalisation (strip fakes reader place/topic per language), newsletter double opt-in, Impressum, real social links, any backend wiring. See `docs/ASSUMPTIONS-AND-QUESTIONS.md`.
 
@@ -124,7 +128,7 @@ admin/
 - **JS is progressive enhancement**; every page and link works without it.
 - **No analytics/tracking scripts**, no autoplay, no visible ads. Images are sample illustrations labelled "SAMPLE IMAGE"; never copy real articles/photos.
 - **Admin panel:** screens get data ONLY via `admin/src/js/api` (method names = OpenAPI operationIds; keep the contract and the mock in sync, a test enforces it). Every permission check goes through `config/permissions.js`; every unfinished feature through `feature-flags.js` + `notConnected()` (never hide it, never fake success). UI strings in `i18n/fa.js` AND `en.js`. Use `html```/`raw()` from `ui/dom.js` (escapes by default). No hard delete on normal screens. Unpublished text never goes to an external service.
-- **Admin workflow:** every status change goes through `domain/workflow.js` (`checkTransition`), in the UI and the mock alike; add new actions to `TRANSITIONS` + the contract enum + i18n `wf.*`. Published stories change only via corrections with a note; never rewrite or delete versions.
+- **Admin workflow:** every status change goes through `domain/workflow.js` (`checkTransition`), in the UI and the mock alike; add new actions to `TRANSITIONS` + the contract enum + i18n `wf.*`. English/German statuses change only via `TR_TRANSITIONS` (`transitionTranslation`); only approved languages publish, and `publishedLanguages` decides which are live (correction mode). Published stories change only via corrections with a note; never rewrite or delete versions.
 - **Admin editor:** rich text only through `editor/sanitize.js` (policy in `shared/sanitize-policy.json`); paste through `editor/paste.js`; never edit `src/vendor/` by hand (`npm run vendor`); keep CSP strict (no inline style/script, `injectCSS: false`). Review rules live in `domain/article-rules.js` so UI and mock agree.
 - **Editorial rules in code:** breaking ticker renders only when editor-confirmed and is hidden otherwise; Key points box labelled "Written by the journalist" (AI draft is phase 2, not built).
 
@@ -161,6 +165,7 @@ Always rebuild and commit `dist/` together with `src/` changes (a rebuild of an 
 
 Newest first. One line per feature/change: `date · version · what · where`. Details go in `parawnews/CHANGELOG.md`.
 
+- 2026-12-12 · admin v0.4.0 · Admin panel phase 4: language tabs, side-by-side translation screen, per-language approval by native reviewers, publish languages later · `admin/src/js/screens/article-languages.js`, `admin/src/js/domain/workflow.js`, `contracts/`
 - 2026-12-12 · admin v0.3.0 · Admin panel phase 3: workflow actions + dialogs, four-eyes, corrections, version view/restore, audit filters; fixed source-label loss on save · `admin/src/js/domain/workflow.js`, `admin/src/js/screens/article-workflow.js`, `contracts/`
 - 2026-12-12 · admin v0.2.0 · Admin panel phase 2: articles list, new article, TipTap editor (paste clean-up, sanitiser, autosave + recovery, submit for review), vendor bundle · `admin/src/js/{editor,domain,screens}`, `admin/src/vendor`
 - 2026-12-12 · admin v0.1.0 · Admin panel phase 1: admin/ folder, shared/ tokens+fonts (public dist byte-identical), OpenAPI contract, mock adapter, roles, feature flags, login, dashboard, settings/audit · `admin/`, `shared/`, `contracts/`

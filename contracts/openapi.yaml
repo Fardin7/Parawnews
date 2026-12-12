@@ -304,7 +304,16 @@ paths:
       tags: [translations]
       operationId: transitionTranslation
       summary: request_review / approve / send_back for one language. Approve requires a native reviewer for that language.
+      description: |
+        English and German only (Persian follows the article workflow: 409 `source_language`).
+        request_review: draft -> awaiting_review (needs headline, 3 key points, body; editor of the article).
+        approve: awaiting_review -> approved (native reviewer: `user.reviewLanguages`; not the person who last edited
+        the text, 403 `own_text`, unless `workflow.override`). send_back: awaiting_review | approved -> draft with a
+        comment (native reviewer); refused for a language that is live (409 `language_live`, use a correction).
+        Only approved languages can be published.
       x-permission: translation.edit | translation.approve
+      parameters:
+        - { $ref: '#/components/parameters/ifMatch' }
       requestBody:
         required: true
         content:
@@ -314,9 +323,13 @@ paths:
               required: [action]
               properties:
                 action: { type: string, enum: [request_review, approve, send_back] }
-                comment: { type: string, maxLength: 2000 }
+                comment: { type: string, minLength: 5, maxLength: 2000, description: Required for send_back }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ArticleTranslation' } } } }
+        '403': { description: 'Not a native reviewer for this language (not_native_reviewer) or own text (own_text)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '409': { description: 'Wrong status, Persian (source_language) or live language (language_live)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '412': { $ref: '#/components/responses/Problem' }
+        '422': { description: 'Headline, key points or body missing', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
   /articles/{articleId}/translations/{language}/machine-translation:
     parameters: [{ $ref: '#/components/parameters/articleId' }, { $ref: '#/components/parameters/language' }]
     post:
@@ -701,6 +714,7 @@ components:
         origin: { type: string, enum: [human, pasted_from_tool, machine], description: How the text was produced. Never published unreviewed. }
         reviewerId: { type: string }
         reviewedAt: { type: string, format: date-time }
+        lastReview: { $ref: '#/components/schemas/ReviewComment' }
         updatedAt: { type: string, format: date-time }
         updatedBy: { type: string }
     TranslationInput:
@@ -711,7 +725,11 @@ components:
         keyPoints: { type: array, items: { type: string }, maxItems: 3 }
         bodyHtml: { type: string }
         origin: { type: string, enum: [human, pasted_from_tool] }
-        correctionNote: { type: string, minLength: 10, maxLength: 1000, description: Required when the article is published }
+        sourceLabels:
+          type: object
+          additionalProperties: { type: string, maxLength: 300 }
+          description: English/German only. Source id -> label in this language (public sources; confidential ones are never translated).
+        correctionNote: { type: string, minLength: 10, maxLength: 1000, description: Required when this language is live on a published article }
 
     ArticleSummary:
       type: object
@@ -787,12 +805,13 @@ components:
       properties:
         action:
           type: string
-          enum: [submit, approve, send_back, schedule, unschedule, publish, unpublish, restore]
+          enum: [submit, approve, send_back, schedule, unschedule, publish, publish_languages, unpublish, restore]
           description: |
             submit: draft->in_review. approve: in_review->approved (not your own story, except chief: workflow.override).
             send_back: in_review|approved|scheduled->draft (comment). schedule: approved->scheduled (scheduledAt, >= 5 min
             ahead, <= 1 year). unschedule: scheduled->approved. publish: approved|scheduled->published (Persian must be
-            approved; languages default to all approved). unpublish: published->unpublished (reason).
+            approved; languages default to all approved). publish_languages: published->published, adds approved languages
+            that are not live yet. unpublish: published->unpublished (reason).
             restore: unpublished->draft (goes through review again). Table: admin/src/js/domain/workflow.js.
         comment: { type: string, minLength: 5, maxLength: 2000, description: Required for send_back }
         reason: { type: string, minLength: 5, maxLength: 1000, description: Required for unpublish }

@@ -29,6 +29,18 @@ export function validateForReview(article, { mediaById = {} } = {}) {
   return errors;
 }
 
+/** A translation (English, German) is ready for review / approval when headline, 3 key points and body exist. */
+export function validateTranslation(t = {}) {
+  const errors = {};
+  if (!t.headline?.trim()) errors.headline = 'val.headline';
+  else if (t.headline.length > LIMITS.headline) errors.headline = 'val.headlineLong';
+  const kp = t.keyPoints || [];
+  if ([0, 1, 2].some((i) => !kp[i]?.trim())) errors.keyPoints = 'val.keyPoints';
+  else if (kp.some((k) => k.length > LIMITS.keyPoint)) errors.keyPoints = 'val.keyPointLong';
+  if (htmlTextLength(t.bodyHtml) < 1) errors.body = 'val.body';
+  return errors;
+}
+
 const labelOf = (s) => (typeof s.label === 'string' ? s.label : s.label?.fa || s.label?.en || s.label?.de || '').trim();
 
 const FIELD_NAMES = { headline: 'headline', standfirst: 'standfirst', keyPoints: 'key points', bodyHtml: 'body' };

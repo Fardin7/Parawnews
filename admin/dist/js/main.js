@@ -15,6 +15,7 @@ import * as articles from './screens/articles.js';
 import * as articleNew from './screens/article-new.js';
 import * as articleEdit from './screens/article-edit.js';
 import * as workflow from './screens/article-workflow.js';
+import * as languages from './screens/article-languages.js';
 
 const root = $('#app');
 
@@ -23,6 +24,7 @@ const ROUTES = [
   { re: /^\/?$/, redirect: '/dashboard' },
   { re: /^\/dashboard$/, nav: 'dashboard', perm: 'dashboard.view', screen: dashboard },
   { re: /^\/articles\/new$/, nav: 'articles', perm: 'article.create', screen: articleNew },
+  { re: /^\/articles\/([\w-]+)\/lang\/(en|de)$/, nav: 'articles', perm: ['article.view.own', 'article.view.all'], screen: languages, params: (m) => ({ id: m[1], lang: m[2] }) },
   { re: /^\/articles\/([\w-]+)$/, nav: 'articles', perm: ['article.view.own', 'article.view.all'], screen: articleEdit, params: (m) => ({ id: m[1] }) },
   { re: /^\/articles$/, nav: 'articles', perm: ['article.view.own', 'article.view.all'], screen: articles, params: (m, query) => ({ query }) },
   { re: /^\/media$/, nav: 'media', perm: 'media.view', placeholder: { key: 'nav.media', phase: 5 } },
@@ -130,11 +132,19 @@ document.addEventListener('click', async (ev) => {
   else if (a === 'wf-action') workflow.runAction(el.dataset.wf);
   else if (a === 'ed-correct') workflow.openCorrection();
   else if (a === 'ver-view') workflow.viewVersion(el.dataset.id);
+  // language versions (phase 4)
+  else if (a === 'tr-save') languages.save();
+  else if (a === 'tr-action') languages.runAction(el.dataset.tr);
+  else if (a === 'tr-correct') languages.openCorrection();
+  else if (a === 'tr-restore') languages.restoreRecovery();
+  else if (a === 'tr-discard') languages.discardRecovery();
 });
 // toolbar buttons (mousedown would steal the selection; click keeps it because TipTap refocuses)
 document.addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-tb]');
   if (b && !b.disabled) articleEdit.runTool(b.dataset.tb);
+  const tb = ev.target.closest('[data-tr-tb]');
+  if (tb && !tb.disabled) languages.runTool(tb.dataset.trTb);
 });
 
 document.addEventListener('change', async (ev) => {
@@ -158,6 +168,8 @@ document.addEventListener('submit', async (ev) => {
   if (kind === 'wf') { ev.preventDefault(); workflow.submitDialog(f, ev.submitter); return; }
   if (kind === 'correction') { ev.preventDefault(); workflow.submitCorrection(f, ev.submitter); return; }
   if (kind === 'version') { ev.preventDefault(); workflow.submitVersion(f, ev.submitter); return; }
+  if (kind === 'tr') { ev.preventDefault(); languages.submitDialog(f, ev.submitter); return; }
+  if (kind === 'tr-correction') { ev.preventDefault(); languages.submitCorrection(f, ev.submitter); return; }
   const form = ev.target.closest('[data-form="login"]');
   if (!form) return;
   ev.preventDefault();

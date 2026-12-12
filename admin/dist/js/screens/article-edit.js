@@ -1,4 +1,4 @@
-// Article editor screen. Persian source text in phase 2 (English/German tabs: phase 4).
+// Article editor screen: Persian source text and the article's metadata. English/German: article-languages.js.
 // - TipTap is lazy-loaded (dynamic import) only here.
 // - Autosave every APP_CONFIG.autosaveSeconds while there are changes; visible status line.
 // - Crash recovery: every change is also copied to localStorage (this browser only) until the server
@@ -11,6 +11,8 @@ import { validateForReview, LIMITS } from '../domain/article-rules.js';
 import { statusBadge, langChip, notConnected, hint, toast, announce } from '../ui/components.js';
 import { state, person, sectionName, placeName } from '../state.js';
 import { api } from '../api/index.js';
+import { languageTabs } from './article-languages.js';
+import { liveLanguages } from '../domain/workflow.js';
 import { actionButtons, statusNotices, isCorrectionMode, workflowDialog, correctionDialog, versionDialog, historyList, openCorrection } from './article-workflow.js';
 
 export const title = () => t('placeholder.editor');
@@ -56,9 +58,7 @@ export async function render_(main, { id }) {
       ${article.lastReview && article.status === 'draft' ? html`<p class="notice notice--warn" dir="auto">${icon('edit')}<span>${t('ed.sentBack', { name: nameOf(person(article.lastReview.by)), text: article.lastReview.text })}</span></p>` : ''}
       <div id="ed-recovery"></div>
       <div class="error-summary" id="ed-errors" tabindex="-1" hidden></div>
-      <div class="lang-tabs" role="list" aria-label="${t('side.languages')}">
-        ${article.translations.map((tr) => html`<span role="listitem" class="lang-tab${tr.language === 'fa' ? ' is-active' : ''}">${t(`lang.${tr.language}`)}${tr.language === 'fa' ? ` (${t('side.source')})` : ''} ${langChip(tr.language, tr.status)}</span>`)}
-      </div>
+      ${languageTabs(article, 'fa')}
       <div class="field" id="f-headline" data-field="headline">
         <label class="field__label" for="ed-headline">${t('ed.headline')}</label>
         <p class="field__hint" id="ed-headline-hint">${t('ed.headlineHint')}</p>
@@ -100,7 +100,7 @@ export async function render_(main, { id }) {
         ${editable ? html`<button type="button" class="btn btn--ghost btn--sm" data-action="ed-add-conf">${icon('plus')}${t('side.addConfidential')}</button>` : ''}
       </section>
       <section class="side-box" aria-labelledby="lang-h"><h2 id="lang-h">${t('side.languages')}</h2>
-        <ul class="lang-status">${article.translations.map((tr) => html`<li>${t(`lang.${tr.language}`)} ${langChip(tr.language, tr.status)}</li>`)}</ul>
+        <ul class="lang-status">${article.translations.map((tr) => html`<li>${tr.language === 'fa' ? t('lang.fa') : html`<a href="#/articles/${article.id}/lang/${tr.language}">${t(`lang.${tr.language}`)}</a>`} ${langChip(tr.language, tr.status)}${liveLanguages(article).includes(tr.language) ? html` <span class="live-mark">${t('wf.live')}</span>` : ''}</li>`)}</ul>
         ${notConnected('aiTranslation', t('side.translate'), { iconName: 'translate', block: true })}
         <p class="field__hint">${t('side.languagesNote')}</p>
       </section>

@@ -36,7 +36,8 @@ async function flags(main) {
 const AUDIT_KEYS = ['actorId', 'action', 'entityId', 'from', 'to', 'page'];
 const ACTION_OPTIONS = ['article', 'article.submit', 'article.approve', 'article.sendBack', 'article.schedule', 'article.unschedule', 'article.publish',
   'article.unpublish', 'article.restore', 'article.correct', 'article.reopened', 'article.update', 'article.moveSection', 'article.create',
-  'translation', 'version', 'session'];
+  'article.publishLanguages', 'translation', 'translation.save', 'translation.requestReview', 'translation.approve', 'translation.sendBack',
+  'version', 'session'];
 export function parseAuditQuery(qs = '') {
   const p = new URLSearchParams(qs);
   return Object.fromEntries(AUDIT_KEYS.map((k) => [k, (p.get(k) || '').trim()]).filter(([, v]) => v));
@@ -52,6 +53,12 @@ export function applyAuditFilters(form) {
   location.hash = toAuditHash({ ...d, page: '' });
 }
 export const auditPage = (page) => { location.hash = toAuditHash({ ...lastAudit, page: String(page) }); };
+
+function entityLink(e) {
+  if (e.entityType === 'article') return html`<a href="#/articles/${e.entityId}" dir="ltr">${e.entityId}</a>`;
+  if (e.entityType === 'translation') { const [id, lang] = e.entityId.split(':'); return html`<a href="#/articles/${id}${lang === 'fa' ? '' : `/lang/${lang}`}" dir="ltr">${e.entityId}</a>`; }
+  return html`<span dir="ltr">${e.entityType}:${e.entityId}</span>`;
+}
 
 function auditFilters(f) {
   const opt = (v, label, cur) => html`<option value="${v}" ${v === (cur || '') ? html`selected` : ''}>${label}</option>`;
@@ -91,7 +98,7 @@ async function audit(main, query = '') {
       <td><time datetime="${e.at}">${fmtDateTime(e.at)}</time></td>
       <td>${nameOf(person(e.actorId))}<br><span class="muted">${e.actorRole ? t(`role.${e.actorRole}`) : ''}</span></td>
       <td><code dir="ltr">${e.action}</code><br><span class="muted" dir="ltr" lang="en">${e.summary || ''}</span></td>
-      <td>${e.entityType === 'article' ? html`<a href="#/articles/${e.entityId}" dir="ltr">${e.entityId}</a>` : html`<span dir="ltr">${e.entityType}:${e.entityId}</span>`}</td>
+      <td>${entityLink(e)}</td>
       <td dir="auto">${e.reason || ''}</td>
     </tr>`)}</tbody>
   </table></div>${pager(res, 'audit-page')}` : emptyState(t('audit.empty'))}

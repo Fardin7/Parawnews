@@ -39,6 +39,7 @@ export function createHttpAdapter({ baseUrl, getToken = () => null }) {
     listVersions: (id) => call('GET', `/articles/${encodeURIComponent(id)}/versions`),
     getVersion: (id, v) => call('GET', `/articles/${encodeURIComponent(id)}/versions/${encodeURIComponent(v)}`),
     restoreVersion: (id, v, body = {}, o = {}) => call('POST', `/articles/${encodeURIComponent(id)}/versions/${encodeURIComponent(v)}/restore`, { body, revision: o.revision }),
+    transitionTranslation: (id, lang, body = {}, o = {}) => call('POST', `/articles/${encodeURIComponent(id)}/translations/${encodeURIComponent(lang)}/transitions`, { body, revision: o.revision }),
     listMedia: (q) => call('GET', '/media', { query: q }),
     getMedia: (id) => call('GET', `/media/${encodeURIComponent(id)}`),
     listAuditLog: (q) => call('GET', '/audit-log', { query: q }),

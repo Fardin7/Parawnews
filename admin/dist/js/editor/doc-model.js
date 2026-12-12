@@ -13,13 +13,13 @@ const escAttr = (s = '') => escText(s).replace(/"/g, '&quot;');
 export const SAFE_URL = /^(https?:\/\/|mailto:)/i;
 
 /** HTML that the editor loads (body is sanitised by the caller before it gets here). */
-export function buildEditorHtml({ keyPoints = [], bodyHtml = '', sources = [] } = {}) {
+export function buildEditorHtml({ keyPoints = [], bodyHtml = '', sources = [] } = {}, { withSources = true } = {}) {
   const kp = [0, 1, 2].map((i) => `<p>${escText(keyPoints[i] || '')}</p>`).join('');
   const src = (sources.length ? sources : [{ label: '' }]).map((s) => {
     const label = escText(s.label || '');
     return `<p>${s.url && SAFE_URL.test(s.url) ? `<a href="${escAttr(s.url)}">${label || escText(s.url)}</a>` : label}</p>`;
   }).join('');
-  return `<aside data-node="key-points">${kp}</aside>${bodyHtml || '<p></p>'}<section data-node="sources">${src}</section>`;
+  return `<aside data-node="key-points">${kp}</aside>${bodyHtml || '<p></p>'}${withSources ? `<section data-node="sources">${src}</section>` : ''}`;
 }
 
 const textOf = (node) => (node.text || '') + (node.content || []).map(textOf).join('');

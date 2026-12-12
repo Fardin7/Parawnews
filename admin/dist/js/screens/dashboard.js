@@ -63,8 +63,9 @@ ${canWrite ? hint('dashboard', t('hint.dash.title'), t('hint.dash.body')) : ''}`
       api.listArticles({ breaking: true, status: ['draft', 'in_review', 'approved', 'scheduled', 'published'], pageSize: 6 }),
     ]);
     const awaitingLangs = (a) => {
-      const langs = Object.entries(a.languageStatus).filter(([l, s]) => s === 'awaiting_review' && canApproveTranslation(me, l)).map(([l]) => t(`lang.${l}`));
-      return langs.length ? html`<p class="task__when">${icon('check')}${t('dash.translationReview', { lang: langs.join('، ') })}</p>` : deadlineLine(a);
+      // Each language waiting for this reviewer links straight to its side-by-side review screen.
+      const langs = Object.entries(a.languageStatus).filter(([l, s]) => s === 'awaiting_review' && canApproveTranslation(me, l)).map(([l]) => l);
+      return langs.length ? html`<p class="task__when">${icon('check')}<span>${t('dash.translationReviewLead')} ${langs.map((l, i) => html`${i ? '، ' : ''}<a href="#/articles/${a.id}${l === 'fa' ? '' : `/lang/${l}`}">${t(`lang.${l}`)}</a>`)}</span></p>` : deadlineLine(a);
     };
     cols = [
       list('review', 'dash.review', 'inbox', review.items, 'dash.empty.review', { total: review.total, renderExtra: awaitingLangs }),

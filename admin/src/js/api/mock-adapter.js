@@ -7,7 +7,7 @@
 import { ApiError, unauthorized, forbidden, notFound, staleRevision, validation, notConnected, notInMockYet } from './errors.js';
 import { can, canViewArticle, canEditArticle, canApproveTranslation, permissionsFor, ROLES, PERMISSIONS } from '../config/permissions.js';
 import { diffSummary, LIMITS } from '../domain/article-rules.js';
-import { TRANSITIONS, checkTransition, checkCorrectionNote, approvedLanguages } from '../domain/workflow.js';
+import { TRANSITIONS, checkTransition, checkCorrectionNote, approvedLanguages, unpublishedApproved, isLive, checkTranslationTransition } from '../domain/workflow.js';
 import { flagList } from '../config/feature-flags.js';
 import { buildSeed } from './seed.js';
 
@@ -390,13 +390,18 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
           a.unpublishedAt = undefined; a.publishedBy = u.id;
           summary = `Published (${langs.join(', ')})`; break;
         }
+        case 'publish_languages': {
+          const langs = req.languages?.length ? req.languages : unpublishedApproved(a);
+          a.publishedLanguages = [...new Set([...(a.publishedLanguages ?? []), ...langs])]; a.lastPublishedAt = ts;
+          summary = `Languages published (${langs.join(', ')})`; break;
+        }
         case 'unpublish': reason = req.reason.trim(); a.unpublishedAt = ts; a.unpublishReason = reason; a.unpublishedBy = u.id; summary = 'Unpublished'; break;
         case 'restore': if (fa.status === 'approved') fa.status = 'draft'; summary = 'Restored to draft after unpublishing'; break;
         default: break;
       }
       a.revision += 1; a.updatedAt = ts;
       pushVersion(a, u, 'transition', summary);
-      const auditName = { send_back: 'sendBack' }[req.action] || req.action;
+      const auditName = { send_back: 'sendBack', publish_languages: 'publishLanguages' }[req.action] || req.action;
       audit(u, `article.${auditName}`, 'article', a.id, summary, reason, { from, to: a.status });
       save(db);
       return a;
@@ -407,7 +412,9 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       const a = findArticle(id, u);
       if (!LANGS.includes(lang)) throw notFound('Language');
       if (!canEditArticle(u, a)) throw forbidden('article.edit');
-      const isCorrection = a.status === 'published';
+      // Only text readers can see is a correction; a language not live yet is edited like a draft.
+      if (a.status === 'published' && !a.publishedLanguages) a.publishedLanguages = approvedLanguages(a); // freeze before edits
+      const isCorrection = isLive(a, lang);
       if (isCorrection && autosave) throw new ApiError(409, 'correction_required', 'No autosave on published stories: corrections are saved explicitly');
       if (isCorrection && !input.correctionNote) throw new ApiError(409, 'correction_required', 'Published stories change only through a correction (correctionNote)');
       if (isCorrection) { const err = checkCorrectionNote(input.correctionNote); if (err) throw validation({ correctionNote: [err] }); }
@@ -424,11 +431,22 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
         // shared/sanitize-policy.json (server-side, not built yet). The mock never renders this HTML itself.
         bodyHtml: input.bodyHtml === undefined ? undefined : String(input.bodyHtml).slice(0, 200000),
       };
+      // Source labels of a translation (en/de): stored on the article's public sources. Confidential sources are never translated.
+      const labelsBefore = JSON.stringify(a.sources.map((x) => x.label?.[lang] ?? ''));
+      if (input.sourceLabels && typeof input.sourceLabels === 'object' && lang !== 'fa') {
+        for (const src of a.sources) {
+          const v = input.sourceLabels[src.id];
+          if (v === undefined || src.confidential) continue;
+          if (String(v).length > LIMITS.sourceLabel) { errors.sourceLabels = ['val.tooLong']; continue; }
+          src.label = { ...(src.label || {}), [lang]: String(v) };
+        }
+      }
       if (Object.keys(errors).length) throw validation(errors);
       for (const [k, v] of Object.entries(next)) if (v !== undefined) t[k] = v;
       if (input.origin === 'pasted_from_tool' || input.origin === 'human') t.origin = input.origin;
       if (t.status === 'not_started') t.status = 'draft';
-      const textChanged = ['headline', 'standfirst', 'keyPoints', 'bodyHtml'].some((k) => JSON.stringify(before[k]) !== JSON.stringify(t[k]));
+      const textChanged = ['headline', 'standfirst', 'keyPoints', 'bodyHtml'].some((k) => JSON.stringify(before[k]) !== JSON.stringify(t[k]))
+        || labelsBefore !== JSON.stringify(a.sources.map((x) => x.label?.[lang] ?? ''));
       // Changed approved text needs a new approval (no silent edits after sign-off). A correction is the exception:
       // it goes live at once, with the public "corrected on" note.
       let reopened = false;
@@ -450,7 +468,31 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       save(db);
       return { ...t, revision: a.revision };
     }),
-    transitionTranslation: todo('transitionTranslation'),
+    transitionTranslation: op((id, lang, req = {}, { revision } = {}) => {
+      const u = requireUser();
+      const a = findArticle(id, u);
+      if (!LANGS.includes(lang)) throw notFound('Language');
+      checkRevision(a, revision);
+      const problem = checkTranslationTransition(u, a, lang, req);
+      if (problem) {
+        const msg = { not_native_reviewer: `Only a native reviewer for ${lang} can do this`, own_text: 'You cannot approve a translation you last edited',
+          language_live: 'This language is live: change it with a correction', source_language: 'Persian follows the article workflow' }[problem.code];
+        throw new ApiError(problem.status, problem.code, msg || `Cannot ${req.action} ${lang}`, problem.errors ? { errors: problem.errors } : undefined);
+      }
+      const t = a.translations.find((x) => x.language === lang);
+      const from = t.status;
+      const ts = now().toISOString();
+      t.status = { request_review: 'awaiting_review', approve: 'approved', send_back: 'draft' }[req.action];
+      let reason;
+      if (req.action === 'approve') { t.reviewerId = u.id; t.reviewedAt = ts; t.lastReview = undefined; }
+      if (req.action === 'send_back') { reason = req.comment.trim(); t.lastReview = { by: u.id, at: ts, text: reason }; t.reviewerId = undefined; t.reviewedAt = undefined; }
+      a.revision += 1; a.updatedAt = ts;
+      const summary = `${lang}: ${from} -> ${t.status}`;
+      pushVersion(a, u, 'transition', summary);
+      audit(u, `translation.${{ request_review: 'requestReview', send_back: 'sendBack' }[req.action] || req.action}`, 'translation', `${a.id}:${lang}`, summary, reason, { from, to: t.status });
+      save(db);
+      return { ...t, revision: a.revision };
+    }),
     requestMachineTranslation: op(() => { requirePerm('translation.edit'); throw notConnected('aiTranslation'); }),
     listVersions: op((id) => {
       requirePerm('version.view');
@@ -514,7 +556,7 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       if (q.actorId) list = list.filter((e) => e.actorId === q.actorId);
       if (q.action) list = list.filter((e) => e.action === q.action || e.action.startsWith(q.action + '.'));
       if (q.entityType) list = list.filter((e) => e.entityType === q.entityType);
-      if (q.entityId) list = list.filter((e) => e.entityId === q.entityId);
+      if (q.entityId) list = list.filter((e) => e.entityId === q.entityId || e.entityId.startsWith(`${q.entityId}:`)); // story + its languages
       if (q.from) list = list.filter((e) => e.at >= q.from);
       if (q.to) list = list.filter((e) => e.at <= q.to);
       return paginate(list, q);

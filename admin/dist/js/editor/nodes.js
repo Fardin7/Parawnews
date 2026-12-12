@@ -23,6 +23,8 @@ export const CaretGuard = Extension.create({
 
 /** keyPoints first, then the body, then sources: enforced by the schema, so neither box can be deleted. */
 export const ArticleDoc = Node.create({ name: 'doc', topNode: true, content: 'keyPoints block+ sources' });
+/** English / German version: key points + body. Sources belong to the article; their labels are translated in the side form. */
+export const TranslationDoc = Node.create({ name: 'doc', topNode: true, content: 'keyPoints block+' });
 
 export const KeyPoints = Node.create({
   name: 'keyPoints',

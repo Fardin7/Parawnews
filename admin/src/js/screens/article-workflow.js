@@ -3,7 +3,7 @@
 import { html, raw, icon, render, $ } from '../ui/dom.js';
 import { t, nameOf, fmtDateTime, fmtNum } from '../i18n/index.js';
 import { can } from '../config/permissions.js';
-import { availableActions, approvedLanguages, WF_LIMITS } from '../domain/workflow.js';
+import { availableActions, approvedLanguages, liveLanguages, unpublishedApproved, WF_LIMITS } from '../domain/workflow.js';
 import { notConnectedNote, toast, announce } from '../ui/components.js';
 import { person } from '../state.js';
 import { api } from '../api/index.js';
@@ -13,10 +13,10 @@ import { getEditorCtx, save, submitForReview, showErrors } from './article-edit.
 const BUTTONS = {
   submit: ['ed.submit', 'primary'], approve: ['wf.approve', 'primary'], publish: ['wf.publish', 'primary'],
   send_back: ['wf.sendBack', 'secondary'], schedule: ['wf.schedule', 'secondary'], unschedule: ['wf.unschedule', 'secondary'],
-  unpublish: ['wf.unpublish', 'secondary'], restore: ['wf.restore', 'secondary'],
+  unpublish: ['wf.unpublish', 'secondary'], restore: ['wf.restore', 'secondary'], publish_languages: ['wf.publishLanguages', 'primary'],
 };
-const ORDER = ['send_back', 'unschedule', 'schedule', 'unpublish', 'restore', 'submit', 'approve', 'publish'];
-const DIALOG = new Set(['send_back', 'schedule', 'publish', 'unpublish']);
+const ORDER = ['send_back', 'unschedule', 'schedule', 'unpublish', 'restore', 'submit', 'approve', 'publish', 'publish_languages'];
+const DIALOG = new Set(['send_back', 'schedule', 'publish', 'unpublish', 'publish_languages']);
 
 export const isCorrectionMode = (me, article) => article.status === 'published' && can(me, 'article.correct');
 
@@ -96,6 +96,19 @@ function dialogBody(action, article) {
       })}${err}</fieldset>
       ${actions(t('wf.publishNow'))}`;
   }
+  if (action === 'publish_languages') {
+    const open = unpublishedApproved(article);
+    const live = liveLanguages(article);
+    return html`<h2 id="wf-title">${t('wf.publishLanguages')}</h2><p>${t('wf.publishLanguagesHelp')}</p>
+      <fieldset class="field"><legend class="field__label">${t('wf.languages')}</legend>
+      ${article.translations.map((tr) => {
+        const isLiveLang = live.includes(tr.language);
+        const ok = open.includes(tr.language);
+        return html`<label class="check"><input type="checkbox" name="lang" value="${tr.language}" ${isLiveLang ? html`checked disabled data-live="true"` : ok ? html`checked` : html`disabled`}>
+          <span>${t(`lang.${tr.language}`)} · ${isLiveLang ? t('wf.live') : t(`tstatus.${tr.status}`)}</span></label>`;
+      })}${err}</fieldset>
+      ${actions(t('wf.publishNow'))}`;
+  }
   return html``;
 }
 
@@ -138,7 +151,8 @@ export async function submitDialog(form, submitter) {
     if (d.getTime() < Date.now() + WF_LIMITS.scheduleMinMinutes * 60000) return fail('val.schedulePast');
     req.scheduledAt = d.toISOString();
   }
-  if (action === 'publish') req.languages = [...form.querySelectorAll('input[name=lang]')].filter((x) => x.checked).map((x) => x.value);
+  if (action === 'publish' || action === 'publish_languages') req.languages = [...form.querySelectorAll('input[name=lang]')].filter((x) => x.checked && !x.dataset.live).map((x) => x.value);
+  if (action === 'publish_languages' && !req.languages.length) return fail('val.langNotApproved');
   const res = await transition(req, { onFieldError: (key) => fail(key) });
   if (res) { dlg.close(); pending = null; }
 }

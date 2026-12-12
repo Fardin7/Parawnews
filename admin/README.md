@@ -1,7 +1,7 @@
 # ParawNews admin panel (editor CMS), front end
 
 The newsroom panel where reporters write, editors review and the chief editor confirms. Persian first (RTL), English UI too.
-**Status: v0.3.0, phase 3 of 6 (workflow, corrections, versions, audit filters).** See [CHANGELOG](CHANGELOG.md) and the phase plan below.
+**Status: v0.4.0, phase 4 of 6 (language versions, per-language approval).** See [CHANGELOG](CHANGELOG.md) and the phase plan below.
 
 ## Run it locally
 
@@ -119,9 +119,19 @@ Permission checks in the browser are UX only. **Real enforcement is server-side,
 1. ✅ API contract, mock adapter, roles, feature flags, shell, login, dashboard, settings
 2. ✅ Article list (filters, search, pagination, two sections) and the TipTap editor (lazy-loaded), paste cleanup, autosave + recovery
 3. ✅ Workflow transitions, send back, schedule, unpublish with reason, corrections, version history + restore, audit filters
-4. Language tabs with per-language status and approval, side-by-side review, disabled Translate button
+4. ✅ Language tabs with per-language status and approval, side-by-side review, disabled Translate button
 5. Breaking lane with chief confirmation, media library, sections, users, preview with the public templates
 6. Playwright tests (RTL, paste, end-to-end), accessibility checklist, security notes, licence list
+
+## Verified in phase 4
+
+- `npm test`: 82 unit tests pass (adds per-language workflow rules, native reviewers, four-eyes on text, live
+  languages and "publish languages", mock paths incl. corrections on a live language and source-name translation).
+- `npm run test:browser`: 20 browser tests pass (adds language tabs + side-by-side view + disabled Translate button,
+  write English → request review → native approval, German reviewer limits + send back, publish a language later +
+  correction on a live language, translation autosave + crash recovery).
+- axe-core: 0 violations on the language screens and dialogs, the Persian editor, dashboard and audit log; Persian
+  and English; 360 px and 1366 px. No horizontal page scroll, no console errors.
 
 ## Verified in phase 3
 

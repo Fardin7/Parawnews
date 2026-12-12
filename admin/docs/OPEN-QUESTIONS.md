@@ -1,6 +1,6 @@
 # Admin panel: open questions and the defaults used meanwhile
 
-From the brief ("do not guess; ask Hedi"). None blocks phases 1–3. Each default is easy to change.
+From the brief ("do not guess; ask Hedi"). None blocks phases 1–4. Each default is easy to change.
 
 | # | Question | Owner | Default used now |
 |---|---|---|---|
@@ -14,3 +14,5 @@ From the brief ("do not guess; ask Hedi"). None blocks phases 1–3. Each defaul
 | 8 | Must the chief approve corrections before they go live? | Maria | No: a correction goes live at once with a public note and is logged; `correction.approve` exists in the role matrix (chief only) for when this is decided |
 | 9 | Should restoring an unpublished story go back to draft or straight to review? | Maria | Back to draft (Persian approval is reset), so a person checks it again |
 | 10 | May an editor publish a story they edited themselves? | Maria | Yes for publish/schedule; only *approve* has the four-eyes rule (chief can override) |
+| 11 | May the person who last edited a translation approve it? | Maria | No (four-eyes); the chief can override. With only two German reviewers, one writes and the other approves |
+| 12 | Must a pasted tool translation be marked, and does it need extra checks? | Hedi, Maria | Writer ticks "pasted from a translation tool"; the reviewer sees a warning and confirms a native check, like for every approval |
