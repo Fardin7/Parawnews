@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Strict CSP: only same-origin scripts/styles/fonts, no inline script, no network except same origin.
+     Repeat as an HTTP header in production and add frame-ancestors 'none' there (not allowed in meta). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<title>ParawNews · پنل تحریریه</title>
+<link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/vazirmatn-arabic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/css/admin.css">
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<div id="app">
+  <noscript><p class="noscript">پنل تحریریه به جاوااسکریپت نیاز دارد. · The newsroom panel needs JavaScript.</p></noscript>
+</div>
+<div id="live" class="vh" aria-live="polite" aria-atomic="true"></div>
+<div id="toasts" class="toasts" aria-hidden="true"></div>
+</body>
+</html>

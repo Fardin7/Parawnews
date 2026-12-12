@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Preview frame: renders a story with the PUBLIC site's templates and CSS inside the admin panel.
+     Scripts stay strict (same origin only, no inline script). style-src allows inline style ATTRIBUTES because
+     the public templates use a few (e.g. style="margin:0"); this page loads no third-party content and
+     the story HTML is sanitised before it is shown. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<title>Preview</title>
+<script type="module" src="js/preview/frame.js"></script>
+</head>
+<body><p>…</p></body>
+</html>

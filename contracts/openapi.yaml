@@ -1,0 +1,965 @@
+openapi: 3.1.0
+info:
+  title: ParawNews Admin API
+  version: 0.1.0
+  license: { name: Proprietary (ParawNews), identifier: LicenseRef-ParawNews }
+  summary: Contract between the admin panel front end and the future C#/.NET back ends.
+  description: |
+    Single source of truth for the editor CMS. The admin front end talks ONLY to this contract
+    through `admin/src/js/api/` (mock adapter today, HTTP adapter later), so a .NET back end can
+    replace the mock without changing any screen.
+
+    Two back ends are planned (not designed here):
+    - **Admin.Api** (tags: auth, users, sections, articles, workflow, translations, versions, media,
+      audit, flags): authenticated, writes, workflow, audit. Never publicly reachable.
+    - **Publishing.Api** (tag: publishing): read-only, anonymous, cacheable. Serves ONLY published,
+      non-sensitive fields. Unpublished content must never be reachable through it.
+
+    Conventions
+    - JSON, UTF-8, camelCase. Times are ISO 8601 UTC (`2026-12-12T16:00:00Z`); clients localise
+      (Persian UI shows the Solar Hijri calendar).
+    - Languages: `fa` (source), `en`, `de`.
+    - Errors: RFC 9457 problem details (`application/problem+json`), matches ASP.NET Core `ProblemDetails`.
+    - Optimistic concurrency: every mutable resource has an integer `revision`; send it in `If-Match`
+      (`If-Match: "7"`). A stale revision returns 412.
+    - Lists are paginated (`page` from 1, `pageSize` max 100) and return `Paged*` envelopes.
+    - Rich text (`bodyHtml`) is sanitised server-side on save AND on render; the client also sanitises.
+    - Every state-changing call writes an AuditLogEntry server-side (the client never writes audit entries).
+    - Permission checks shown in the front end are UX only; the server is authoritative
+      (`x-permission` on each operation names the permission from `admin/src/js/config/permissions.js`).
+servers:
+  - url: http://localhost:5080/api/v1
+    description: Future local .NET Admin.Api (not built)
+security:
+  - bearerAuth: []
+tags:
+  - name: auth
+  - name: users
+  - name: sections
+  - name: articles
+  - name: workflow
+  - name: translations
+  - name: versions
+  - name: media
+  - name: audit
+  - name: flags
+  - name: publishing
+    description: Read-only public API (Publishing.Api). Published content only.
+
+paths:
+  /auth/session:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Sign in (mock in this stage; real identity provider later)
+      security: []
+      x-feature-flag: realAuth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '201': { description: Signed in, content: { application/json: { schema: { $ref: '#/components/schemas/Session' } } } }
+        '400': { $ref: '#/components/responses/ValidationProblem' }
+        '401': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [auth]
+      operationId: logout
+      summary: Sign out (revoke the current session)
+      responses:
+        '204': { description: Signed out }
+  /auth/me:
+    get:
+      tags: [auth]
+      operationId: getMe
+      summary: Current user with role and permissions
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Me' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+  /auth/password-reset:
+    post:
+      tags: [auth]
+      operationId: requestPasswordReset
+      summary: Start password reset (Not connected yet)
+      security: []
+      x-feature-flag: passwordReset
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, required: [email], properties: { email: { type: string, format: email } } }
+      responses:
+        '202': { description: Accepted. Same response whether or not the address exists (no account enumeration). }
+        '501': { $ref: '#/components/responses/NotConnected' }
+
+  /roles:
+    get:
+      tags: [users]
+      operationId: listRoles
+      summary: Roles and their permissions
+      x-permission: user.manage
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Role' } } } } }
+  /users:
+    get:
+      tags: [users]
+      operationId: listUsers
+      summary: List accounts
+      x-permission: user.manage
+      parameters:
+        - { name: role, in: query, schema: { $ref: '#/components/schemas/RoleId' } }
+        - { name: active, in: query, schema: { type: boolean } }
+        - { $ref: '#/components/parameters/q' }
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/pageSize' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PagedUsers' } } } }
+    post:
+      tags: [users]
+      operationId: createUser
+      summary: Create an account
+      x-permission: user.manage
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/UserInput' } } }
+      responses:
+        '201': { description: 'Created. No invitation email is sent until emailNotifications is connected.', content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+        '400': { $ref: '#/components/responses/ValidationProblem' }
+  /users/{userId}:
+    parameters: [{ $ref: '#/components/parameters/userId' }]
+    get:
+      tags: [users]
+      operationId: getUser
+      summary: One account
+      x-permission: user.manage
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [users]
+      operationId: updateUser
+      summary: Change name, role, review languages, or deactivate (active=false). Never deletes.
+      x-permission: user.manage
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/UserPatch' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+        '409': { description: 'self_lockout (own role / own account) or last_admin (one active administrator must remain)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '412': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [users]
+      operationId: hardDeleteUser
+      summary: Hard delete. Administrator only, never offered on normal screens; reason required.
+      x-permission: record.hardDelete
+      parameters: [{ $ref: '#/components/parameters/reason' }]
+      responses:
+        '204': { description: Deleted }
+        '409': { description: 'Refused: own account, person with stories (in_use: deactivate instead) or a published story (unpublish first)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+
+  /sections:
+    get:
+      tags: [sections]
+      operationId: listSections
+      summary: The six sections with published / unpublished counts
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Section' } } } } }
+  /sections/{sectionId}:
+    parameters: [{ name: sectionId, in: path, required: true, schema: { $ref: '#/components/schemas/SectionId' } }]
+    patch:
+      tags: [sections]
+      operationId: updateSection
+      summary: Activate / deactivate a section or edit its names
+      x-permission: section.manage
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SectionPatch' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Section' } } } }
+
+  /articles:
+    get:
+      tags: [articles]
+      operationId: listArticles
+      summary: Search and filter. Reporters only receive their own articles (server-scoped).
+      x-permission: article.view.own | article.view.all
+      parameters:
+        - { name: section, in: query, schema: { $ref: '#/components/schemas/SectionId' } }
+        - { name: status, in: query, style: form, explode: false, schema: { type: array, items: { $ref: '#/components/schemas/ArticleStatus' } } }
+        - { name: language, in: query, description: Only articles that have this language in `languageStatus`, schema: { $ref: '#/components/schemas/Language' } }
+        - { name: languageStatus, in: query, schema: { $ref: '#/components/schemas/TranslationStatus' } }
+        - { name: authorId, in: query, schema: { type: string } }
+        - { name: breaking, in: query, schema: { type: boolean } }
+        - { name: overdue, in: query, description: Deadline passed and not yet published, schema: { type: boolean } }
+        - { name: reviewableBy, in: query, description: Articles or translations waiting for review that this user may approve, schema: { type: string } }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+        - { $ref: '#/components/parameters/q' }
+        - { name: sort, in: query, schema: { type: string, enum: [updatedAt, -updatedAt, publishedAt, -publishedAt, deadline, scheduledAt], default: -updatedAt } }
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/pageSize' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PagedArticleSummaries' } } } }
+    post:
+      tags: [articles]
+      operationId: createArticle
+      summary: New article (status draft, Persian source translation created empty)
+      x-permission: article.create
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ArticleInput' } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Article' } } } }
+        '400': { $ref: '#/components/responses/ValidationProblem' }
+  /articles/{articleId}:
+    parameters: [{ $ref: '#/components/parameters/articleId' }]
+    get:
+      tags: [articles]
+      operationId: getArticle
+      summary: One article with all language versions
+      description: Confidential sources are removed unless the caller holds source.confidential.view or is the author (see Source.confidential).
+      x-permission: article.view.own | article.view.all
+      responses:
+        '200': { description: OK, headers: { ETag: { schema: { type: string } } }, content: { application/json: { schema: { $ref: '#/components/schemas/Article' } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [articles]
+      operationId: updateArticle
+      summary: Edit metadata (section(s), place, byline, sources, images, schedule fields are set via workflow).
+      description: |
+        Editing a PUBLISHED article requires `correctionNote`; the server records a correction,
+        sets `correctedAt`, and the public page shows "corrected on <date>". No silent edits.
+        Every successful patch creates an ArticleVersion.
+      x-permission: article.edit.own | article.edit.any
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ArticlePatch' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Article' } } } }
+        '400': { $ref: '#/components/responses/ValidationProblem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '412': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [articles]
+      operationId: hardDeleteArticle
+      summary: Hard delete. Administrator only, never offered on normal screens (use unpublish).
+      x-permission: record.hardDelete
+      parameters: [{ $ref: '#/components/parameters/reason' }]
+      responses:
+        '204': { description: Deleted }
+        '409': { description: 'Refused: own account, person with stories (in_use: deactivate instead) or a published story (unpublish first)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+  /articles/{articleId}/transitions:
+    parameters: [{ $ref: '#/components/parameters/articleId' }]
+    post:
+      tags: [workflow]
+      operationId: transitionArticle
+      summary: Move an article through the workflow (role-checked, logged)
+      description: |
+        Allowed transitions (server-enforced; mirrored in admin/src/js/domain/workflow.js):
+        draft -submit-> in_review -approve-> approved -schedule-> scheduled -publish-> published
+        in_review -send_back(comment)-> draft; approved -publish-> published;
+        published -unpublish(reason)-> unpublished -restore-> published (or draft).
+        Publishing requires every language that is going live to be `approved` (Persian always).
+      x-permission: article.submit | article.approve | article.sendBack | article.schedule | article.publish | article.unpublish | article.restore
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/TransitionRequest' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Article' } } } }
+        '403': { description: 'Missing permission, or code own_story (four-eyes rule)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '409': { description: Transition not allowed from current status, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '422': { description: 'Preconditions not met (e.g. unapproved language, missing key points)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+  /articles/{articleId}/breaking/confirm:
+    parameters: [{ $ref: '#/components/parameters/articleId' }]
+    post:
+      tags: [workflow]
+      operationId: confirmBreaking
+      summary: Chief editor confirms a breaking item; only then the public ticker shows it
+      description: |
+        Preconditions (422, rules in admin/src/js/domain/breaking.js): the story is flagged (isBreaking), has a Persian
+        ticker label (<= 90 characters) and at least one public source. The ticker shows the item only while it is
+        confirmed AND the story is published in that language. Changing the ticker label afterwards resets the confirmation.
+      x-permission: breaking.confirm
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Article' } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { description: 'not_breaking, already_confirmed or unpublished story', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '412': { $ref: '#/components/responses/Problem' }
+        '422': { description: 'Preconditions not met (ticker label, public source)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+  /articles/{articleId}/breaking/withdraw:
+    parameters: [{ $ref: '#/components/parameters/articleId' }]
+    post:
+      tags: [workflow]
+      operationId: withdrawBreaking
+      summary: Take a story off the breaking lane / ticker at once (reason required). The story itself stays as it is.
+      x-permission: breaking.withdraw
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { type: string, minLength: 5, maxLength: 1000 } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Article' } } } }
+        '400': { $ref: '#/components/responses/ValidationProblem' }
+        '409': { description: not_breaking, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+
+  /articles/{articleId}/translations/{language}:
+    parameters: [{ $ref: '#/components/parameters/articleId' }, { $ref: '#/components/parameters/language' }]
+    put:
+      tags: [translations]
+      operationId: saveTranslation
+      summary: Save the text of one language version (autosave target). Creates a version on manual save.
+      description: |
+        Autosave (`autosave=true`) never creates a version. Changing APPROVED Persian text of an approved or scheduled
+        article sends it back to `in_review` (new approval needed). On a PUBLISHED article autosave is refused and a
+        manual save needs `correctionNote` (recorded as a public correction).
+      x-permission: translation.edit
+      parameters:
+        - { $ref: '#/components/parameters/ifMatch' }
+        - { name: autosave, in: query, schema: { type: boolean, default: false } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/TranslationInput' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ArticleTranslation' } } } }
+  /articles/{articleId}/translations/{language}/transitions:
+    parameters: [{ $ref: '#/components/parameters/articleId' }, { $ref: '#/components/parameters/language' }]
+    post:
+      tags: [translations]
+      operationId: transitionTranslation
+      summary: request_review / approve / send_back for one language. Approve requires a native reviewer for that language.
+      description: |
+        English and German only (Persian follows the article workflow: 409 `source_language`).
+        request_review: draft -> awaiting_review (needs headline, 3 key points, body; editor of the article).
+        approve: awaiting_review -> approved (native reviewer: `user.reviewLanguages`; not the person who last edited
+        the text, 403 `own_text`, unless `workflow.override`). send_back: awaiting_review | approved -> draft with a
+        comment (native reviewer); refused for a language that is live (409 `language_live`, use a correction).
+        Only approved languages can be published.
+      x-permission: translation.edit | translation.approve
+      parameters:
+        - { $ref: '#/components/parameters/ifMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [request_review, approve, send_back] }
+                comment: { type: string, minLength: 5, maxLength: 2000, description: Required for send_back }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ArticleTranslation' } } } }
+        '403': { description: 'Not a native reviewer for this language (not_native_reviewer) or own text (own_text)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '409': { description: 'Wrong status, Persian (source_language) or live language (language_live)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '412': { $ref: '#/components/responses/Problem' }
+        '422': { description: 'Headline, key points or body missing', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+  /articles/{articleId}/translations/{language}/machine-translation:
+    parameters: [{ $ref: '#/components/parameters/articleId' }, { $ref: '#/components/parameters/language' }]
+    post:
+      tags: [translations]
+      operationId: requestMachineTranslation
+      summary: Automatic translation from Persian (Not connected yet). Result is always a draft needing human approval.
+      x-feature-flag: aiTranslation
+      x-permission: translation.edit
+      responses:
+        '202': { description: Draft translation queued }
+        '501': { $ref: '#/components/responses/NotConnected' }
+
+  /articles/{articleId}/versions:
+    parameters: [{ $ref: '#/components/parameters/articleId' }]
+    get:
+      tags: [versions]
+      operationId: listVersions
+      summary: Version history (who, when, diff summary)
+      x-permission: version.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ArticleVersionSummary' } } } } }
+  /articles/{articleId}/versions/{versionId}:
+    parameters: [{ $ref: '#/components/parameters/articleId' }, { name: versionId, in: path, required: true, schema: { type: string } }]
+    get:
+      tags: [versions]
+      operationId: getVersion
+      summary: One version with its full snapshot
+      x-permission: version.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ArticleVersion' } } } }
+  /articles/{articleId}/versions/{versionId}/restore:
+    parameters: [{ $ref: '#/components/parameters/articleId' }, { name: versionId, in: path, required: true, schema: { type: string } }]
+    post:
+      tags: [versions]
+      operationId: restoreVersion
+      summary: Restore content from a version (creates a NEW version; history is never rewritten)
+      x-permission: version.restore
+      description: Restores text (all languages), sections, place, byline setting, sources and images. Status and workflow
+        dates are kept. Published articles need correctionNote; approved/scheduled articles go back to review if
+        approved Persian text changes.
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { correctionNote: { type: string, minLength: 10 } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Article' } } } }
+
+  /media:
+    get:
+      tags: [media]
+      operationId: listMedia
+      summary: Media library
+      x-permission: media.view
+      parameters:
+        - { $ref: '#/components/parameters/q' }
+        - { name: status, in: query, schema: { type: string, enum: [active, archived] } }
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/pageSize' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PagedMedia' } } } }
+    post:
+      tags: [media]
+      operationId: uploadMedia
+      summary: Upload an image. Server re-validates type by magic bytes, size, strips EXIF/GPS, re-encodes.
+      x-permission: media.upload
+      x-feature-flag: fileStorage
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, alt, credit]
+              properties:
+                file: { type: string, format: binary, description: 'image/jpeg, image/png, image/webp; max 10 MB' }
+                alt: { $ref: '#/components/schemas/LocalizedText' }
+                caption: { $ref: '#/components/schemas/LocalizedText' }
+                credit: { type: string, maxLength: 200 }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/MediaAsset' } } } }
+        '400': { $ref: '#/components/responses/ValidationProblem' }
+        '413': { $ref: '#/components/responses/Problem' }
+        '415': { $ref: '#/components/responses/Problem' }
+        '501': { description: 'not_connected: checks passed but file storage is not connected yet (flag fileStorage)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+  /media/{mediaId}:
+    parameters: [{ name: mediaId, in: path, required: true, schema: { type: string } }]
+    get:
+      tags: [media]
+      operationId: getMedia
+      summary: One media asset
+      x-permission: media.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/MediaAsset' } } } }
+    patch:
+      tags: [media]
+      operationId: updateMedia
+      summary: Edit alt / caption / credit, or archive (status=archived). Never deletes.
+      description: Persian alt text (>= 5 characters), Persian caption and credit stay required. Archiving needs media.archive; stories that use the image keep it.
+      x-permission: media.upload | media.archive
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/MediaPatch' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/MediaAsset' } } } }
+
+  /audit-log:
+    get:
+      tags: [audit]
+      operationId: listAuditLog
+      summary: Append-only log. Entries are never edited or deleted through the API.
+      x-permission: audit.view
+      parameters:
+        - { name: actorId, in: query, schema: { type: string } }
+        - { name: action, in: query, schema: { type: string } }
+        - { name: entityType, in: query, schema: { $ref: '#/components/schemas/EntityType' } }
+        - { name: entityId, in: query, schema: { type: string } }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/pageSize' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PagedAuditLog' } } } }
+
+  /feature-flags:
+    get:
+      tags: [flags]
+      operationId: listFeatureFlags
+      summary: Flags for unfinished integrations. The front end renders disabled "Not connected yet" UI for every flag that is off.
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/FeatureFlag' } } } } }
+  /feature-flags/{key}:
+    parameters: [{ name: key, in: path, required: true, schema: { $ref: '#/components/schemas/FeatureFlagKey' } }]
+    patch:
+      tags: [flags]
+      operationId: updateFeatureFlag
+      summary: Turn a flag on once its back end exists (administrator)
+      x-permission: settings.manage
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [enabled], properties: { enabled: { type: boolean } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/FeatureFlag' } } } }
+
+  /public/articles:
+    get:
+      tags: [publishing]
+      operationId: listPublishedArticles
+      summary: Published articles only, approved languages only, no internal fields
+      security: []
+      parameters:
+        - { $ref: '#/components/parameters/publicLang' }
+        - { name: section, in: query, schema: { $ref: '#/components/schemas/SectionId' } }
+        - { name: place, in: query, schema: { type: string } }
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/pageSize' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/PublicArticle' } }, page: { type: integer }, pageSize: { type: integer }, total: { type: integer } } } } } }
+  /public/articles/{slug}:
+    get:
+      tags: [publishing]
+      operationId: getPublishedArticle
+      summary: One published article in one language
+      security: []
+      parameters: [{ name: slug, in: path, required: true, schema: { type: string } }, { $ref: '#/components/parameters/publicLang' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PublicArticle' } } } }
+        '410': { description: Unpublished. The address remains; the page shows a neutral "no longer available" notice. }
+  /public/breaking:
+    get:
+      tags: [publishing]
+      operationId: getBreaking
+      summary: The confirmed breaking item for the ticker, or 204 when none is confirmed
+      description: Only items that are confirmed, published and live in the requested language, with a ticker label in that language. Newest confirmation first.
+      security: []
+      parameters: [{ $ref: '#/components/parameters/publicLang' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PublicBreaking' } } } }
+        '204': { description: No confirmed breaking item; the ticker stays hidden }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Access token from the future identity provider (decision open: architecture sync).
+        Alternative: secure, HttpOnly, SameSite=Strict session cookie + anti-CSRF header.
+        The mock issues an opaque random token kept in sessionStorage (no real secret).
+
+  parameters:
+    articleId: { name: articleId, in: path, required: true, schema: { type: string } }
+    userId: { name: userId, in: path, required: true, schema: { type: string } }
+    language: { name: language, in: path, required: true, schema: { $ref: '#/components/schemas/Language' } }
+    q: { name: q, in: query, description: Free-text search, schema: { type: string, maxLength: 200 } }
+    page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+    pageSize: { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+    ifMatch: { name: If-Match, in: header, required: false, description: 'Quoted revision, e.g. "7"', schema: { type: string } }
+    publicLang: { name: lang, in: query, required: true, schema: { $ref: '#/components/schemas/Language' } }
+    reason: { name: reason, in: query, required: true, schema: { type: string, minLength: 5, maxLength: 1000 } }
+
+  responses:
+    Problem:
+      description: Error
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    ValidationProblem:
+      description: Validation failed
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/ValidationProblem' } } }
+    NotConnected:
+      description: Feature exists in the contract but its back end / integration is not connected yet
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+
+  schemas:
+    Language: { type: string, enum: [fa, en, de] }
+    LocalizedText:
+      type: object
+      properties: { fa: { type: string }, en: { type: string }, de: { type: string } }
+    RoleId: { type: string, enum: [reporter, editor, chief, admin] }
+    SectionId: { type: string, enum: [politics, economy, culture, sports, tech, local] }
+    ArticleStatus: { type: string, enum: [draft, in_review, approved, scheduled, published, unpublished] }
+    TranslationStatus: { type: string, enum: [not_started, draft, awaiting_review, approved] }
+    EntityType: { type: string, enum: [article, translation, version, media, section, user, flag, session] }
+    FeatureFlagKey:
+      type: string
+      enum: [aiTranslation, realAuth, passwordReset, serverPermissions, fileStorage, scheduledPublishing, emailNotifications]
+
+    Problem:
+      type: object
+      properties:
+        type: { type: string, format: uri-reference }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        code: { type: string, description: 'Stable machine code, e.g. forbidden, not_connected, stale_revision, transition_not_allowed' }
+    ValidationProblem:
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          properties:
+            errors:
+              type: object
+              additionalProperties: { type: array, items: { type: string } }
+              description: Field path -> message keys (matches ASP.NET ValidationProblemDetails)
+
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string, description: Email address }
+        password: { type: string, format: password, writeOnly: true }
+    Session:
+      type: object
+      required: [token, expiresAt, user]
+      properties:
+        token: { type: string, description: 'Opaque bearer token. Never logged, never stored in localStorage.' }
+        expiresAt: { type: string, format: date-time }
+        user: { $ref: '#/components/schemas/User' }
+    Me:
+      allOf:
+        - $ref: '#/components/schemas/User'
+        - type: object
+          properties:
+            permissions: { type: array, items: { type: string } }
+
+    Role:
+      type: object
+      required: [id, permissions]
+      properties:
+        id: { $ref: '#/components/schemas/RoleId' }
+        name: { $ref: '#/components/schemas/LocalizedText' }
+        permissions: { type: array, items: { type: string } }
+    User:
+      type: object
+      required: [id, displayName, email, role, active]
+      properties:
+        id: { type: string }
+        displayName: { $ref: '#/components/schemas/LocalizedText' }
+        email: { type: string, format: email, description: Sensitive. Visible to administrators only. }
+        role: { $ref: '#/components/schemas/RoleId' }
+        reviewLanguages:
+          type: array
+          items: { $ref: '#/components/schemas/Language' }
+          description: Languages this person may approve as a native reviewer
+        active: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        lastSeenAt: { type: string, format: date-time }
+        revision: { type: integer }
+    UserInput:
+      type: object
+      required: [displayName, email, role]
+      properties:
+        displayName: { $ref: '#/components/schemas/LocalizedText' }
+        email: { type: string, format: email }
+        role: { $ref: '#/components/schemas/RoleId' }
+        reviewLanguages: { type: array, items: { $ref: '#/components/schemas/Language' } }
+    UserPatch:
+      type: object
+      properties:
+        displayName: { $ref: '#/components/schemas/LocalizedText' }
+        role: { $ref: '#/components/schemas/RoleId' }
+        reviewLanguages: { type: array, items: { $ref: '#/components/schemas/Language' } }
+        active: { type: boolean }
+
+    Section:
+      type: object
+      required: [id, name, active]
+      properties:
+        id: { $ref: '#/components/schemas/SectionId' }
+        name: { $ref: '#/components/schemas/LocalizedText' }
+        description: { $ref: '#/components/schemas/LocalizedText' }
+        active: { type: boolean }
+        counts:
+          type: object
+          properties: { published: { type: integer }, unpublished: { type: integer }, inProgress: { type: integer } }
+        revision: { type: integer }
+    SectionPatch:
+      type: object
+      properties:
+        active: { type: boolean }
+        name: { $ref: '#/components/schemas/LocalizedText' }
+        description: { $ref: '#/components/schemas/LocalizedText' }
+
+    PlaceRef:
+      type: object
+      description: Location tag for the map
+      required: [placeId, lat, lon]
+      properties:
+        placeId: { type: string, description: 'Gazetteer id, e.g. kermanshah' }
+        name: { $ref: '#/components/schemas/LocalizedText' }
+        lat: { type: number, minimum: -90, maximum: 90 }
+        lon: { type: number, minimum: -180, maximum: 180 }
+    Source:
+      type: object
+      required: [id, label]
+      properties:
+        id: { type: string }
+        label:
+          $ref: '#/components/schemas/LocalizedText'
+          description: On update, labels are merged per language with the stored source of the same id (an editor tab sends only its own language; an empty string clears one).
+        url: { type: string, format: uri, description: 'http(s) only' }
+        confidential:
+          type: boolean
+          description: 'Protected source. Returned only to holders of source.confidential.view (editors, chief editor) and to the story author; removed from responses (also version snapshots) for everyone else, administrators included. Writes by others keep the stored confidential sources unchanged. Never published, excluded from Publishing.Api, never written to browser storage.'
+        note: { type: string, description: 'Internal note, never published' }
+    ArticleImage:
+      type: object
+      required: [mediaId]
+      properties:
+        mediaId: { type: string }
+        role: { type: string, enum: [lead, inline] }
+        captionOverride: { $ref: '#/components/schemas/LocalizedText' }
+    Breaking:
+      type: object
+      properties:
+        flaggedBy: { type: string }
+        flaggedAt: { type: string, format: date-time }
+        confirmedBy: { type: string, description: Chief editor user id; ticker shows the item only when set }
+        confirmedAt: { type: string, format: date-time }
+        tickerLabel: { $ref: '#/components/schemas/LocalizedText' }
+        withdrawnBy: { type: string }
+        withdrawnAt: { type: string, format: date-time }
+        withdrawReason: { type: string }
+    ReviewComment:
+      type: object
+      properties:
+        by: { type: string }
+        at: { type: string, format: date-time }
+        language: { $ref: '#/components/schemas/Language' }
+        text: { type: string }
+
+    ArticleTranslation:
+      type: object
+      required: [language, status]
+      properties:
+        language: { $ref: '#/components/schemas/Language' }
+        status: { $ref: '#/components/schemas/TranslationStatus' }
+        isSource: { type: boolean, description: True for Persian }
+        headline: { type: string, maxLength: 200 }
+        standfirst: { type: string, maxLength: 400 }
+        keyPoints:
+          type: array
+          minItems: 3
+          maxItems: 3
+          items: { type: string, maxLength: 240 }
+          description: Journalist-written "Key points" box. Required (all 3) before review.
+        bodyHtml: { type: string, description: 'Sanitised HTML (allow-list in shared/sanitize-policy.json). An image is <figure data-media-id> with optional data-width 20-95 (percent of the text column, steps of 5; absent = full width).' }
+        origin: { type: string, enum: [human, pasted_from_tool, machine], description: How the text was produced. Never published unreviewed. }
+        reviewerId: { type: string }
+        reviewedAt: { type: string, format: date-time }
+        lastReview: { $ref: '#/components/schemas/ReviewComment' }
+        updatedAt: { type: string, format: date-time }
+        updatedBy: { type: string }
+    TranslationInput:
+      type: object
+      properties:
+        headline: { type: string }
+        standfirst: { type: string }
+        keyPoints: { type: array, items: { type: string }, maxItems: 3 }
+        bodyHtml: { type: string }
+        origin: { type: string, enum: [human, pasted_from_tool] }
+        sourceLabels:
+          type: object
+          additionalProperties: { type: string, maxLength: 300 }
+          description: English/German only. Source id -> label in this language (public sources; confidential ones are never translated).
+        correctionNote: { type: string, minLength: 10, maxLength: 1000, description: Required when this language is live on a published article }
+
+    ArticleSummary:
+      type: object
+      required: [id, status, sectionIds, authorId, updatedAt]
+      properties:
+        id: { type: string }
+        slug: { type: string }
+        status: { $ref: '#/components/schemas/ArticleStatus' }
+        headline: { $ref: '#/components/schemas/LocalizedText' }
+        sectionIds: { type: array, items: { $ref: '#/components/schemas/SectionId' }, minItems: 1, maxItems: 2, description: First is the primary section }
+        placeId: { type: string }
+        authorId: { type: string }
+        bylineHidden: { type: boolean }
+        isBreaking: { type: boolean }
+        breakingConfirmed: { type: boolean }
+        languageStatus:
+          type: object
+          properties: { fa: { $ref: '#/components/schemas/TranslationStatus' }, en: { $ref: '#/components/schemas/TranslationStatus' }, de: { $ref: '#/components/schemas/TranslationStatus' } }
+        deadline: { type: string, format: date-time }
+        scheduledAt: { type: string, format: date-time }
+        publishedAt: { type: string, format: date-time }
+        correctedAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    Article:
+      allOf:
+        - $ref: '#/components/schemas/ArticleSummary'
+        - type: object
+          properties:
+            place: { $ref: '#/components/schemas/PlaceRef' }
+            tags: { type: array, items: { type: string } }
+            translations: { type: array, items: { $ref: '#/components/schemas/ArticleTranslation' } }
+            sources: { type: array, items: { $ref: '#/components/schemas/Source' } }
+            images: { type: array, items: { $ref: '#/components/schemas/ArticleImage' } }
+            breaking: { $ref: '#/components/schemas/Breaking' }
+            unpublishedAt: { type: string, format: date-time }
+            unpublishReason: { type: string, description: Required on unpublish; also in the audit log }
+            unpublishedBy: { type: string }
+            approvedBy: { type: string }
+            approvedAt: { type: string, format: date-time }
+            publishedBy: { type: string }
+            lastPublishedAt: { type: string, format: date-time }
+            publishedLanguages: { type: array, items: { $ref: '#/components/schemas/Language' } }
+            corrections:
+              type: array
+              items: { type: object, properties: { at: { type: string, format: date-time }, by: { type: string }, note: { type: string }, approvedBy: { type: string } } }
+            lastReview: { $ref: '#/components/schemas/ReviewComment' }
+            createdAt: { type: string, format: date-time }
+            createdBy: { type: string }
+            revision: { type: integer }
+    ArticleInput:
+      type: object
+      required: [sectionIds]
+      properties:
+        sectionIds: { type: array, items: { $ref: '#/components/schemas/SectionId' }, minItems: 1, maxItems: 2 }
+        place: { $ref: '#/components/schemas/PlaceRef' }
+        isBreaking: { type: boolean }
+        deadline: { type: string, format: date-time }
+    ArticlePatch:
+      type: object
+      properties:
+        sectionIds: { type: array, items: { $ref: '#/components/schemas/SectionId' }, minItems: 1, maxItems: 2 }
+        place: { $ref: '#/components/schemas/PlaceRef' }
+        tags: { type: array, items: { type: string } }
+        bylineHidden: { type: boolean }
+        sources: { type: array, items: { $ref: '#/components/schemas/Source' } }
+        images: { type: array, items: { $ref: '#/components/schemas/ArticleImage' } }
+        isBreaking: { type: boolean, description: 'Needs breaking.flag. Turning it off after confirmation is refused (409 use_withdraw).' }
+        tickerLabel:
+          $ref: '#/components/schemas/LocalizedText'
+          description: Ticker text per language (<= 90 characters). Merged per language. Changing it resets the chief editor confirmation.
+        deadline: { type: string, format: date-time }
+        correctionNote: { type: string, minLength: 10, description: 'Required when the article is published, except for changes to sectionIds, isBreaking or tickerLabel only' }
+    TransitionRequest:
+      type: object
+      required: [action]
+      properties:
+        action:
+          type: string
+          enum: [submit, approve, send_back, schedule, unschedule, publish, publish_languages, unpublish, restore]
+          description: |
+            submit: draft->in_review. approve: in_review->approved (not your own story, except chief: workflow.override).
+            send_back: in_review|approved|scheduled->draft (comment). schedule: approved->scheduled (scheduledAt, >= 5 min
+            ahead, <= 1 year). unschedule: scheduled->approved. publish: approved|scheduled->published (Persian must be
+            approved; languages default to all approved). publish_languages: published->published, adds approved languages
+            that are not live yet. unpublish: published->unpublished (reason).
+            restore: unpublished->draft (goes through review again). Table: admin/src/js/domain/workflow.js.
+        comment: { type: string, minLength: 5, maxLength: 2000, description: Required for send_back }
+        reason: { type: string, minLength: 5, maxLength: 1000, description: Required for unpublish }
+        scheduledAt: { type: string, format: date-time, description: Required for schedule }
+        languages: { type: array, items: { $ref: '#/components/schemas/Language' }, description: Languages to publish; each must be approved }
+
+    ArticleVersionSummary:
+      type: object
+      required: [id, number, createdAt, createdBy, summary]
+      properties:
+        id: { type: string }
+        articleId: { type: string }
+        number: { type: integer }
+        createdAt: { type: string, format: date-time }
+        createdBy: { type: string }
+        kind: { type: string, enum: [created, edit, transition, correction, restore, translation] }
+        summary: { type: string, description: 'Diff summary, e.g. "fa: headline, body (+120 / -14 chars)"' }
+        correctionNote: { type: string }
+    ArticleVersion:
+      allOf:
+        - $ref: '#/components/schemas/ArticleVersionSummary'
+        - type: object
+          properties:
+            snapshot: { $ref: '#/components/schemas/Article' }
+
+    MediaAsset:
+      type: object
+      required: [id, url, mimeType, alt, credit]
+      properties:
+        id: { type: string }
+        url: { type: string }
+        fileName: { type: string }
+        mimeType: { type: string, enum: [image/jpeg, image/png, image/webp, image/svg+xml] }
+        sizeBytes: { type: integer }
+        width: { type: integer }
+        height: { type: integer }
+        alt: { $ref: '#/components/schemas/LocalizedText' }
+        caption: { $ref: '#/components/schemas/LocalizedText' }
+        credit: { type: string }
+        status: { type: string, enum: [active, archived] }
+        uploadedBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        revision: { type: integer }
+    MediaPatch:
+      type: object
+      properties:
+        alt: { $ref: '#/components/schemas/LocalizedText' }
+        caption: { $ref: '#/components/schemas/LocalizedText' }
+        credit: { type: string }
+        status: { type: string, enum: [active, archived] }
+
+    AuditLogEntry:
+      type: object
+      required: [id, at, actorId, action, entityType, entityId]
+      properties:
+        id: { type: string }
+        at: { type: string, format: date-time }
+        actorId: { type: string }
+        actorRole: { $ref: '#/components/schemas/RoleId' }
+        action: { type: string, description: 'e.g. article.submit, article.unpublish, translation.approve, session.login' }
+        entityType: { $ref: '#/components/schemas/EntityType' }
+        entityId: { type: string }
+        summary: { type: string }
+        reason: { type: string }
+        details: { type: object, additionalProperties: true }
+
+    FeatureFlag:
+      type: object
+      required: [key, enabled]
+      properties:
+        key: { $ref: '#/components/schemas/FeatureFlagKey' }
+        enabled: { type: boolean }
+        description: { $ref: '#/components/schemas/LocalizedText' }
+        plannedFor: { type: string, description: 'Free text, e.g. "Back end phase 1"' }
+
+    PublicArticle:
+      type: object
+      description: What Publishing.Api exposes. No internal notes, no confidential sources, no hidden bylines, no reviewer ids.
+      properties:
+        slug: { type: string }
+        language: { $ref: '#/components/schemas/Language' }
+        section: { $ref: '#/components/schemas/SectionId' }
+        place: { $ref: '#/components/schemas/PlaceRef' }
+        headline: { type: string }
+        standfirst: { type: string }
+        keyPoints: { type: array, items: { type: string } }
+        bodyHtml: { type: string }
+        byline: { type: string, description: Omitted when bylineHidden }
+        publishedAt: { type: string, format: date-time }
+        correctedAt: { type: string, format: date-time }
+        correctionNote: { type: string }
+        sources: { type: array, items: { type: object, properties: { label: { type: string }, url: { type: string } } } }
+        images: { type: array, items: { type: object, properties: { url: { type: string }, alt: { type: string }, caption: { type: string }, credit: { type: string } } } }
+        availableLanguages: { type: array, items: { $ref: '#/components/schemas/Language' } }
+    PublicBreaking:
+      type: object
+      properties:
+        slug: { type: string }
+        label: { type: string }
+        publishedAt: { type: string, format: date-time }
+        confirmedAt: { type: string, format: date-time }
+
+    PagedUsers:
+      type: object
+      properties: { items: { type: array, items: { $ref: '#/components/schemas/User' } }, page: { type: integer }, pageSize: { type: integer }, total: { type: integer } }
+    PagedArticleSummaries:
+      type: object
+      properties: { items: { type: array, items: { $ref: '#/components/schemas/ArticleSummary' } }, page: { type: integer }, pageSize: { type: integer }, total: { type: integer } }
+    PagedMedia:
+      type: object
+      properties: { items: { type: array, items: { $ref: '#/components/schemas/MediaAsset' } }, page: { type: integer }, pageSize: { type: integer }, total: { type: integer } }
+    PagedAuditLog:
+      type: object
+      properties: { items: { type: array, items: { $ref: '#/components/schemas/AuditLogEntry' } }, page: { type: integer }, pageSize: { type: integer }, total: { type: integer } }

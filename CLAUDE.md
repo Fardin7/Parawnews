@@ -7,11 +7,22 @@ Read this first. It exists so a new session does not have to re-explore the repo
 
 ParawNews (brand spelling fixed, domain **paranews.com**, no tagline — "Voice of Kermanshah" is removed) is a professional multi-section news site for readers in Iran, Germany and worldwide. Sections: Politics, Economy, Culture, Sports, Tech, Local/Regional. This repo is the **first front-end release** (v0.1.x): static HTML/CSS/minimal JS in **English, German (LTR) and Persian (RTL)**, desktop/tablet/mobile, hosted locally. Signature feature: an **interactive map** where clicking a place shows its local stories. Brand owner/client: Hedi. Principles: trust first, calm, no ads shown, no autoplay, WCAG 2.2 AA, no analytics/tracking.
 
-**Out of scope for now:** backend, auth, admin/CMS, analytics, paywall logic, AI summaries, TTS, automatic translation, live blog. **Framework choice is open** (decided in a separate expert meeting) — do not introduce one without asking.
+**Admin panel (editor CMS)** lives in `admin/` (v0.7.x, all 6 phases done: first complete front-end version, mock back end): Persian-first newsroom panel for reporters, editors, chief editor (Maria) and administrators, with a mock data layer behind `contracts/openapi.yaml` so future C#/.NET back ends (Admin.Api + Publishing.Api, later in `backend/`) can replace it. Brief + phase plan: `admin/README.md`, decisions: `admin/docs/adr/`, handover: `admin/docs/{ACCEPTANCE,SECURITY,ACCESSIBILITY}.md`.
+
+**Out of scope for now:** backend, real auth, analytics, paywall logic, AI summaries, TTS, automatic translation, live blog. **Framework choice is open** (decided in a separate expert meeting) — do not introduce one without asking.
 
 ## 2. Repo layout
 
-Everything lives in `parawnews/` (repo root holds only this file and `.gitignore`).
+Monorepo with sibling folders (decided 2026-12-12): `parawnews/` public site, `admin/` editor panel, `shared/` tokens + fonts + sanitiser allow-list, `contracts/` OpenAPI. A future `backend/` folder will hold the .NET solution.
+
+```
+shared/css/01-tokens.css   design tokens (moved here from parawnews/src/assets/css; both builds concatenate it first)
+shared/fonts/              self-hosted Inter, Source Serif 4, Vazirmatn (OFL), copied into each dist
+shared/sanitize-policy.json  rich-text allow-list for front end (DOMPurify) and .NET back end
+contracts/openapi.yaml     REST contract (OpenAPI 3.1) for User, Role, Article, ArticleVersion, ArticleTranslation, Section,
+                           MediaAsset, Source, AuditLogEntry, FeatureFlag + publishing endpoints; redocly.yaml = lint config
+admin/                     see the admin/ block below
+```
 
 ```
 parawnews/
@@ -39,13 +50,65 @@ parawnews/
     sections.json        6 sections {id, name{}, desc{}}
     places.json          6 places (berlin, cologne, munich, kermanshah, tehran, shiraz) {lat, lon, x, y (% on SVG map), name{}, region{}}
     authors.json, breaking.json (one item; shown ONLY if confirmedBy + confirmedAt are set)
-  src/assets/css/01-tokens … 06-pages.css   concatenated in filename order into dist/assets/css/main.css
+  src/assets/css/02-base … 06-pages.css   concatenated after ../shared/css/01-tokens.css into dist/assets/css/main.css
   src/assets/js/main.js  progressive enhancement only: mobile menu, ticker dismiss, map panel/bottom sheet
                          (+ #place=<id> deep link), form validation, sample search, ?slots=1 toggle, follow button
   src/assets/img/        logo-mark.svg, favicon.svg, map-base.svg, samples/<storyId>.svg (generated illustrations)
-  src/assets/fonts/      self-hosted Inter, Source Serif 4, Vazirmatn (OFL, licences included)
   tools/                 dev-only: contrast.mjs (WCAG check), make-illustrations.mjs, make-map.mjs (needs 3 dev pkgs, see header)
   dist/                  BUILT OUTPUT, committed. Never edit by hand — edit src/ and rebuild.
+```
+
+```
+admin/
+  build.mjs              zero-dep build -> admin/dist (shared tokens + src/css -> assets/css/admin.css; copies JS, fonts,
+                         public sample images; writes dist/js/api/seed-content.js from parawnews/src/content; PREVIEW: copies
+                         parawnews/src/templates -> dist/js/preview/tpl/*.js with helpers' readFileSync line swapped for a
+                         generated data.js (build fails if that line changes) + parawnews/dist/assets -> dist/preview/site/assets)
+  package.json           scripts: build, serve (port 8081), test, test:browser, vendor; Node >= 22; devDeps (exact) only to
+                         rebuild the vendor bundle - build/run/test need NO npm install
+  LICENSES.md            third-party versions + licences (TipTap MIT, DOMPurify MPL/Apache, esbuild MIT)
+  scripts/               bundle-vendor.mjs + vendor-entry.js -> src/vendor/editor-vendor.js (committed, lazy-loaded)
+  README.md / CHANGELOG.md / docs/adr/0001-*.md … 0006-hardening-tests-handover.md / docs/OPEN-QUESTIONS.md
+  docs/ACCEPTANCE.md (criterion -> test), docs/SECURITY.md (controls: built / mock / server-side), docs/ACCESSIBILITY.md (WCAG 2.2 AA)
+  src/index.html         SPA shell, strict CSP meta (no inline script)
+  src/preview.html       preview iframe page (own CSP: inline style ATTRIBUTES allowed for the public templates, scripts 'self')
+  src/css/02-05*.css     admin base/controls, frame (top bar, menu, login), components (badges, board, "Not connected yet"),
+                         05-editor (list, dialogs, editor, toolbar, ProseMirror base CSS because injectCSS is off for CSP)
+  src/js/main.js         boot, hash router (ROUTES table: route -> nav item, permission, screen), delegated events
+  src/js/config/         permissions.js (role matrix, NAV, canEditArticle/canApproveTranslation), feature-flags.js
+                         (CENTRAL list of unfinished features), app-config.js (apiMode mock|http, sizes, intervals)
+  src/js/api/            index.js (only data import for screens), mock-adapter.js (localStorage, simulates server:
+                         401/403/404/400/412, audit log, 501 not_connected), http-adapter.js (future .NET), seed.js, errors.js
+  src/js/i18n/           fa.js (default), en.js (same keys), index.js (t(), Jalali dates via Intl fa-IR)
+  src/js/ui/             dom.js (html`` ESCAPES by default, raw() for trusted; icons), components.js (badges,
+                         notConnected(), hint(), pager, toast), shell.js (top bar, menu, prototype bar + role switcher)
+  src/js/state.js        signed-in user + lookups (people, sections, places), UI language
+  src/js/screens/        login, dashboard (task board per role), articles (list, filters in hash query, move-section dialog),
+                         article-new, article-edit (editor; render() returns a cleanup the router calls; stale screens are discarded),
+                         article-workflow (action buttons, status notices, workflow/correction/version dialogs, history list),
+                         article-languages (#/articles/<id>/lang/<en|de>: side-by-side translation + per-language review, languageTabs()),
+                         article-breaking (editor side box: flag + ticker text, chief confirm dialog, remove-from-ticker dialog),
+                         article-preview (#/articles/<id>/preview?lang=&device=: iframe of preview.html, FA/EN/DE, desktop/phone),
+                         media (#/media: grid, details/edit/archive, upload checks -> "Not connected yet"), sections (counts,
+                         admin toggle), users (#/users admin: create, role, review languages, deactivate; no delete),
+                         settings (planned features, audit log with URL filters), placeholder
+  src/js/preview/        frame.js (runs in preview.html: getArticle via api, sanitise, render with tpl/pages.js articleView,
+                         swap document, run public main.js, block links), preview-model.js (pure Article -> public story)
+  src/js/editor/         editor.js (TipTap setup), nodes.js (keyPoints x3, sources, figure with resize node view + setFigureWidth, caret guard), paste.js (Word/Docs
+                         clean-up, never touches text nodes), sanitize.js (DOMPurify + shared policy), doc-model.js (pure), recovery.js
+                         (crash copies keyed pn.admin.recovery.<userId>.<id>[.<lang>], no confidential sources, purgeRecovery at sign-out)
+  src/js/domain/         article-rules.js: validateForReview, LIMITS, diffSummary; workflow.js: TRANSITIONS table, WF_LIMITS,
+                         availableActions, checkTransition (four-eyes, preconditions), checkCorrectionNote, liveLanguages/isLive,
+                         TR_TRANSITIONS + checkTranslationTransition (native reviewer, own_text); article-rules validateTranslation
+                         (pure; used by UI AND mock); figure.js (image widths: normWidth, stepWidth, dragWidth, presets); breaking.js (confirmChecks, checkBreakingConfirm/Withdraw, tickerState,
+                         tickerItem, TICKER_MAX 90); media-rules.js (sniffImageType magic bytes, validateMediaFile/Meta);
+                         accounts.js (validateUserInput, checkAccountChange: self_lockout, last_admin)
+  test/                  node:test: permissions, feature-flags, mock-adapter (+ contract conformance), mock-editor, editor-rules,
+                         workflow, translations, breaking, media, accounts, preview, hardening, figure, i18n, contrast; test/browser/ Playwright editor +
+                         workflow + languages + phase5 + e2e (journey, roles, nc controls, sign-out, idle, no external requests) + a11y (axe-core
+                         sweep, keyboard) (harness.mjs serves dist, records page.errors + page.external; skipped if Playwright/axe-core missing);
+                         test/fixtures/ Word + Google Docs paste HTML
+  dist/                  BUILT OUTPUT, committed (same rule as the public site)
 ```
 
 ## 3. What is built (v0.1.1) vs not
@@ -58,6 +121,15 @@ parawnews/
 - `about.html`, `contact.html` (validation states, not wired), `search.html` (client-side over sample headlines), `login.html` (design only), `privacy.html` (placeholder), `styleguide.html` (tokens + component states).
 - Hidden ad/paywall slots in markup; reveal with `?slots=1` or the prototype tools bar.
 - Verified: axe-core 0 violations on 43 variants, no horizontal scroll at 360 px, 0 broken links, 0 third-party requests.
+
+**Admin panel — built (phase 1, v0.1.0):** contract, mock adapter + seed (public stories + 7 in-progress Persian demo stories), roles/permissions + six-item menu per role, central feature flags + "Not connected yet" component, login (mock), shell with FA/EN switch and demo role switcher, dashboard task board per role, settings (planned features, audit log). 51 unit tests, axe 0 violations (FA/EN, 360 px + desktop).
+**Admin panel — built (phase 2, v0.2.0):** articles list (search, filters, sort, pagination, change section), new article, TipTap editor (Key points box, sources box, toolbar, per-paragraph RTL/LTR, link + media-library image, Word/Docs paste clean-up, sanitiser, autosave 5 s + crash recovery, readiness checklist, submit for review, confidential sources panel, read-only published). 64 unit + 7 browser tests, axe 0 violations (FA/EN, 360 px + desktop).
+**Admin panel — built (phase 3, v0.3.0):** workflow bar in the editor (approve, send back with comment, schedule + cancel, publish chosen languages, unpublish with reason, back to draft), four-eyes rule, approved-text edit returns to review, corrections on published stories (note required, no autosave, corrections list), version history view + restore (copy into a new version), audit log filters (person, action, story, dates; in the URL). Auto-publish at the scheduled time is "Not connected yet". 75 unit + 15 browser tests, axe 0 violations (FA/EN, 360 px + desktop).
+**Admin panel — built (phase 4, v0.4.0):** language tabs (links with status + Live mark), side-by-side language screen (Persian original read-only + English/German editor, source names), per-language request review / approve (native reviewer, confirmation, four-eyes on text) / send back, "pasted from a tool" origin, publish languages later, corrections only for live languages, dashboard links per waiting language, Translate button disabled "Not connected yet". 82 unit + 20 browser tests, axe 0 violations (FA/EN, 360 px + desktop).
+**Admin panel — built (phase 5, v0.5.0):** breaking box in the editor (flag + ticker text fa/en/de, no correction note on published stories; chief confirms with a check; text change resets confirmation; editors/chief "Remove from ticker" with reason; ticker shows only confirmed + live-in-that-language items), dashboard ticker states; media library (search, archived view, alt/caption per language + credit, archive/restore, upload checks by file content/size/width/required text that stop at "Not connected yet"); sections (counts linking to filtered list, admin-only activate/deactivate); users (admin: create without invitation, role, review languages, deactivate, self-lockout + last-admin guards; hard delete only via API, no screen); preview with the public templates (desktop/phone, FA/EN/DE). Save-during-autosave race fixed. 104 unit + 26 browser tests, axe 0 violations (68 views).
+**Admin panel — built (phase 6, v0.6.0):** hardening (per-user crash copies without confidential sources, deleted at sign-out; sign-out/role switch save first and stop if that fails; idle sign-out 30 min; confidential sources only for editors/chief/author, not admins; global error handler; mock 507 storage_full; HTTP adapter CSRF header + timeout; flag overrides mock-only), e2e + axe/keyboard browser tests, SECURITY/ACCESSIBILITY/ACCEPTANCE docs, ADR 0006. Fixed: phone login sideways scroll, hidden top-bar bell on phones, stale editor render error. 109 unit + 38 browser tests, axe 0 violations (148 views).
+**Admin panel — built (v0.7.0):** image resizing in the editor: select an image, drag the corner handle (5 % steps, 20–100 %) or use toolbar buttons smaller / larger / full width (25/50/75/100 %), size badge + screen-reader announcement; stored as `data-width` on `<figure>`; the public site and preview show the same size (full width on phones). 113 unit + 39 browser tests.
+**Admin panel — not built (needs the back end or people):** real API/auth/storage/email/translation, server-side enforcement, screen-reader + usability sessions (see `admin/docs/ACCEPTANCE.md`).
 
 **Not built / open:** real map library + tiles (SPEC §9; current map is a self-contained SVG), homepage A/B decision, per-section pages with pagination, real personalisation (strip fakes reader place/topic per language), newsletter double opt-in, Impressum, real social links, any backend wiring. See `docs/ASSUMPTIONS-AND-QUESTIONS.md`.
 
@@ -73,6 +145,13 @@ parawnews/
 - **A11y:** landmarks, heading order, skip link, visible focus, alt text, reduced-motion, full keyboard (map + language switcher). Map always has the list alternative.
 - **JS is progressive enhancement**; every page and link works without it.
 - **No analytics/tracking scripts**, no autoplay, no visible ads. Images are sample illustrations labelled "SAMPLE IMAGE"; never copy real articles/photos.
+- **Admin panel:** screens get data ONLY via `admin/src/js/api` (method names = OpenAPI operationIds; keep the contract and the mock in sync, a test enforces it). Every permission check goes through `config/permissions.js`; every unfinished feature through `feature-flags.js` + `notConnected()` (never hide it, never fake success). UI strings in `i18n/fa.js` AND `en.js`. Use `html```/`raw()` from `ui/dom.js` (escapes by default). No hard delete on normal screens. Unpublished text never goes to an external service.
+- **Admin workflow:** every status change goes through `domain/workflow.js` (`checkTransition`), in the UI and the mock alike; add new actions to `TRANSITIONS` + the contract enum + i18n `wf.*`. English/German statuses change only via `TR_TRANSITIONS` (`transitionTranslation`); only approved languages publish, and `publishedLanguages` decides which are live (correction mode). Published stories change only via corrections with a note; never rewrite or delete versions.
+- **Images in articles:** width only as `data-width` 20–95 (steps of 5) on `<figure>` — keep `shared/sanitize-policy.json`, `editor/sanitize.js` `isFigureWidth`, `admin/src/css/05-editor.css` and `parawnews/src/assets/css/06-pages.css` in step (`test/figure.test.mjs` checks). Never inline styles.
+- **Admin editor:** rich text only through `editor/sanitize.js` (policy in `shared/sanitize-policy.json`); paste through `editor/paste.js`; never edit `src/vendor/` by hand (`npm run vendor`); keep CSP strict (no inline style/script, `injectCSS: false`). Review rules live in `domain/article-rules.js` so UI and mock agree.
+- **Admin breaking / media / accounts:** ticker confirmation only through `confirmBreaking` (chief) and removal through `withdrawBreaking` (reason); rules in `domain/breaking.js`. Media text/upload rules in `domain/media-rules.js`; uploads never fake success (`fileStorage`). Account guards in `domain/accounts.js`. Hard delete exists only as admin API calls with a reason — never add a button for it.
+- **Admin hardening:** unsaved-text copies only via `editor/recovery.js` (never confidential sources); screens with unsaved state export `flush()` so sign-out can save first; confidential sources only where `canSeeConfidential` (mock redacts); keep the panel free of requests to other hosts (e2e test fails otherwise) and run the axe sweep (`a11y.test.mjs`) for new screens/dialogs (add them to its PLAN).
+- **Admin preview:** must use the public templates (`articleView` in `parawnews/src/templates/pages.mjs`); `article()` output must stay byte-identical (unit test). Keep `helpers.mjs`'s single `load()` line or update `admin/build.mjs`. Preview reads SAVED data only; confidential sources and hidden bylines never appear.
 - **Editorial rules in code:** breaking ticker renders only when editor-confirmed and is hidden otherwise; Key points box labelled "Written by the journalist" (AI draft is phase 2, not built).
 
 ## 5. Run / build
@@ -85,18 +164,36 @@ node tools/contrast.mjs                 # WCAG contrast check
 node tools/make-illustrations.mjs && node build.mjs   # regenerate sample images
 ```
 Windows: `cd parawnews; python -m http.server 8080 -d dist; start http://localhost:8080`.
+
+Admin panel:
+```bash
+cd admin
+node build.mjs                          # Node >= 22, regenerates admin/dist
+python -m http.server 8081 -d dist      # http://localhost:8081 (pick a sample account; demo role switcher in the yellow bar)
+npm test                                # node:test unit tests
+npm run test:browser                    # browser tests (needs global playwright + chromium + axe-core; NODE_PATH = global node_modules)
+npm install && npm run vendor           # ONLY to change TipTap/DOMPurify versions (rebuilds src/vendor/editor-vendor.js)
+npx @redocly/cli@1 lint ../contracts/openapi.yaml --config ../contracts/redocly.yaml
+```
 Always rebuild and commit `dist/` together with `src/` changes (a rebuild of an unchanged `src/` produces no diff).
 
 ## 6. Workflow for future changes
 
 1. Read this file, then only the files the change touches (use the map in §2).
 2. Edit `src/` (and docs if behaviour/tokens change), run `node build.mjs`, check the page in EN, DE and FA (RTL) at 360 px and desktop.
-3. Update: §3 here if built/not-built changes, `parawnews/CHANGELOG.md` (detail + why, bump version in `package.json` for releases), and the Feature log below (one line).
+3. Update: §3 here if built/not-built changes, `parawnews/CHANGELOG.md` or `admin/CHANGELOG.md` (detail + why, bump version in `package.json` for releases), and the Feature log below (one line).
 
 ## Feature log
 
 Newest first. One line per feature/change: `date · version · what · where`. Details go in `parawnews/CHANGELOG.md`.
 
+- 2026-12-12 · admin v0.7.0 · Resize images in the editor (drag handle + keyboard size buttons), `data-width` on figures, public CSS shows the size · `admin/src/js/{editor/nodes.js,domain/figure.js,screens/article-edit.js}`, `shared/sanitize-policy.json`, `parawnews/src/assets/css/06-pages.css`
+- 2026-12-12 · admin v0.6.0 · Admin panel phase 6: hardening (recovery copies, sign-out flush, idle sign-out, confidential-source redaction, error handling), e2e + accessibility tests, security/accessibility/acceptance docs · `admin/src/js/{editor/recovery.js,main.js}`, `admin/test/browser/{e2e,a11y}.test.mjs`, `admin/docs/`, `contracts/`
+- 2026-12-12 · admin v0.5.0 · Admin panel phase 5: breaking lane (chief confirm, withdraw, ticker rules), media library, sections, users, preview with public templates (`articleView`, public dist byte-identical) · `admin/src/js/{screens,domain,preview}`, `admin/src/preview.html`, `parawnews/src/templates/pages.mjs`, `contracts/`
+- 2026-12-12 · admin v0.4.0 · Admin panel phase 4: language tabs, side-by-side translation screen, per-language approval by native reviewers, publish languages later · `admin/src/js/screens/article-languages.js`, `admin/src/js/domain/workflow.js`, `contracts/`
+- 2026-12-12 · admin v0.3.0 · Admin panel phase 3: workflow actions + dialogs, four-eyes, corrections, version view/restore, audit filters; fixed source-label loss on save · `admin/src/js/domain/workflow.js`, `admin/src/js/screens/article-workflow.js`, `contracts/`
+- 2026-12-12 · admin v0.2.0 · Admin panel phase 2: articles list, new article, TipTap editor (paste clean-up, sanitiser, autosave + recovery, submit for review), vendor bundle · `admin/src/js/{editor,domain,screens}`, `admin/src/vendor`
+- 2026-12-12 · admin v0.1.0 · Admin panel phase 1: admin/ folder, shared/ tokens+fonts (public dist byte-identical), OpenAPI contract, mock adapter, roles, feature flags, login, dashboard, settings/audit · `admin/`, `shared/`, `contracts/`
 - 2026-12-12 · — · Added this CLAUDE.md (project context, file map, conventions) · `CLAUDE.md`
 - 2026-11-12 · v0.1.1 · 19 hand-crafted SVG story illustrations replace abstract placeholders · `tools/make-illustrations.mjs`, `src/assets/img/samples/`
 - 2026-11-12 · v0.1.0 · First prototype: all pages ×3 languages, homepage A+B, SVG map, design system, docs · whole repo

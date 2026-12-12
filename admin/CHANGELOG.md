@@ -1,0 +1,240 @@
+# Admin panel changelog
+
+Every decision, newest first, with the reason. Details of the architecture: [ADR 0001](docs/adr/0001-structure-contract-flags.md).
+
+## v0.7.0 – 2026-12-12: resize images in the editor
+
+### Decisions
+- **Images can be resized after inserting them.** Select the image (click it, or move onto it with the arrow keys),
+  then drag the corner handle, or use the new toolbar buttons "smaller" (−), "larger" (+) and "full width" (100%).
+  The buttons step through 25 / 50 / 75 / 100 %; dragging gives 5 % steps between 20 % and 100 %. A badge on the
+  image shows the current size; the buttons announce it to screen readers. Undo/redo works. *Why:* Fardin asked to
+  adjust the size of an image in the text box; keyboard buttons keep it usable without a mouse (WCAG 2.5.7 Dragging).
+- **Width is a percent of the text column, stored as `data-width="N"` on `<figure>`** (no attribute = full width).
+  *Why:* the CSP forbids inline styles, and a percent works at every screen width; pixel sizes would break on phones.
+- **Only 20–95 in steps of 5 is allowed** (`shared/sanitize-policy.json` + a check in `editor/sanitize.js`).
+  *Why:* a closed list means the style sheets have a rule for every value and nothing else can get through.
+- **The public site respects the size** (`parawnews/src/assets/css/06-pages.css`: same values, centred) from 600 px up;
+  **on phones images stay full width** so they don't become tiny. The preview uses the public style sheet, so it shows
+  the same result. Free TipTap only (own node view, no Pro extension, no new dependency).
+- Test fix: the "Mixed Persian/English" browser test clicked the toolbar and typed at once; under load the text could
+  land in the Sources box (this also happened on v0.6.0). The test now clicks into the new line before typing.
+- Tests: `test/figure.test.mjs` (4 unit tests: steps, presets, drag maths, policy and both style sheets agree) and a
+  browser test (keyboard, drag, undo/redo, save, reload, preview desktop + phone). 113 unit + 39 browser tests pass.
+
+## v0.6.0 – 2026-12-12: phase 6, hardening, end-to-end + accessibility tests, security notes
+
+Architecture: [ADR 0006](docs/adr/0006-hardening-tests-handover.md). First complete version of the panel front end.
+
+### Decisions
+- **Unsaved-text recovery copies belong to one person** (key includes the user id) and **never contain confidential
+  sources**. *Why:* newsroom computers are shared; before, a second account was offered the first person's text.
+- **Signing out saves first, then deletes your recovery copies.** If the save fails (for example a correction still needs
+  its note), signing out stops and says why; the demo role switcher behaves the same. *Why:* the last edits were lost.
+- **Idle sign-out after 30 minutes** without input; open work is saved first; the login page says why.
+- **Confidential sources only for editors, the chief editor and the story's author** (new permission
+  `source.confidential.view`); administrators no longer receive them (also not in version snapshots). *Why:* brief:
+  sources are sensitive; administrators manage accounts, not stories.
+- **Errors are never silent:** a global handler shows a message (or returns to sign-in when the session ended); a full
+  browser storage answers "storage full, change not kept"; the sign-in button cannot be pressed twice.
+- **API client ready for the real back end:** anti-CSRF header on every change, 15-second timeout ("server could not
+  be reached"), no caching, no redirects. Developer flag overrides apply only to the mock.
+- **Phones keep the "Not connected yet" bell** in the top bar (icon only) instead of hiding it. *Why:* Hedi's rule.
+
+### Fixed
+- Login page scrolled sideways on phones (long "Not connected yet" buttons now wrap).
+- Opening the same story twice quickly could leave a console error (stale editor render).
+- The "Signed out" notice could be cleared by a second render of the login page.
+- Removed a leftover from phase 5 in crash recovery (old breaking check box).
+
+### Tests and docs
+- 5 new unit tests (`hardening`), 12 new browser tests: `e2e` (full newsroom journey across four roles mapped to the
+  acceptance criteria, menus per role, every "Not connected yet" control, sign-out, idle sign-out, confidential
+  sources, no request to any other host) and `a11y` (axe-core on 148 views + keyboard-only test).
+- New: `docs/SECURITY.md`, `docs/ACCESSIBILITY.md`, `docs/ACCEPTANCE.md`, ADR 0006. LICENSES lists axe-core.
+
+## v0.5.0 – 2026-12-12: phase 5, breaking lane, media library, sections, users, preview
+
+Architecture: [ADR 0005](docs/adr/0005-breaking-media-admin-preview.md).
+
+### Decisions
+- **Breaking-news box in the editor:** flag + ticker text (Persian required, English/German optional, 90 characters),
+  saved on its own, no correction note needed on a published story. *Why:* fast lane; ticker text is not story text.
+- **Chief editor confirms** after checking text, time and sources (check box). Preconditions: Persian ticker text and a
+  public source. Changing the ticker text resets the confirmation. *Why:* brief: nothing in the ticker without Maria.
+- **"Remove from ticker"** (editors + chief, reason, audit) instead of unticking a confirmed item; the story stays.
+- **The ticker shows an item only when it is confirmed and the story is live in that language** (with ticker text in
+  that language). Dashboard shows "Waiting for chief editor / Confirmed, shows once published / In the ticker" and a
+  "Check and confirm" link for the chief.
+- **Media library screen:** grid, search, archived view, details with alt text / caption per language + credit;
+  archive and restore, never delete. Administrators can archive but not edit text; reporters edit text but not archive.
+- **Upload checks in the browser** (type by file content, size <= 10 MB, width >= 800 px, Persian alt + caption +
+  credit) with a local preview; saving stops at "Not connected yet" (`fileStorage`) and says the image was not saved.
+- **Sections screen:** six sections, published / taken off / in-progress counts linking to the filtered list; only the
+  administrator activates or deactivates (confirm dialog). Inactive sections cannot be chosen for new stories.
+- **Users screen (administrator):** filters, create account (no invitation email: "Not connected yet"), change role,
+  review languages, deactivate/reactivate. You cannot change your own role or deactivate yourself; the last active
+  administrator stays. No delete on the screen; hard delete exists only as an administrator API call with a reason.
+- **Preview** from the Persian editor and the language screens: the public site's own templates and CSS in a frame,
+  desktop or phone, Persian / English / German with the right direction; public sources only, hidden byline stays
+  hidden; pending edits are saved first. Public site output is unchanged (byte-identical).
+- **Fixed:** clicking Save while an autosave was running did nothing; it now saves right after. The editor bar no
+  longer slides under the top bar when the page scrolls.
+
+### Verified
+- `npm test`: 104 unit tests (adds breaking rules + mock, media rules + mock, accounts/sections/hard delete, preview
+  mapping + public byte identity).
+- `npm run test:browser`: 26 browser tests (adds 6: breaking flag → chief confirm → withdraw, published-story flag,
+  media edit/archive/upload checks, sections, users, preview language + phone width).
+- axe-core: 0 violations and no sideways page scroll on 68 views (breaking box + dialogs, dashboard, media + dialogs,
+  sections, users + dialogs, preview; Persian and English; 360 px and 1366 px). Redocly lint: valid.
+
+## v0.4.0 – 2026-12-12: phase 4, language versions and per-language approval
+
+Architecture: [ADR 0004](docs/adr/0004-language-versions.md).
+
+### Decisions
+- **Language tabs are links** (Persian source, English, German) on the Persian editor and the language screen, each
+  with its own status chip and a "Live" mark. *Why:* each language has its own status and approval (brief).
+- **Side-by-side language screen** `#/articles/<id>/lang/<en|de>`: Persian original read-only next to the translation
+  on wide screens; on phones the original starts folded. *Why:* reviewers compare sentence by sentence.
+- **Per-language workflow:** Request review → Approve (native reviewer, with a "I compared it with the Persian
+  original" confirmation) or Send back (comment). The person who last edited a translation cannot approve it (chief
+  can override). *Why:* human, native approval before publishing; no self-approval.
+- **"Pasted from a translation tool"** checkbox records the origin and shows a warning; still needs normal approval.
+- **Translations have key points + body; source names are translated in a small form** (sources are set once in
+  Persian). Confidential sources are never translated.
+- **"Publish languages…"** adds a language approved after the story went live. Only live languages need a correction
+  note; a live language cannot be sent back. *Why:* adding a German version later is not a correction.
+- **Dashboard:** the review list links each waiting language straight to its side-by-side screen.
+- **Translate from Persian** stays visible, disabled, "Not connected yet" (flag `aiTranslation`).
+- Audit log: translation entries link to their language screen; filtering by story id includes its languages.
+- Demo data: texts awaiting review get a sample body.
+
+### Verified
+- `npm test`: 82 unit tests (adds per-language rules, codes, live languages, full mock paths).
+- `npm run test:browser`: 20 browser tests (adds 5: tabs + side by side + disabled Translate, write/request/approve
+  with four-eyes and confirmation, native-reviewer limits + send back, publish languages later + live correction,
+  translation autosave + recovery).
+- axe-core: 0 violations on the language screens (draft, awaiting review, live/correction, dialogs), Persian editor,
+  dashboard, audit; Persian and English; 360 px and 1366 px. No horizontal page scroll, no console errors.
+
+## v0.3.0 – 2026-12-12: phase 3, workflow, corrections, versions, audit filters
+
+Architecture: [ADR 0003](docs/adr/0003-workflow-corrections-versions.md).
+
+### Decisions
+- **One transition table** in `src/js/domain/workflow.js`, used by the editor (which buttons to show) and by the mock
+  (what to refuse). *Why:* UI and server rules cannot drift; the .NET back end ports one table.
+- **Workflow actions in the editor bar:** Approve, Send back (comment required), Schedule (native date-time field plus
+  a Jalali preview), Cancel schedule, Publish (choose approved languages, Persian locked on), Unpublish (reason
+  required), Back to draft. Dialogs validate before calling the server; server errors land in the same field.
+- **Four-eyes rule:** you cannot approve your own story; the chief can override. *Why:* basic newsroom control.
+- **`unschedule` action added** to the contract. *Why:* moving a time should not need a send-back to the reporter.
+- **Editing approved Persian text sends the story back to review** (schedule cleared, audit `article.reopened`), with
+  a warning on approved stories before you type. *Why:* what is published must be what was approved.
+- **Corrections on published stories:** no autosave; "Save correction…" asks for a public note (≥ 10 chars), goes
+  live at once, appears in the "Corrections (n)" list and as "corrected on", writes a `correction` version and an
+  audit entry. Chief approval of corrections is not enforced yet (open question 8).
+- **Version history with view + restore:** the side panel lists versions (newest first, refreshed after each save);
+  "View" shows the sanitised snapshot; "Restore" copies it into a new version (never deletes history) and keeps the
+  status; on a published story it needs a correction note.
+- **Unpublished stories show the reason**; "Back to draft" reopens them for editing.
+- **Scheduling is stored but auto-publish is "Not connected yet"** (needs the back-end scheduler), labelled next to
+  the scheduled time.
+- **Audit log filters:** person, action (grouped: article, translation, version, session, or one action), story id,
+  date range (local days → UTC), with result count and paging; filters live in the URL.
+- **Demo data:** approved demo stories without their own body get a sample body so readiness checks pass.
+
+### Fixes found while testing
+- Saving from the Persian editor dropped the English and German labels of public sources (and made a needless
+  version on every autosave). Labels are now merged per language; the rule is in the contract.
+- A screen that was still loading could draw into a page you had already left (fast clicks after a workflow action).
+  The router now discards stale screens and stops their timers.
+- Version numbers and correction counts now use Persian digits in the Persian UI.
+
+### Verified
+- `npm test`: 75 unit tests (adds workflow table per role, four-eyes, input limits, full mock path, server refusals,
+  corrections, version restore, audit filters, source-label merge).
+- `npm run test:browser`: 15 browser tests (adds 8 workflow tests).
+- axe-core: 0 violations on the editor in every status and in all six dialogs, audit log (plain + filtered),
+  dashboard and list; Persian and English; 360 px and 1366 px. No horizontal page scroll, no console errors.
+
+## v0.2.0 – 2026-12-12: phase 2, articles list + editor
+
+### Decisions
+- **TipTap 3 open-source core only** (MIT: core, StarterKit, Placeholder; ProseMirror underneath). No Pro extensions,
+  no collaboration, no cloud. *Why:* brief; mature RTL support via the `textDirection` option.
+- **Vendored bundle** `src/vendor/editor-vendor.js` (esbuild, ~138 KB gzip), committed, lazy-loaded only on the editor
+  route. *Why:* the local machine cannot reach the npm registry; the other screens stay light.
+- **Key points and public sources are part of the writing surface** (custom nodes) but saved as structured fields.
+  Key points = exactly 3 lines (schema-enforced; Enter moves to the next line). *Why:* reporters write them in flow,
+  the public template and API need fields.
+- **Confidential sources live only in the side panel**, never in the text, never in public output.
+- **Images only from the media library** (pasted images are dropped; upload is "Not connected yet", needs file storage).
+- **One sanitiser allow-list** (`shared/sanitize-policy.json`) used by DOMPurify on paste, on save and on load; the
+  .NET back end must apply the same list server-side. Links: http(s)/mailto only, forced `rel="noopener noreferrer nofollow"`.
+- **Paste clean-up keeps structure, drops styling**: paragraphs, h2/h3, bold/italic, lists (incl. Word's fake lists),
+  links, direction; drops fonts, colours, sizes, classes, Office markup, tables (cell text kept), scripts, images.
+  Text nodes are never rewritten, so ZWNJ (نیم‌فاصله) and «»،؛؟ survive.
+- **Per-paragraph direction** (RTL/LTR buttons) for English quotes inside Persian text.
+- **Autosave every 5 s** while there are changes, visible status line; autosave does not create a version, a manual
+  Save does (with a diff summary). **Crash recovery**: every change is copied to this browser's localStorage until the
+  server confirms; on reopen the editor offers Restore / Discard. A stale revision (412) stops autosave and says so.
+- **Submit for review is wired now** (draft → in review, Persian → awaiting review) with a readiness checklist and an
+  error summary; the full workflow (approve, send back, schedule, publish, unpublish) is phase 3.
+- **Published stories open read-only** in the editor; editing them needs a correction (phase 3). Moving a story to
+  another section (max two) works at any status for editors, from the list.
+- **CSP stays strict**: TipTap's injected `<style>` is turned off (`injectCSS: false`) and its base CSS lives in
+  `05-editor.css`.
+
+### Built
+- Articles list `#/articles`: search, filters (section, status, language status, author, date range), sort, pagination,
+  filters in the URL (back button works), mobile card layout, "Change section" dialog.
+- New article `#/articles/new` (section, optional second section, map place) → editor.
+- Editor `#/articles/:id`: headline with counter, toolbar (undo/redo, H2/H3, paragraph, bold, italic, link, lists,
+  quote, image from library, RTL/LTR), side panel (readiness, sections, place + coordinates, hide byline, breaking flag,
+  deadline, lead image, confidential sources, language status + disabled Translate button, version history).
+- Mock: `updateArticle`, `saveTranslation` (approved text edited → back to draft), `transitionArticle: submit`
+  (422 with field errors), `listVersions`, `getVersion`. No-op saves do not bump the revision.
+
+### Fixed
+- English UI on phones scrolled sideways (app grid used `1fr` instead of `minmax(0, 1fr)`; demo role select too wide;
+  brand name now visually hidden below 420 px). Persian hid the same overflow off-screen to the left.
+- Typing after End in an empty Key points line jumped to the Sources box (Chromium + floated placeholder): placeholder
+  is now absolutely positioned and a caret guard keeps the caret inside a line.
+
+## v0.1.0 – 2026-12-12: phase 1, foundation
+
+### Decisions (approved by Fardin)
+- **Separate `admin/` folder** next to `parawnews/`, with `shared/` (tokens, fonts, sanitiser allow-list) and
+  `contracts/` (OpenAPI) at the repo root; room for `backend/` later. *Why:* security boundary, public site stays
+  zero-dependency, matches the planned Admin.Api / Publishing.Api split.
+- **Tokens and fonts moved, not copied**, to `shared/`. Public `dist/` verified byte-identical after the move.
+- **Vanilla JS screens, no UI framework.** TipTap (phase 2) is a library, not a framework.
+- **Persian is the default UI language; English UI included.** All strings in `src/js/i18n/` (open question 3 still with Hedi/Maria).
+- **Dates** stored as ISO UTC, shown with the Solar Hijri calendar in the Persian UI via `Intl` (no library; open question 7).
+
+### Built
+- `contracts/openapi.yaml` (OpenAPI 3.1): all ten entities, workflow transitions, per-language translation transitions,
+  versions + restore, media, audit log, feature flags, public read endpoints for Publishing.Api. Lints clean.
+- Mock adapter on localStorage implementing the contract: session (401), permissions (403), reporter scoping (404),
+  validation (400), revisions (412), audit log, 501 for unfinished features. Seeded from the public sample stories
+  plus 7 in-progress Persian stories (overdue, in review, scheduled, breaking awaiting confirmation, unpublished with
+  reason, sent back with comment, approved with German awaiting review).
+- Role/permission matrix with ownership and native-reviewer rules; menu limited to six items, filtered per role.
+- Central feature flags + the single "Not connected yet" component (disabled, grey, tooltip, keyboard reachable).
+- Login (design complete, mock auth, validation + error summary, sample accounts), app shell (top bar, menu drawer on
+  mobile, language switch FA/EN), prototype bar (demo role switcher, server-side checks "Not connected yet", reset data).
+- Dashboard / task board per role: editor and chief see "Waiting for my review", "Overdue", "Scheduled", "Breaking";
+  reporters see their drafts, sent-back stories with the editor's comment, overdue, in review; administrators see
+  recent activity. One primary button "New article". First-time dismissible hint.
+- Settings: planned features table (administrator) and audit log with pagination (editor, chief, administrator).
+- Strict CSP, escape-by-default templates, shared sanitiser allow-list.
+
+### Verified
+- 51 unit tests pass (`npm test`). axe-core 0 violations (FA/EN, 360 px and desktop). No horizontal scroll at 360 px.
+
+### Not yet (later phases)
+- Articles list and editor (2), workflow actions (3), language tabs (4), breaking lane, media, sections, users, preview (5),
+  Playwright tests and final docs (6). Those menu items open a calm placeholder that names the phase.
