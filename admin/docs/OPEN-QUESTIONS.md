@@ -16,3 +16,9 @@ From the brief ("do not guess; ask Hedi"). None blocks phases 1–4. Each defaul
 | 10 | May an editor publish a story they edited themselves? | Maria | Yes for publish/schedule; only *approve* has the four-eyes rule (chief can override) |
 | 11 | May the person who last edited a translation approve it? | Maria | No (four-eyes); the chief can override. With only two German reviewers, one writes and the other approves |
 | 12 | Must a pasted tool translation be marked, and does it need extra checks? | Hedi, Maria | Writer ticks "pasted from a translation tool"; the reviewer sees a warning and confirms a native check, like for every approval |
+| 13 | Does the ticker show a confirmed item before the story is published? | Maria | No: the ticker shows it only when confirmed AND the story is live in that language, so it never links to a missing page |
+| 14 | May the chief confirm a breaking item she flagged herself? | Maria | Yes (she is the final check); the audit log records both steps |
+| 15 | Who may take an item off the ticker? | Maria | Editors and the chief, with a reason (fast safety action); confirming stays chief only |
+| 16 | Upload limits: types, size, minimum width | Hedi, Lucas | JPEG / PNG / WebP, 10 MB, at least 800 px wide (`APP_CONFIG.media`); server re-checks and strips EXIF/GPS |
+| 17 | What does the public site do with a deactivated section? | Hedi | Admin side: not selectable for new stories, existing stories keep it; public behaviour decided with the back end |
+| 18 | When may an account be hard-deleted (e.g. data-protection request)? | Hedi, Nadia | Only by the administrator through the API with a reason; refused while the person has stories (deactivate instead) |

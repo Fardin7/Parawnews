@@ -71,7 +71,12 @@ test('Mixed Persian/English: LTR toggle sets dir on one paragraph only, saved HT
   await page.keyboard.insertText(`گفت${ZWNJ}وگو؛ «نمونه»، چرا؟`);
   const dirs = await page.$$eval('.ed-body > p', (ps) => ps.slice(-2).map((p) => p.getAttribute('dir')));
   assert.deepEqual(dirs, ['ltr', 'rtl']);
+  // ProseMirror reads typed input asynchronously; under a busy CPU wait until the editor state has the text.
+  try { await page.waitForFunction(() => document.querySelector('.ed-body > p:last-of-type')?.textContent.includes('چرا؟'), null, { timeout: 5000 }); }
+  catch (e) { console.log('DBG', JSON.stringify(await page.evaluate(() => ({ act: document.activeElement?.outerHTML.slice(0, 120), ps: [...document.querySelectorAll('.ed-body > *')].slice(-3).map((p) => p.outerHTML.slice(0, 200)), hash: location.hash, status: document.querySelector('#ed-status')?.textContent }))), page.errors); throw e; }
+  await page.waitForTimeout(100);
   await save(page);
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('pn.admin.db.v1')).articles.find((a) => a.id === 'd1').translations[0].bodyHtml.includes('چرا؟'));
   const a = await dbArticle(page, 'd1');
   const fa = a.translations.find((x) => x.language === 'fa');
   assert.match(fa.bodyHtml, /<p dir="ltr">Interview with the mayor \(English quote\)<\/p>/);

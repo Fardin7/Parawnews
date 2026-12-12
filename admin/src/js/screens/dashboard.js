@@ -40,7 +40,12 @@ function list(id, titleKey, iconName, items, emptyKey, { total, renderExtra, ton
 
 const deadlineLine = (a) => (a.deadline ? html`<p class="task__when task__when--late">${icon('clock')}${t('dash.deadline', { time: fmtDateTime(a.deadline) })}</p>` : '');
 const scheduleLine = (a) => html`<p class="task__when">${icon('calendar')}${t('dash.publishesAt', { time: fmtDateTime(a.scheduledAt) })}</p>`;
-const breakingLine = (a) => html`<p class="task__when ${a.breakingConfirmed ? '' : 'task__when--breaking'}">${icon('bolt')}${a.breakingConfirmed ? t('breaking.confirmed') : t('breaking.awaiting')}</p>`;
+// Ticker state from the summary: waiting for the chief editor, confirmed (shows once live), or on the ticker now.
+const breakingLine = (a) => {
+  const key = !a.breakingConfirmed ? 'breaking.awaiting' : a.status === 'published' ? 'breaking.confirmed' : 'breaking.confirmedNotLive';
+  const act = !a.breakingConfirmed && can(state.me, 'breaking.confirm') ? html` <a href="#/articles/${a.id}">${t('breaking.review')}</a>` : '';
+  return html`<p class="task__when ${a.breakingConfirmed ? '' : 'task__when--breaking'}">${icon('bolt')}<span>${t(key)}${act}</span></p>`;
+};
 
 export async function render_(main) {
   const me = state.me;

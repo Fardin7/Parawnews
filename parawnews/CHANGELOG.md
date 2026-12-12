@@ -2,6 +2,15 @@
 
 A record of every decision, newest first. "Why" is noted so another developer can take the project over.
 
+## Unreleased – 2026-12-12: `articleView()` for the admin preview
+- `pages.mjs`: the article page body moved into `articleView(ctx, story, view)`; `article()` calls it without options.
+  The admin panel renders its preview with this same function (real body, public sources, byline or none, lead image
+  or none), so the preview is the real page markup. Optional parts: no place, no standfirst, no image.
+- *Verified:* rebuild gives a byte-identical `dist/` (git shows no change), and an admin unit test compares the output
+  with the committed `dist/fa/article-c1.html`.
+- *Rule:* `helpers.mjs` must keep loading JSON through its one `load()` line; the admin build swaps that line for a
+  browser data module and stops with an error if it changes.
+
 ## Unreleased – 2026-12-12: tokens and fonts moved to `../shared/`
 - `01-tokens.css` and the self-hosted fonts now live in `shared/` at the repo root, so the new admin panel (`admin/`) uses the same tokens instead of a copy. `build.mjs` reads them from there.
 - *Verified:* a rebuild produces a byte-identical `dist/` (md5 of all 109 pages and assets compared before and after).

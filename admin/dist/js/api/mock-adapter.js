@@ -8,6 +8,9 @@ import { ApiError, unauthorized, forbidden, notFound, staleRevision, validation,
 import { can, canViewArticle, canEditArticle, canApproveTranslation, permissionsFor, ROLES, PERMISSIONS } from '../config/permissions.js';
 import { diffSummary, LIMITS } from '../domain/article-rules.js';
 import { TRANSITIONS, checkTransition, checkCorrectionNote, approvedLanguages, unpublishedApproved, isLive, checkTranslationTransition } from '../domain/workflow.js';
+import { checkBreakingConfirm, checkBreakingWithdraw, checkTickerLabel, tickerItem } from '../domain/breaking.js';
+import { validateMediaMeta, validateMediaFile } from '../domain/media-rules.js';
+import { validateUserInput, checkAccountChange } from '../domain/accounts.js';
 import { flagList } from '../config/feature-flags.js';
 import { buildSeed } from './seed.js';
 
@@ -139,7 +142,6 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
 
   // Every public method: simulated latency, then a fresh read of storage (another tab may have written).
   const op = (fn) => async (...args) => { await sleep(latencyMs); db = load(); return clone(await fn(...args)); };
-  const todo = (name) => op(() => { throw notInMockYet(name); });
 
   const api = {
     kind: 'mock',
@@ -180,7 +182,7 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       requirePerm('user.manage');
       let list = db.users;
       if (q.role) list = list.filter((u) => u.role === q.role);
-      if (q.active != null) list = list.filter((u) => u.active === (q.active === true || q.active === 'true'));
+      if (q.active != null && q.active !== '') list = list.filter((u) => u.active === (q.active === true || q.active === 'true'));
       if (q.q) { const n = normalize(q.q); list = list.filter((u) => normalize(Object.values(u.displayName).join(' ') + ' ' + u.email).includes(n)); }
       return paginate(list, q);
     }),
@@ -196,9 +198,60 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       requireUser();
       return db.users.map(({ id, displayName, role, reviewLanguages, active }) => ({ id, displayName, role, reviewLanguages, active }));
     }),
-    createUser: todo('createUser'),
-    updateUser: todo('updateUser'),
-    hardDeleteUser: todo('hardDeleteUser'),
+    createUser: op((input = {}) => {
+      const u = requirePerm('user.manage');
+      const errors = validateUserInput(input, db.users, { creating: true });
+      if (errors) throw validation(errors);
+      db.counters.user = (db.counters.user || 0) + 1;
+      const id = `u-n${db.counters.user}`;
+      const dn = input.displayName;
+      const user = {
+        id, role: input.role, email: String(input.email).trim().toLowerCase(),
+        displayName: { fa: dn.fa.trim(), en: dn.en.trim(), de: String(dn.de || dn.en).trim() },
+        reviewLanguages: [...new Set(input.reviewLanguages || [])], active: true, createdAt: now().toISOString(), revision: 1,
+      };
+      db.users.push(user);
+      // The invitation email is NOT sent (flag emailNotifications); the summary must not claim otherwise.
+      audit(u, 'user.create', 'user', id, `Account created (${user.role}); no invitation sent`);
+      save(db);
+      return user;
+    }),
+    updateUser: op((id, patch = {}, { revision } = {}) => {
+      const u = requirePerm('user.manage');
+      const target = db.users.find((x) => x.id === id);
+      if (!target) throw notFound('User');
+      checkRevision(target, revision);
+      const errors = validateUserInput(patch, db.users, { creating: false });
+      if (errors) throw validation(errors);
+      const lock = checkAccountChange(u, target, patch, db.users);
+      if (lock) throw new ApiError(409, lock, lock === 'self_lockout' ? 'You cannot change your own role or deactivate yourself' : 'At least one active administrator must remain');
+      const changed = [];
+      if (patch.displayName) { const dn = { ...target.displayName, ...patch.displayName }; if (JSON.stringify(dn) !== JSON.stringify(target.displayName)) { target.displayName = dn; changed.push('name'); } }
+      if (patch.role !== undefined && patch.role !== target.role) { audit(u, 'user.role', 'user', id, `Role ${target.role} -> ${patch.role}`); target.role = patch.role; changed.push('role'); }
+      if (patch.reviewLanguages !== undefined) {
+        const langs = LANGS.filter((l) => patch.reviewLanguages.includes(l));
+        if (JSON.stringify(langs) !== JSON.stringify(LANGS.filter((l) => (target.reviewLanguages || []).includes(l)))) { target.reviewLanguages = langs; changed.push('reviewLanguages'); audit(u, 'user.reviewLanguages', 'user', id, `Review languages: ${langs.join(', ') || 'none'}`); }
+      }
+      if (typeof patch.active === 'boolean' && patch.active !== target.active) {
+        target.active = patch.active; changed.push('active');
+        audit(u, patch.active ? 'user.activate' : 'user.deactivate', 'user', id, patch.active ? 'Account reactivated' : 'Account deactivated; open sessions end');
+      }
+      if (changed.includes('name')) audit(u, 'user.update', 'user', id, 'Display name changed');
+      if (changed.length) { target.revision += 1; save(db); }
+      return target;
+    }),
+    /** Administrator only, never offered on normal screens (no button anywhere in the panel). Reason required. */
+    hardDeleteUser: op((id, { reason } = {}) => {
+      const u = requirePerm('record.hardDelete');
+      if (!reason || String(reason).trim().length < 5) throw validation({ reason: 'val.reason' });
+      const target = db.users.find((x) => x.id === id);
+      if (!target) throw notFound('User');
+      if (target.id === u.id) throw new ApiError(409, 'self_lockout', 'You cannot delete your own account');
+      if (db.articles.some((a) => a.authorId === id || a.createdBy === id)) throw new ApiError(409, 'in_use', 'The person has stories; deactivate instead so bylines and history stay intact');
+      db.users = db.users.filter((x) => x.id !== id);
+      audit(u, 'user.hardDelete', 'user', id, 'Account permanently deleted', String(reason).trim());
+      save(db);
+    }),
 
     // ---------- sections ----------
     listSections: op(() => {
@@ -290,10 +343,12 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       checkRevision(a, revision);
       const keys = Object.keys(patch).filter((k) => patch[k] !== undefined && k !== 'correctionNote');
       const onlySections = keys.length > 0 && keys.every((k) => k === 'sectionIds');
+      // Breaking flag + ticker text are not story text: no correction note, but the breaking.flag permission.
+      const onlyBreaking = keys.length > 0 && keys.every((k) => k === 'isBreaking' || k === 'tickerLabel');
       // Moving / double-tagging a story is allowed at any status for editors ("without rewriting").
       const allowed = onlySections && can(u, 'article.moveSection') ? true : canEditArticle(u, a);
       if (!allowed) throw forbidden(onlySections ? 'article.moveSection' : 'article.edit');
-      const isCorrection = a.status === 'published' && !onlySections;
+      const isCorrection = a.status === 'published' && !onlySections && !onlyBreaking;
       if (isCorrection && !patch.correctionNote) {
         throw new ApiError(409, 'correction_required', 'Published stories change only through a correction (correctionNote)');
       }
@@ -319,8 +374,25 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       if (patch.isBreaking !== undefined && Boolean(patch.isBreaking) !== a.isBreaking) {
         if (!can(u, 'breaking.flag')) throw forbidden('breaking.flag');
         a.isBreaking = Boolean(patch.isBreaking);
-        a.breaking = a.isBreaking ? { flaggedBy: u.id, flaggedAt: now().toISOString() } : undefined; // confirmation resets
+        if (!a.isBreaking && a.breaking?.confirmedAt) throw new ApiError(409, 'use_withdraw', 'A confirmed item leaves the ticker through withdrawBreaking (reason required)');
+        a.breaking = a.isBreaking ? { flaggedBy: u.id, flaggedAt: now().toISOString(), tickerLabel: a.breaking?.tickerLabel } : undefined; // confirmation resets
+        audit(u, a.isBreaking ? 'breaking.flag' : 'breaking.unflag', 'article', a.id, a.isBreaking ? 'Flagged as breaking; waiting for chief editor' : 'Breaking flag removed');
         changed.push('breaking');
+      }
+      if (patch.tickerLabel !== undefined) {
+        if (!can(u, 'breaking.flag')) throw forbidden('breaking.flag');
+        if (!a.isBreaking) throw new ApiError(409, 'not_breaking', 'Flag the story as breaking first');
+        const err = checkTickerLabel(patch.tickerLabel);
+        if (err) Object.assign(errors, err);
+        else {
+          const next = Object.fromEntries(LANGS.map((l) => [l, String(patch.tickerLabel?.[l] ?? a.breaking.tickerLabel?.[l] ?? '').trim()]).filter(([, v]) => v));
+          if (JSON.stringify(next) !== JSON.stringify(a.breaking.tickerLabel || {})) {
+            const wasConfirmed = Boolean(a.breaking.confirmedAt);
+            a.breaking = { ...a.breaking, tickerLabel: next, confirmedAt: undefined, confirmedBy: undefined }; // new text = new confirmation
+            if (wasConfirmed) audit(u, 'breaking.unconfirm', 'article', a.id, 'Ticker text changed; confirmation reset');
+            changed.push('tickerLabel');
+          }
+        }
       }
       if (patch.deadline !== undefined && (patch.deadline || undefined) !== a.deadline) { a.deadline = patch.deadline || undefined; changed.push('deadline'); }
       if (patch.tags !== undefined) { const tags = asList(patch.tags).map(String).slice(0, 20); if (JSON.stringify(tags) !== JSON.stringify(a.tags)) { a.tags = tags; changed.push('tags'); } }
@@ -358,7 +430,44 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       }
       return a;
     }),
-    hardDeleteArticle: todo('hardDeleteArticle'),
+    hardDeleteArticle: op((id, { reason } = {}) => {
+      const u = requirePerm('record.hardDelete');
+      if (!reason || String(reason).trim().length < 5) throw validation({ reason: 'val.reason' });
+      const a = db.articles.find((x) => x.id === id);
+      if (!a) throw notFound('Article');
+      if (a.status === 'published') throw new ApiError(409, 'transition_not_allowed', 'Unpublish first');
+      db.articles = db.articles.filter((x) => x.id !== id);
+      db.versions = db.versions.filter((v) => v.articleId !== id);
+      audit(u, 'article.hardDelete', 'article', id, 'Story and its versions permanently deleted', String(reason).trim()); // the log entry stays
+      save(db);
+    }),
+    confirmBreaking: op((id, { revision } = {}) => {
+      const u = requireUser();
+      const a = findArticle(id, u);
+      checkRevision(a, revision);
+      const p = checkBreakingConfirm(u, a);
+      if (p) throw new ApiError(p.status, p.code, `Cannot confirm: ${p.code}`, p.errors ? { errors: p.errors } : undefined);
+      const ts = now().toISOString();
+      a.breaking = { ...a.breaking, confirmedBy: u.id, confirmedAt: ts };
+      a.revision += 1; a.updatedAt = ts;
+      audit(u, 'breaking.confirm', 'article', a.id, 'Breaking item confirmed for the ticker');
+      save(db);
+      return a;
+    }),
+    withdrawBreaking: op((id, { reason } = {}, { revision } = {}) => {
+      const u = requireUser();
+      const a = findArticle(id, u);
+      checkRevision(a, revision);
+      const p = checkBreakingWithdraw(u, a, reason);
+      if (p) throw new ApiError(p.status, p.code, `Cannot withdraw: ${p.code}`, p.errors ? { errors: p.errors } : undefined);
+      const ts = now().toISOString();
+      a.isBreaking = false;
+      a.breaking = { ...a.breaking, withdrawnBy: u.id, withdrawnAt: ts, withdrawReason: reason.trim() }; // kept for the record; the ticker ignores it
+      a.revision += 1; a.updatedAt = ts;
+      audit(u, 'breaking.withdraw', 'article', a.id, 'Removed from the breaking ticker', reason.trim());
+      save(db);
+      return a;
+    }),
     transitionArticle: op((id, req = {}, { revision } = {}) => {
       const u = requireUser();
       const a = findArticle(id, u);
@@ -406,7 +515,6 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       save(db);
       return a;
     }),
-    confirmBreaking: todo('confirmBreaking'),
     saveTranslation: op((id, lang, input = {}, { revision, autosave = false } = {}) => {
       const u = requirePerm('translation.edit');
       const a = findArticle(id, u);
@@ -546,8 +654,42 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       return paginate(list, q);
     }),
     getMedia: op((id) => { requirePerm('media.view'); const m = db.media.find((x) => x.id === id); if (!m) throw notFound('Media'); return m; }),
-    uploadMedia: todo('uploadMedia'),
-    updateMedia: todo('updateMedia'),
+    uploadMedia: op((input = {}) => {
+      requirePerm('media.upload');
+      // Same checks as the server will run, then stop: there is no file storage yet. Never pretend it was saved.
+      const errors = { ...(validateMediaFile(input.file) || {}), ...(validateMediaMeta(input) || {}) };
+      if (Object.keys(errors).length) throw validation(errors);
+      throw notConnected('fileStorage');
+    }),
+    updateMedia: op((id, patch = {}, { revision } = {}) => {
+      const u = requirePerm(['media.upload', 'media.archive']);
+      const m = db.media.find((x) => x.id === id);
+      if (!m) throw notFound('Media');
+      checkRevision(m, revision);
+      const changed = [];
+      if (patch.status !== undefined && patch.status !== m.status) {
+        if (!can(u, 'media.archive')) throw forbidden('media.archive');
+        if (!['active', 'archived'].includes(patch.status)) throw validation({ status: 'val.media.status' });
+        m.status = patch.status; changed.push('status');
+        audit(u, patch.status === 'archived' ? 'media.archive' : 'media.restore', 'media', id, patch.status === 'archived' ? 'Archived (not deleted; stories that use it keep it)' : 'Back in the library');
+      }
+      const textKeys = ['alt', 'caption', 'credit'].filter((k) => patch[k] !== undefined);
+      if (textKeys.length) {
+        if (!can(u, 'media.upload')) throw forbidden('media.upload');
+        const next = {
+          alt: { ...m.alt, ...(patch.alt || {}) }, caption: { ...m.caption, ...(patch.caption || {}) }, credit: patch.credit !== undefined ? String(patch.credit).trim() : m.credit,
+        };
+        for (const k of ['alt', 'caption']) for (const l of LANGS) next[k][l] = String(next[k][l] || '').trim();
+        const errors = validateMediaMeta(next);
+        if (errors) throw validation(errors);
+        if (JSON.stringify(next) !== JSON.stringify({ alt: m.alt, caption: m.caption, credit: m.credit })) {
+          Object.assign(m, next); changed.push('text');
+          audit(u, 'media.update', 'media', id, 'Alt text, caption or credit changed');
+        }
+      }
+      if (changed.length) { m.revision += 1; m.updatedAt = now().toISOString(); save(db); }
+      return m;
+    }),
 
     // ---------- audit ----------
     listAuditLog: op((q = {}) => {
@@ -564,6 +706,8 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
 
     // ---------- feature flags ----------
     listFeatureFlags: op(() => flagList()),
+    /** Publishing.Api preview (no sign-in): what the public ticker would show in one language, or null (= 204). */
+    getBreaking: op((lang = 'fa') => tickerItem(db.articles, lang)),
     updateFeatureFlag: op(() => { requirePerm('settings.manage'); throw notInMockYet('updateFeatureFlag (flags are set in admin/src/js/config/feature-flags.js in this stage)'); }),
 
     // ---------- prototype-only helpers (not part of the contract) ----------

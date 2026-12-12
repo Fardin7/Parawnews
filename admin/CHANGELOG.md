@@ -2,6 +2,42 @@
 
 Every decision, newest first, with the reason. Details of the architecture: [ADR 0001](docs/adr/0001-structure-contract-flags.md).
 
+## v0.5.0 – 2026-12-12: phase 5, breaking lane, media library, sections, users, preview
+
+Architecture: [ADR 0005](docs/adr/0005-breaking-media-admin-preview.md).
+
+### Decisions
+- **Breaking-news box in the editor:** flag + ticker text (Persian required, English/German optional, 90 characters),
+  saved on its own, no correction note needed on a published story. *Why:* fast lane; ticker text is not story text.
+- **Chief editor confirms** after checking text, time and sources (check box). Preconditions: Persian ticker text and a
+  public source. Changing the ticker text resets the confirmation. *Why:* brief: nothing in the ticker without Maria.
+- **"Remove from ticker"** (editors + chief, reason, audit) instead of unticking a confirmed item; the story stays.
+- **The ticker shows an item only when it is confirmed and the story is live in that language** (with ticker text in
+  that language). Dashboard shows "Waiting for chief editor / Confirmed, shows once published / In the ticker" and a
+  "Check and confirm" link for the chief.
+- **Media library screen:** grid, search, archived view, details with alt text / caption per language + credit;
+  archive and restore, never delete. Administrators can archive but not edit text; reporters edit text but not archive.
+- **Upload checks in the browser** (type by file content, size <= 10 MB, width >= 800 px, Persian alt + caption +
+  credit) with a local preview; saving stops at "Not connected yet" (`fileStorage`) and says the image was not saved.
+- **Sections screen:** six sections, published / taken off / in-progress counts linking to the filtered list; only the
+  administrator activates or deactivates (confirm dialog). Inactive sections cannot be chosen for new stories.
+- **Users screen (administrator):** filters, create account (no invitation email: "Not connected yet"), change role,
+  review languages, deactivate/reactivate. You cannot change your own role or deactivate yourself; the last active
+  administrator stays. No delete on the screen; hard delete exists only as an administrator API call with a reason.
+- **Preview** from the Persian editor and the language screens: the public site's own templates and CSS in a frame,
+  desktop or phone, Persian / English / German with the right direction; public sources only, hidden byline stays
+  hidden; pending edits are saved first. Public site output is unchanged (byte-identical).
+- **Fixed:** clicking Save while an autosave was running did nothing; it now saves right after. The editor bar no
+  longer slides under the top bar when the page scrolls.
+
+### Verified
+- `npm test`: 104 unit tests (adds breaking rules + mock, media rules + mock, accounts/sections/hard delete, preview
+  mapping + public byte identity).
+- `npm run test:browser`: 26 browser tests (adds 6: breaking flag → chief confirm → withdraw, published-story flag,
+  media edit/archive/upload checks, sections, users, preview language + phone width).
+- axe-core: 0 violations and no sideways page scroll on 68 views (breaking box + dialogs, dashboard, media + dialogs,
+  sections, users + dialogs, preview; Persian and English; 360 px and 1366 px). Redocly lint: valid.
+
 ## v0.4.0 – 2026-12-12: phase 4, language versions and per-language approval
 
 Architecture: [ADR 0004](docs/adr/0004-language-versions.md).

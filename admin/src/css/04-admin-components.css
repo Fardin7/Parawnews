@@ -81,7 +81,7 @@
 .tabs ul { list-style: none; display: flex; flex-wrap: wrap; gap: var(--sp-1); border-block-end: 1px solid var(--c-border-strong); margin-block-end: var(--sp-5); }
 .tabs a { display: inline-flex; align-items: center; min-height: var(--tap); padding-inline: var(--sp-4); color: var(--c-ink); text-decoration: none; border-block-end: 3px solid transparent; margin-block-end: -1px; }
 .tabs a[aria-current="page"] { border-block-end-color: var(--c-brand); font-weight: var(--fw-bold); }
-.table-wrap { overflow-x: auto; background: var(--c-bg); border: 1px solid var(--c-border); border-radius: var(--radius-lg); }
+.table-wrap { position: relative; overflow-x: auto; background: var(--c-bg); border: 1px solid var(--c-border); border-radius: var(--radius-lg); }
 .table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
 .table th, .table td { padding: var(--sp-3); text-align: start; vertical-align: top; border-block-end: 1px solid var(--c-border); }
 .table thead th { background: var(--c-surface-alt); color: var(--c-ink); font-weight: var(--fw-bold); white-space: nowrap; }

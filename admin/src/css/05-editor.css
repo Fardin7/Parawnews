@@ -51,7 +51,7 @@
 .media-pick__credit { font-size: var(--fs-xs); color: var(--c-text-muted); }
 
 /* editor layout */
-.ed__bar { position: sticky; inset-block-start: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3);
+.ed__bar { position: sticky; inset-block-start: var(--topbar-h); z-index: 19; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3);
   margin: calc(-1 * var(--sp-2)) 0 var(--sp-4); padding: var(--sp-2) 0; background: var(--c-surface-alt); border-block-end: 1px solid var(--c-border); }
 .ed__bar-end { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-inline-start: auto; }
 .ed__status { font-size: var(--fs-sm); color: var(--c-text-muted); }

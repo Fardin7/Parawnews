@@ -72,12 +72,18 @@ function figure(ctx, s, L) {
   <figcaption><span>${esc(L.caption)}</span><span class="credit">${esc(ctx.t.imageCredit)}</span></figcaption>
 </figure>`;
 }
+function figureOf(img) {
+  return html`<figure class="figure figure--wide">
+  <img src="${esc(img.url)}" alt="${esc(img.alt)}" width="1600" height="900" decoding="async">
+  <figcaption><span>${esc(img.caption)}</span><span class="credit">${esc(img.credit)}</span></figcaption>
+</figure>`;
+}
 function follow(ctx, s) {
   return html`<section class="follow" aria-labelledby="follow-title">
   <h2 id="follow-title">${icon('bell')} ${esc(ctx.t.follow)}</h2>
   <div class="follow__btns">
     <button class="btn btn--secondary btn--sm" type="button" aria-disabled="true" aria-describedby="follow-note" data-follow>${esc(ctx.tr('followTopic', { topic: ctx.secName(s.section) }))}</button>
-    <button class="btn btn--secondary btn--sm" type="button" aria-disabled="true" aria-describedby="follow-note" data-follow>${esc(ctx.tr('followRegion', { place: ctx.placeName(s.place) }))}</button>
+    ${s.place ? html`<button class="btn btn--secondary btn--sm" type="button" aria-disabled="true" aria-describedby="follow-note" data-follow>${esc(ctx.tr('followRegion', { place: ctx.placeName(s.place) }))}</button>` : ''}
   </div>
   <p id="follow-note" tabindex="-1">${esc(ctx.t.followNote)}</p>
 </section>`;
@@ -91,28 +97,40 @@ function related(ctx, s) {
 }
 
 export function article(ctx, s) {
+  return articleView(ctx, s);
+}
+
+/**
+ * The article page from a story object. `v` lets the admin panel's preview render a story that is not in the
+ * sample content (real body, sources, byline, image) with the SAME markup; with no `v` the output is the
+ * public sample page, byte for byte.
+ * v: { bodyHtml (sanitised), sources [string], author (display name or null = hidden byline), image {url, alt, caption, credit} | null }
+ */
+export function articleView(ctx, s, v = {}) {
   const L = s[ctx.lang];
-  const place = ctx.place(s.place);
-  const sources = ctx.t.sourceTpl.map((x) => fill(x, { place: place.name[ctx.lang] }));
+  const place = s.place ? ctx.place(s.place) : null;
+  const sources = v.sources ?? ctx.t.sourceTpl.map((x) => fill(x, { place: place.name[ctx.lang] }));
+  const author = 'author' in v ? v.author : ctx.author(s.author);
+  const paras = v.bodyHtml == null ? null : v.bodyHtml;
   const body = html`<div class="container">
 <article class="article" aria-labelledby="article-title">
   <header class="article__header">
-    <a class="tag" href="categories.html#${s.section}" style="width:fit-content">${esc(ctx.secName(s.section))} · ${esc(place.name[ctx.lang])}</a>
+    <a class="tag" href="categories.html#${s.section}" style="width:fit-content">${esc(ctx.secName(s.section))}${place ? ` · ${esc(place.name[ctx.lang])}` : ''}</a>
     <h1 class="article__title" id="article-title">${esc(L.headline)}</h1>
-    <p class="article__standfirst">${esc(L.standfirst)}</p>
+    ${L.standfirst ? html`<p class="article__standfirst">${esc(L.standfirst)}</p>` : ''}
     <div class="article__meta">
-      <span>${esc(ctx.t.by)} <strong>${esc(ctx.author(s.author))}</strong></span>
+      ${author ? html`<span>${esc(ctx.t.by)} <strong>${esc(author)}</strong></span>` : ''}
       <span>${esc(ctx.t.published)}: <time datetime="${s.published}">${esc(ctx.dateLong(s.published))}</time></span>
       <span>${esc(ctx.tr('minRead', { n: ctx.num(s.readMin) }))}</span>
     </div>
     ${s.corrected ? html`<p class="correction" style="margin:0">${icon('info')}<span><strong>${esc(ctx.tr('correctedOn', { date: ctx.dateLong(s.corrected) }))}.</strong> ${esc(L.correction)}</span></p>` : ''}
     ${keyPoints(ctx, L.keyPoints)}
   </header>
-  ${figure(ctx, s, L)}
+  ${'image' in v ? (v.image ? figureOf(v.image) : '') : figure(ctx, s, L)}
   <div class="prose">
-    ${ctx.t.sampleBody.slice(0, 2).map((p) => `<p>${esc(p)}</p>`)}
+    ${paras ?? html`${ctx.t.sampleBody.slice(0, 2).map((p) => `<p>${esc(p)}</p>`)}
     ${slot(ctx, 'paywall', 'article-after-p2')}
-    ${ctx.t.sampleBody.slice(2).map((p) => `<p>${esc(p)}</p>`)}
+    ${ctx.t.sampleBody.slice(2).map((p) => `<p>${esc(p)}</p>`)}`}
   </div>
   ${follow(ctx, s)}
   ${sourcesBox(ctx, sources)}

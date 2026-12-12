@@ -12,6 +12,7 @@ import { statusBadge, langChip, notConnected, hint, toast, announce } from '../u
 import { state, person, sectionName, placeName } from '../state.js';
 import { api } from '../api/index.js';
 import { languageTabs } from './article-languages.js';
+import { breakingBox, breakingDialog, onFlagChange } from './article-breaking.js';
 import { liveLanguages } from '../domain/workflow.js';
 import { actionButtons, statusNotices, isCorrectionMode, workflowDialog, correctionDialog, versionDialog, historyList, openCorrection } from './article-workflow.js';
 
@@ -32,7 +33,7 @@ export async function render_(main, { id }) {
   const mediaById = Object.fromEntries(media.items.map((m) => [m.id, m]));
   ctx = { id, me, versions, correction, article, rev: article.revision, editable, mediaById, media: media.items, dirty: false, saving: false, timer: null, ed: null, stopped: false,
     meta: {
-      sectionIds: [...article.sectionIds], placeId: article.place?.placeId || '', bylineHidden: article.bylineHidden, isBreaking: article.isBreaking,
+      sectionIds: [...article.sectionIds], placeId: article.place?.placeId || '', bylineHidden: article.bylineHidden,
       deadline: article.deadline || '', leadId: article.images.find((i) => i.role === 'lead')?.mediaId || '',
       confidential: article.sources.filter((s) => s.confidential).map((s) => ({ id: s.id, label: s.label.fa || s.label.en || '', note: s.note || '' })),
     } };
@@ -46,6 +47,7 @@ export async function render_(main, { id }) {
     <span class="ed__bar-end">
       ${editable && !correction ? html`<button type="button" class="btn btn--secondary" data-action="ed-save">${t('ed.save')}</button>` : ''}
       ${correction ? html`<button type="button" class="btn btn--secondary" data-action="ed-correct" aria-haspopup="dialog">${t('wf.correction.save')}</button>` : ''}
+      <button type="button" class="btn btn--ghost" data-action="ed-preview">${icon('eye')}${t('pv.open')}</button>
       ${actionButtons(me, article)}
     </span>
   </div>
@@ -73,6 +75,7 @@ export async function render_(main, { id }) {
     </div>
     <aside class="ed__side" aria-label="${t('side.title')}">
       <section class="side-box" id="ed-ready" aria-labelledby="ready-h"><h2 id="ready-h">${t('side.ready')}</h2><ul class="ready-list"></ul></section>
+      ${breakingBox(me, article)}
       <section class="side-box" id="f-sections" aria-labelledby="sec-h"><h2 id="sec-h">${t('list.section')}</h2>
         <div class="field"><label class="field__label" for="ed-sec1">${t('move.primary')}</label>
           <select class="select" id="ed-sec1" data-meta="sec1" ${editable ? '' : html`disabled`}>${state.sections.filter((s) => s.active || article.sectionIds.includes(s.id)).map((s) => html`<option value="${s.id}" ${s.id === article.sectionIds[0] ? html`selected` : ''}>${sectionName(s.id)}</option>`)}</select></div>
@@ -87,7 +90,6 @@ export async function render_(main, { id }) {
       <section class="side-box" aria-labelledby="by-h"><h2 id="by-h">${t('side.byline')}</h2>
         <p>${nameOf(person(article.authorId))}</p>
         <label class="check"><input type="checkbox" data-meta="byline" ${article.bylineHidden ? html`checked` : ''} ${editable ? '' : html`disabled`}><span>${t('side.hideByline')}</span></label>
-        ${can(me, 'breaking.flag') ? html`<label class="check"><input type="checkbox" data-meta="breaking" ${article.isBreaking ? html`checked` : ''} ${editable ? '' : html`disabled`}><span>${t('side.breakingCheck')}</span></label>` : ''}
         <div class="field"><label class="field__label" for="ed-deadline">${t('side.deadline')}</label>
           <input class="input" type="datetime-local" id="ed-deadline" data-meta="deadline" dir="ltr" value="${toLocalInput(article.deadline)}" ${editable ? '' : html`readonly`}></div>
       </section>
@@ -109,7 +111,7 @@ export async function render_(main, { id }) {
       </section>
     </aside>
   </div>
-  ${linkDialog()}${mediaDialog()}${workflowDialog()}${correctionDialog()}${versionDialog()}
+  ${linkDialog()}${mediaDialog()}${breakingDialog()}${workflowDialog()}${correctionDialog()}${versionDialog()}
 </div>`);
 
   renderCoords(); renderLead(); renderConfidential();
@@ -293,12 +295,12 @@ function wireFields(main) {
     markDirty();
   });
   main.addEventListener('change', (e) => {
+    if (e.target.id === 'brk-flag') { onFlagChange(e.target.checked); return; } // breaking box saves on its own
     const m = e.target.dataset.meta;
     if (!m || !ctx) return;
     if (m === 'sec1' || m === 'sec2') ctx.meta.sectionIds = [$('#ed-sec1').value, $('#ed-sec2').value].filter((v, i, a) => v && a.indexOf(v) === i);
     if (m === 'place') { ctx.meta.placeId = e.target.value; renderCoords(); }
     if (m === 'byline') ctx.meta.bylineHidden = e.target.checked;
-    if (m === 'breaking') ctx.meta.isBreaking = e.target.checked;
     if (m === 'deadline') ctx.meta.deadline = e.target.value ? new Date(e.target.value).toISOString() : '';
     markDirty();
   });
@@ -318,7 +320,7 @@ function collect() {
   return {
     text: { headline: $('#ed-headline')?.value.trim() ?? '', keyPoints: read.keyPoints, bodyHtml: read.bodyHtml },
     meta: {
-      sectionIds: m.sectionIds, place: m.placeId ? { placeId: m.placeId } : null, bylineHidden: m.bylineHidden, isBreaking: m.isBreaking, deadline: m.deadline || null,
+      sectionIds: m.sectionIds, place: m.placeId ? { placeId: m.placeId } : null, bylineHidden: m.bylineHidden, deadline: m.deadline || null,
       images: m.leadId ? [{ mediaId: m.leadId, role: 'lead' }] : [],
       sources: [
         ...read.sources.map((s, i) => ({ id: ctx.article.sources.filter((x) => !x.confidential)[i]?.id, label: { fa: s.label }, url: s.url })),
@@ -350,7 +352,8 @@ function setStatus(text, kind = '') {
 }
 
 export async function save({ autosave = false, correctionNote } = {}) {
-  if (!ctx || ctx.saving || !ctx.editable) return false;
+  if (!ctx || !ctx.editable) return false;
+  if (ctx.saving) { if (!autosave) ctx.saveAgain = true; return false; } // a click during an autosave runs right after it
   if (!ctx.dirty) { if (!autosave) announce(t('ed.noChanges')); return true; }
   // Published story: never autosaved; every save is a public correction with a note.
   if (ctx.correction && !correctionNote) { if (!autosave) openCorrection(); return false; }
@@ -368,7 +371,7 @@ export async function save({ autosave = false, correctionNote } = {}) {
     ctx.baseline = JSON.stringify(snap);
     ctx.dirty = JSON.stringify(collect()) !== ctx.baseline; // typing during the save keeps it dirty
     if (!ctx.dirty) localStorage.removeItem(RECOVERY(ctx.id));
-    setStatus(ctx.dirty ? t('ed.unsaved') : null, 'ok');
+    setStatus(ctx.dirty ? t('ed.unsaved') : null, ctx.dirty ? '' : 'ok');
     if (!autosave) announce(t('ed.saved', { time: fmtDateTime(a.updatedAt) }));
     refreshHistory();
     if (a.status !== before && !correctionNote) { // approved text changed -> back to review (server rule)
@@ -382,7 +385,12 @@ export async function save({ autosave = false, correctionNote } = {}) {
     else if (e.status === 400 || e.status === 422) { showErrors(e.problem.errors || {}); setStatus(t('err.validation'), 'error'); }
     else { setStatus(t('ed.saveError'), 'error'); if (!autosave) announce(t('ed.saveError')); }
     return false;
-  } finally { if (ctx) ctx.saving = false; }
+  } finally {
+    if (ctx) {
+      ctx.saving = false;
+      if (ctx.saveAgain) { ctx.saveAgain = false; setTimeout(() => { save(); }, 0); }
+    }
+  }
 }
 
 /** Re-read the version list after a save so the history panel (and "latest" for restore) stays current. */
@@ -485,3 +493,11 @@ export function restoreRecovery() {
   $('#ed-headline').focus();
 }
 export function discardRecovery() { localStorage.removeItem(RECOVERY(ctx.id)); $('#ed-recovery').innerHTML = ''; $('#ed-headline').focus(); }
+
+/** Preview shows the saved text: save pending edits first (a pending correction is not saved silently). */
+export async function openPreview() {
+  if (!ctx) return;
+  if (ctx.dirty && ctx.editable && ctx.correction) toast(t('pv.unsavedCorrection'), 'info');
+  else if (ctx.dirty && ctx.editable && !(await save({ autosave: true }))) return;
+  location.hash = `#/articles/${ctx.id}/preview?lang=fa`;
+}

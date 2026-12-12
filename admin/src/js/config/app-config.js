@@ -11,4 +11,6 @@ export const APP_CONFIG = Object.freeze({
   contentLangs: ['fa', 'en', 'de'],
   sourceLang: 'fa',
   pageSize: 20,
+  // Media upload checks in the browser (the server re-checks by magic bytes, strips EXIF/GPS, re-encodes).
+  media: Object.freeze({ maxBytes: 10 * 1024 * 1024, types: Object.freeze(['image/jpeg', 'image/png', 'image/webp']), minWidth: 800 }),
 });

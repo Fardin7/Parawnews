@@ -58,6 +58,7 @@ export async function render(main, { id, lang }) {
     <span class="ed__bar-end">
       ${editable && !correction ? html`<button type="button" class="btn btn--secondary" data-action="tr-save">${t('ed.save')}</button>` : ''}
       ${correction ? html`<button type="button" class="btn btn--secondary" data-action="tr-correct" aria-haspopup="dialog">${t('wf.correction.save')}</button>` : ''}
+      <button type="button" class="btn btn--ghost" data-action="tr-preview">${icon('eye')}${t('pv.open')}</button>
       ${actionButtons(me, article, lang)}
     </span>
   </div>
@@ -227,7 +228,8 @@ function setStatus(text, kind = '') {
 }
 
 export async function save({ autosave = false, correctionNote } = {}) {
-  if (!ctx || !ctx.editable || ctx.saving || ctx.stopped) return false;
+  if (!ctx || !ctx.editable || ctx.stopped) return false;
+  if (ctx.saving) { if (!autosave) ctx.saveAgain = true; return false; } // a click during an autosave runs right after it
   if (ctx.correction && !correctionNote) { if (!autosave) openCorrection(); return false; }
   const c = ctx;
   c.saving = true;
@@ -241,7 +243,7 @@ export async function save({ autosave = false, correctionNote } = {}) {
     c.baseline = JSON.stringify(snap);
     c.dirty = JSON.stringify(collect()) !== c.baseline;
     if (!c.dirty) localStorage.removeItem(RECOVERY(c.id, c.lang));
-    setStatus(c.dirty ? t('ed.unsaved') : null, 'ok');
+    setStatus(c.dirty ? t('ed.unsaved') : null, c.dirty ? '' : 'ok');
     if (!autosave) announce(t('ed.saved', { time: fmtDateTime(res.updatedAt) }));
     if (res.status !== before && !correctionNote) toast(t('tr.backToDraft', { lang: t(`lang.${c.lang}`) }), 'info');
     if (!autosave && (res.status !== before || correctionNote)) window.dispatchEvent(new HashChangeEvent('hashchange'));
@@ -251,7 +253,10 @@ export async function save({ autosave = false, correctionNote } = {}) {
     else if (e.status === 400 || e.status === 422) { showErrors(e.problem?.errors || {}); setStatus(t('err.validation'), 'error'); }
     else { setStatus(t('ed.saveError'), 'error'); if (!autosave) announce(t('ed.saveError')); }
     return false;
-  } finally { c.saving = false; }
+  } finally {
+    c.saving = false;
+    if (c.saveAgain && ctx === c) { c.saveAgain = false; setTimeout(() => { save(); }, 0); }
+  }
 }
 
 function offerRecovery() {
@@ -376,4 +381,12 @@ export async function submitCorrection(form, submitter) {
   const note = form.note.value.trim();
   if (checkCorrectionNote(note)) { $('#trc-err').hidden = false; form.note.setAttribute('aria-invalid', 'true'); form.note.focus(); return; }
   if (await save({ correctionNote: note })) { dlg.close(); toast(t('wf.done.correction'), 'success'); }
+}
+
+/** Preview shows the saved text: save pending edits first (a pending correction is not saved silently). */
+export async function openPreview() {
+  if (!ctx) return;
+  if (ctx.dirty && ctx.editable && ctx.correction) toast(t('pv.unsavedCorrection'), 'info');
+  else if (ctx.dirty && ctx.editable && !(await save({ autosave: true }))) return;
+  location.hash = `#/articles/${ctx.id}/preview?lang=${ctx.lang}`;
 }

@@ -27,6 +27,7 @@ export const PERMISSIONS = Object.freeze({
   'correction.approve':  [C],
   'breaking.flag':       [R, E, C],
   'breaking.confirm':    [C],
+  'breaking.withdraw':   [E, C],       // take an item off the ticker (reason required)
   'workflow.override':   [C],
   'translation.edit':    [R, E, C],
   'translation.approve': [E, C],       // plus: must be a native reviewer for that language

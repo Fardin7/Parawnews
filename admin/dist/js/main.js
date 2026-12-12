@@ -16,6 +16,11 @@ import * as articleNew from './screens/article-new.js';
 import * as articleEdit from './screens/article-edit.js';
 import * as workflow from './screens/article-workflow.js';
 import * as languages from './screens/article-languages.js';
+import * as breaking from './screens/article-breaking.js';
+import * as media from './screens/media.js';
+import * as sections from './screens/sections.js';
+import * as users from './screens/users.js';
+import * as preview from './screens/article-preview.js';
 
 const root = $('#app');
 
@@ -24,12 +29,13 @@ const ROUTES = [
   { re: /^\/?$/, redirect: '/dashboard' },
   { re: /^\/dashboard$/, nav: 'dashboard', perm: 'dashboard.view', screen: dashboard },
   { re: /^\/articles\/new$/, nav: 'articles', perm: 'article.create', screen: articleNew },
+  { re: /^\/articles\/([\w-]+)\/preview$/, nav: 'articles', perm: ['article.view.own', 'article.view.all'], screen: preview, params: (m, query) => ({ id: m[1], query }) },
   { re: /^\/articles\/([\w-]+)\/lang\/(en|de)$/, nav: 'articles', perm: ['article.view.own', 'article.view.all'], screen: languages, params: (m) => ({ id: m[1], lang: m[2] }) },
   { re: /^\/articles\/([\w-]+)$/, nav: 'articles', perm: ['article.view.own', 'article.view.all'], screen: articleEdit, params: (m) => ({ id: m[1] }) },
   { re: /^\/articles$/, nav: 'articles', perm: ['article.view.own', 'article.view.all'], screen: articles, params: (m, query) => ({ query }) },
-  { re: /^\/media$/, nav: 'media', perm: 'media.view', placeholder: { key: 'nav.media', phase: 5 } },
-  { re: /^\/sections$/, nav: 'sections', perm: 'section.view', placeholder: { key: 'nav.sections', phase: 5 } },
-  { re: /^\/users$/, nav: 'users', perm: 'user.manage', placeholder: { key: 'nav.users', phase: 5 } },
+  { re: /^\/media$/, nav: 'media', perm: 'media.view', screen: media, params: (m, query) => ({ query }) },
+  { re: /^\/sections$/, nav: 'sections', perm: 'section.view', screen: sections },
+  { re: /^\/users$/, nav: 'users', perm: 'user.manage', screen: users, params: (m, query) => ({ query }) },
   { re: /^\/settings(?:\/(audit))?$/, nav: 'settings', perm: ['audit.view', 'settings.manage'], screen: settings, params: (m, query) => ({ sub: m[1], query }) },
 ];
 
@@ -122,6 +128,8 @@ document.addEventListener('click', async (ev) => {
   else if (a === 'move-section') articles.openMove(el.dataset.id);
   // editor
   else if (a === 'ed-save') articleEdit.save();
+  else if (a === 'ed-preview') articleEdit.openPreview();
+  else if (a === 'tr-preview') languages.openPreview();
   else if (a === 'ed-pick-lead') articleEdit.pickLead();
   else if (a === 'ed-remove-lead') articleEdit.removeLead();
   else if (a === 'ed-add-conf') articleEdit.addConfidential();
@@ -132,6 +140,18 @@ document.addEventListener('click', async (ev) => {
   else if (a === 'wf-action') workflow.runAction(el.dataset.wf);
   else if (a === 'ed-correct') workflow.openCorrection();
   else if (a === 'ver-view') workflow.viewVersion(el.dataset.id);
+  // media, sections, users (phase 5)
+  else if (a === 'med-open') media.openDetails(el.dataset.id);
+  else if (a === 'med-upload') media.openUpload();
+  else if (a === 'med-page') { ev.preventDefault(); media.goPage(el.dataset.page); }
+  else if (a === 'med-focus') { ev.preventDefault(); media.focusField(`#${el.closest('dialog').id}`, el.dataset.key); }
+  else if (a === 'sec-toggle') sections.openToggle(el.dataset.id);
+  else if (a === 'usr-new') users.openDialog('new');
+  else if (a === 'usr-edit') users.openDialog(el.dataset.id);
+  // breaking lane (phase 5)
+  else if (a === 'brk-save') breaking.saveBreaking();
+  else if (a === 'brk-confirm') breaking.openDialog('confirm');
+  else if (a === 'brk-withdraw') breaking.openDialog('withdraw');
   // language versions (phase 4)
   else if (a === 'tr-save') languages.save();
   else if (a === 'tr-action') languages.runAction(el.dataset.tr);
@@ -168,6 +188,13 @@ document.addEventListener('submit', async (ev) => {
   if (kind === 'wf') { ev.preventDefault(); workflow.submitDialog(f, ev.submitter); return; }
   if (kind === 'correction') { ev.preventDefault(); workflow.submitCorrection(f, ev.submitter); return; }
   if (kind === 'version') { ev.preventDefault(); workflow.submitVersion(f, ev.submitter); return; }
+  if (kind === 'med-filters') { ev.preventDefault(); media.applyFilters(f); return; }
+  if (kind === 'med') { ev.preventDefault(); media.submitDetails(f, ev.submitter); return; }
+  if (kind === 'med-up') { ev.preventDefault(); media.submitUpload(f, ev.submitter); return; }
+  if (kind === 'sec-toggle') { ev.preventDefault(); sections.submitToggle(f, ev.submitter); return; }
+  if (kind === 'usr-filters') { ev.preventDefault(); users.applyFilters(f); return; }
+  if (kind === 'usr') { ev.preventDefault(); users.submitDialog(f, ev.submitter); return; }
+  if (kind === 'brk') { ev.preventDefault(); breaking.submitDialog(f, ev.submitter); return; }
   if (kind === 'tr') { ev.preventDefault(); languages.submitDialog(f, ev.submitter); return; }
   if (kind === 'tr-correction') { ev.preventDefault(); languages.submitCorrection(f, ev.submitter); return; }
   const form = ev.target.closest('[data-form="login"]');

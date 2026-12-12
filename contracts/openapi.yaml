@@ -123,7 +123,7 @@ paths:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/UserInput' } } }
       responses:
-        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+        '201': { description: 'Created. No invitation email is sent until emailNotifications is connected.', content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
         '400': { $ref: '#/components/responses/ValidationProblem' }
   /users/{userId}:
     parameters: [{ $ref: '#/components/parameters/userId' }]
@@ -146,6 +146,7 @@ paths:
         content: { application/json: { schema: { $ref: '#/components/schemas/UserPatch' } } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+        '409': { description: 'self_lockout (own role / own account) or last_admin (one active administrator must remain)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
         '412': { $ref: '#/components/responses/Problem' }
     delete:
       tags: [users]
@@ -155,6 +156,7 @@ paths:
       parameters: [{ $ref: '#/components/parameters/reason' }]
       responses:
         '204': { description: Deleted }
+        '409': { description: 'Refused: own account, person with stories (in_use: deactivate instead) or a published story (unpublish first)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
 
   /sections:
     get:
@@ -247,6 +249,7 @@ paths:
       parameters: [{ $ref: '#/components/parameters/reason' }]
       responses:
         '204': { description: Deleted }
+        '409': { description: 'Refused: own account, person with stories (in_use: deactivate instead) or a published story (unpublish first)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
   /articles/{articleId}/transitions:
     parameters: [{ $ref: '#/components/parameters/articleId' }]
     post:
@@ -275,9 +278,33 @@ paths:
       tags: [workflow]
       operationId: confirmBreaking
       summary: Chief editor confirms a breaking item; only then the public ticker shows it
+      description: |
+        Preconditions (422, rules in admin/src/js/domain/breaking.js): the story is flagged (isBreaking), has a Persian
+        ticker label (<= 90 characters) and at least one public source. The ticker shows the item only while it is
+        confirmed AND the story is published in that language. Changing the ticker label afterwards resets the confirmation.
       x-permission: breaking.confirm
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Article' } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { description: 'not_breaking, already_confirmed or unpublished story', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '412': { $ref: '#/components/responses/Problem' }
+        '422': { description: 'Preconditions not met (ticker label, public source)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+  /articles/{articleId}/breaking/withdraw:
+    parameters: [{ $ref: '#/components/parameters/articleId' }]
+    post:
+      tags: [workflow]
+      operationId: withdrawBreaking
+      summary: Take a story off the breaking lane / ticker at once (reason required). The story itself stays as it is.
+      x-permission: breaking.withdraw
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { type: string, minLength: 5, maxLength: 1000 } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Article' } } } }
+        '400': { $ref: '#/components/responses/ValidationProblem' }
+        '409': { description: not_breaking, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
 
   /articles/{articleId}/translations/{language}:
     parameters: [{ $ref: '#/components/parameters/articleId' }, { $ref: '#/components/parameters/language' }]
@@ -412,6 +439,7 @@ paths:
         '400': { $ref: '#/components/responses/ValidationProblem' }
         '413': { $ref: '#/components/responses/Problem' }
         '415': { $ref: '#/components/responses/Problem' }
+        '501': { description: 'not_connected: checks passed but file storage is not connected yet (flag fileStorage)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
   /media/{mediaId}:
     parameters: [{ name: mediaId, in: path, required: true, schema: { type: string } }]
     get:
@@ -425,6 +453,7 @@ paths:
       tags: [media]
       operationId: updateMedia
       summary: Edit alt / caption / credit, or archive (status=archived). Never deletes.
+      description: Persian alt text (>= 5 characters), Persian caption and credit stay required. Archiving needs media.archive; stories that use the image keep it.
       x-permission: media.upload | media.archive
       parameters: [{ $ref: '#/components/parameters/ifMatch' }]
       requestBody:
@@ -500,6 +529,7 @@ paths:
       tags: [publishing]
       operationId: getBreaking
       summary: The confirmed breaking item for the ticker, or 204 when none is confirmed
+      description: Only items that are confirmed, published and live in the requested language, with a ticker label in that language. Newest confirmation first.
       security: []
       parameters: [{ $ref: '#/components/parameters/publicLang' }]
       responses:
@@ -687,6 +717,9 @@ components:
         confirmedBy: { type: string, description: Chief editor user id; ticker shows the item only when set }
         confirmedAt: { type: string, format: date-time }
         tickerLabel: { $ref: '#/components/schemas/LocalizedText' }
+        withdrawnBy: { type: string }
+        withdrawnAt: { type: string, format: date-time }
+        withdrawReason: { type: string }
     ReviewComment:
       type: object
       properties:
@@ -796,9 +829,12 @@ components:
         bylineHidden: { type: boolean }
         sources: { type: array, items: { $ref: '#/components/schemas/Source' } }
         images: { type: array, items: { $ref: '#/components/schemas/ArticleImage' } }
-        isBreaking: { type: boolean }
+        isBreaking: { type: boolean, description: 'Needs breaking.flag. Turning it off after confirmation is refused (409 use_withdraw).' }
+        tickerLabel:
+          $ref: '#/components/schemas/LocalizedText'
+          description: Ticker text per language (<= 90 characters). Merged per language. Changing it resets the chief editor confirmation.
         deadline: { type: string, format: date-time }
-        correctionNote: { type: string, minLength: 10, description: Required when the article is published }
+        correctionNote: { type: string, minLength: 10, description: 'Required when the article is published, except for changes to sectionIds, isBreaking or tickerLabel only' }
     TransitionRequest:
       type: object
       required: [action]

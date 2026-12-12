@@ -1,7 +1,7 @@
 # ParawNews admin panel (editor CMS), front end
 
 The newsroom panel where reporters write, editors review and the chief editor confirms. Persian first (RTL), English UI too.
-**Status: v0.4.0, phase 4 of 6 (language versions, per-language approval).** See [CHANGELOG](CHANGELOG.md) and the phase plan below.
+**Status: v0.5.0, phase 5 of 6 (breaking lane, media library, sections, users, preview).** See [CHANGELOG](CHANGELOG.md) and the phase plan below.
 
 ## Run it locally
 
@@ -101,7 +101,11 @@ To enable a feature once its back end exists: set `enabled: true` in `feature-fl
 | `passwordReset` | Login: "Forgot password?" |
 | `serverPermissions` | Prototype bar: "Server-side permission checks" |
 | `emailNotifications` | Top bar: notifications bell |
-| `aiTranslation`, `fileStorage`, `scheduledPublishing` | Editor, media library, scheduling (phases 2–5) |
+| `aiTranslation` | Editor + language screens: "Translate from Persian" |
+| `fileStorage` | Media library: "Save to the library" (after the upload checks), editor image picker |
+| `scheduledPublishing` | Schedule dialog: automatic publishing at the time |
+| `emailNotifications` | Also: Users → new account, "Send invitation email" |
+| `realAuth` | Also: Users screen, "Real sign-in for these accounts" |
 
 ## Roles (demo accounts)
 
@@ -120,8 +124,17 @@ Permission checks in the browser are UX only. **Real enforcement is server-side,
 2. ✅ Article list (filters, search, pagination, two sections) and the TipTap editor (lazy-loaded), paste cleanup, autosave + recovery
 3. ✅ Workflow transitions, send back, schedule, unpublish with reason, corrections, version history + restore, audit filters
 4. ✅ Language tabs with per-language status and approval, side-by-side review, disabled Translate button
-5. Breaking lane with chief confirmation, media library, sections, users, preview with the public templates
+5. ✅ Breaking lane with chief confirmation, media library, sections, users, preview with the public templates
 6. Playwright tests (RTL, paste, end-to-end), accessibility checklist, security notes, licence list
+
+## Verified in phase 5
+
+- `npm test`: 104 unit tests pass (adds breaking rules + mock confirm/withdraw/ticker feed, media checks by file
+  content + mock edit/archive/upload, accounts + sections + hard delete guards, preview mapping, and a check that the
+  public article pages are byte-identical to the committed `parawnews/dist`).
+- `npm run test:browser`: 26 browser tests pass (adds breaking lane, media library, sections, users, preview).
+- axe-core: 0 violations, no horizontal page scroll, no console errors on 68 views (Persian and English; 360 px and
+  1366 px), including every new dialog and the preview screen.
 
 ## Verified in phase 4
 
