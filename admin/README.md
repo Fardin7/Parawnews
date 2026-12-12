@@ -1,7 +1,7 @@
 # ParawNews admin panel (editor CMS), front end
 
 The newsroom panel where reporters write, editors review and the chief editor confirms. Persian first (RTL), English UI too.
-**Status: v0.2.0, phase 2 of 6 (articles list + editor).** See [CHANGELOG](CHANGELOG.md) and the phase plan below.
+**Status: v0.3.0, phase 3 of 6 (workflow, corrections, versions, audit filters).** See [CHANGELOG](CHANGELOG.md) and the phase plan below.
 
 ## Run it locally
 
@@ -118,10 +118,21 @@ Permission checks in the browser are UX only. **Real enforcement is server-side,
 
 1. ✅ API contract, mock adapter, roles, feature flags, shell, login, dashboard, settings
 2. ✅ Article list (filters, search, pagination, two sections) and the TipTap editor (lazy-loaded), paste cleanup, autosave + recovery
-3. Workflow transitions, send back, schedule, unpublish with reason, corrections, version history + restore, audit filters
+3. ✅ Workflow transitions, send back, schedule, unpublish with reason, corrections, version history + restore, audit filters
 4. Language tabs with per-language status and approval, side-by-side review, disabled Translate button
 5. Breaking lane with chief confirmation, media library, sections, users, preview with the public templates
 6. Playwright tests (RTL, paste, end-to-end), accessibility checklist, security notes, licence list
+
+## Verified in phase 3
+
+- `npm test`: 75 unit tests pass (adds the workflow table per role, four-eyes rule, input limits, the full mock path,
+  server refusals 400/403/409/412/422, corrections, version restore, audit filters, source-label merge).
+- `npm run test:browser`: 15 browser tests pass (adds: actions per status, send back with comment reaching the
+  reporter, schedule past/future + cancel, publish languages + unpublish reason + back to draft, correction with note
+  and no autosave, version view + restore, audit filters, four-eyes refusal).
+- axe-core: 0 violations on the editor (in review, approved, scheduled, published, unpublished) and the send back,
+  schedule, publish, unpublish, correction and version dialogs; audit log plain and filtered; dashboard; list.
+  Persian and English; 360 px and 1366 px. No horizontal page scroll, no console errors.
 
 ## Verified in phase 2
 

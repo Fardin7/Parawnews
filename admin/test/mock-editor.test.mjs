@@ -35,15 +35,18 @@ test('saveTranslation: manual save makes a version + audit entry, autosave does 
   await assert.rejects(api.saveTranslation('d1', 'fa', { headline: 'x'.repeat(201) }, { revision: r2.revision }), (e) => e.status === 400);
 });
 
-test('editing approved text sends that language back to draft', async () => {
+test('editing approved Persian text of an approved story sends it back to review (no silent edits after sign-off)', async () => {
   await as('jonas');
   const a = await api.getArticle('d7');
-  const de = a.translations.find((t) => t.language === 'de');
   const fa = a.translations.find((t) => t.language === 'fa');
+  assert.equal(a.status, 'approved');
   assert.equal(fa.status, 'approved');
   const r = await api.saveTranslation('d7', 'fa', { headline: fa.headline + ' تازه' }, { revision: a.revision });
-  assert.equal(r.status, 'draft');
-  assert.ok(de);
+  assert.equal(r.status, 'awaiting_review');
+  const after = await api.getArticle('d7');
+  assert.equal(after.status, 'in_review');
+  const log = await api.listAuditLog({ entityId: 'd7' });
+  assert.ok(log.items.some((e) => e.action === 'article.reopened'));
 });
 
 test('reporters cannot see or edit other reporters\' drafts (404, not 403: no existence leak)', async () => {
@@ -87,5 +90,19 @@ test('submit: 422 with field errors when not ready; otherwise in_review + Persia
   assert.equal(s.status, 'in_review');
   assert.equal(s.translations.find((x) => x.language === 'fa').status, 'awaiting_review');
   await assert.rejects(api.transitionArticle(n.id, { action: 'submit' }, { revision: s.revision }), (e) => e.status === 409);
-  await assert.rejects(api.transitionArticle(n.id, { action: 'approve' }, { revision: s.revision }), (e) => e.status === 501);
+  await assert.rejects(api.transitionArticle(n.id, { action: 'approve' }, { revision: s.revision }), (e) => e.status === 403);
+});
+
+test('saving the Persian source label keeps the English and German labels and makes no version when nothing changed', async () => {
+  await as('neda');
+  const a = await api.getArticle('d1');
+  const versions = (await api.listVersions('d1')).length;
+  const same = a.sources.map((s) => ({ id: s.id, label: { fa: s.label.fa }, confidential: s.confidential })); // what the editor sends
+  const r = await api.updateArticle('d1', { sources: same }, { revision: a.revision });
+  assert.equal(r.revision, a.revision, 'no change, no new revision');
+  assert.equal((await api.listVersions('d1')).length, versions);
+  assert.deepEqual(r.sources[0].label, a.sources[0].label, 'en/de labels kept');
+  const r2 = await api.updateArticle('d1', { sources: [{ ...same[0], label: 'اطلاعیهٔ تازه' }] }, { revision: r.revision });
+  assert.equal(r2.sources[0].label.fa, 'اطلاعیهٔ تازه');
+  assert.equal(r2.sources[0].label.en, a.sources[0].label.en);
 });

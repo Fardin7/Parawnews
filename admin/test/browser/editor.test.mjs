@@ -131,7 +131,7 @@ test('Reporter flow: create an article, write it, submit for review; it leaves t
   await page.waitForSelector('.ed-body');
   const id = page.url().split('/').pop();
   // submit with nothing written -> error summary, no transition
-  await page.click('[data-action="ed-submit"]');
+  await page.click('[data-wf="submit"]');
   await page.waitForSelector('#ed-errors:not([hidden])');
   assert.ok((await page.textContent('#ed-errors')).length > 0);
   await page.fill('#ed-headline', 'خبر آزمایشی خبرنگار');
@@ -140,7 +140,7 @@ test('Reporter flow: create an article, write it, submit for review; it leaves t
   await page.keyboard.type('متن کوتاه خبر برای آزمون.');
   await page.click('.ed-src__item');
   await page.keyboard.type('اطلاعیهٔ رسمی شهرداری');
-  await page.click('[data-action="ed-submit"]');
+  await page.click('[data-wf="submit"]');
   await page.waitForFunction(() => location.hash === '#/dashboard');
   const a = await dbArticle(page, id);
   assert.equal(a.status, 'in_review');

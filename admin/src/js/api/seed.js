@@ -38,7 +38,9 @@ function tr(lang, data, status, extra = {}) {
     language: lang, isSource: lang === 'fa', status,
     headline: d.headline || '', standfirst: d.standfirst || '',
     keyPoints: d.keyPoints ? [...d.keyPoints, '', '', ''].slice(0, 3) : ['', '', ''],
-    bodyHtml: d.body ?? (d.standfirst ? `<p>${esc(d.standfirst)}</p><p>${esc(SAMPLE_BODY[lang])}</p>` : ''),
+    // Approved demo text without its own body gets the first key point + sample paragraph, so readiness checks pass.
+    bodyHtml: d.body ?? (d.standfirst ? `<p>${esc(d.standfirst)}</p><p>${esc(SAMPLE_BODY[lang])}</p>`
+      : status === 'approved' && d.keyPoints?.[0] ? `<p>${esc(d.keyPoints[0])}</p><p>${esc(SAMPLE_BODY[lang])}</p>` : ''),
     origin: 'human',
     ...(status === 'approved' ? { reviewerId: REVIEWER[lang] } : {}),
     ...extra,

@@ -1,6 +1,6 @@
 // Settings: planned features (feature flags, administrator) + audit log (editor, chief, administrator).
 import { html, icon, render } from '../ui/dom.js';
-import { t, fmtDateTime, nameOf } from '../i18n/index.js';
+import { t, fmtDateTime, nameOf, fmtNum } from '../i18n/index.js';
 import { can } from '../config/permissions.js';
 import { pager, emptyState } from '../ui/components.js';
 import { state, person } from '../state.js';
@@ -33,19 +33,65 @@ async function flags(main) {
 </section>`);
 }
 
-async function audit(main, page = 1) {
-  const res = await api.listAuditLog({ page, pageSize: 20 });
+const AUDIT_KEYS = ['actorId', 'action', 'entityId', 'from', 'to', 'page'];
+const ACTION_OPTIONS = ['article', 'article.submit', 'article.approve', 'article.sendBack', 'article.schedule', 'article.unschedule', 'article.publish',
+  'article.unpublish', 'article.restore', 'article.correct', 'article.reopened', 'article.update', 'article.moveSection', 'article.create',
+  'translation', 'version', 'session'];
+export function parseAuditQuery(qs = '') {
+  const p = new URLSearchParams(qs);
+  return Object.fromEntries(AUDIT_KEYS.map((k) => [k, (p.get(k) || '').trim()]).filter(([, v]) => v));
+}
+const toAuditHash = (f) => {
+  const p = new URLSearchParams(Object.entries(f).filter(([, v]) => v));
+  const qs = p.toString();
+  return '#/settings/audit' + (qs ? `?${qs}` : '');
+};
+let lastAudit = {};
+export function applyAuditFilters(form) {
+  const d = Object.fromEntries(new FormData(form).entries());
+  location.hash = toAuditHash({ ...d, page: '' });
+}
+export const auditPage = (page) => { location.hash = toAuditHash({ ...lastAudit, page: String(page) }); };
+
+function auditFilters(f) {
+  const opt = (v, label, cur) => html`<option value="${v}" ${v === (cur || '') ? html`selected` : ''}>${label}</option>`;
+  const actLabel = (a) => (a.includes('.') ? a : t(`audit.grp.${a}`));
+  return html`<form class="filters" data-form="audit-filters" role="search" aria-label="${t('audit.filters')}">
+    <div class="filters__grid">
+      <div class="field"><label class="field__label" for="af-actor">${t('audit.actor')}</label>
+        <select class="select" id="af-actor" name="actorId">${opt('', t('audit.anyone'), f.actorId)}${state.people.map((p) => opt(p.id, `${nameOf(p)} · ${t(`role.${p.role}`)}`, f.actorId))}</select></div>
+      <div class="field"><label class="field__label" for="af-action">${t('audit.action')}</label>
+        <select class="select" id="af-action" name="action" dir="auto">${opt('', t('audit.anyAction'), f.action)}${ACTION_OPTIONS.map((a) => opt(a, actLabel(a), f.action))}</select></div>
+      <div class="field"><label class="field__label" for="af-entity">${t('audit.entity')}</label>
+        <input class="input" id="af-entity" name="entityId" value="${f.entityId || ''}" dir="ltr" autocomplete="off"></div>
+      <div class="field"><label class="field__label" for="af-from">${t('audit.from')}</label><input class="input" type="date" id="af-from" name="from" dir="ltr" value="${f.from || ''}"></div>
+      <div class="field"><label class="field__label" for="af-to">${t('audit.to')}</label><input class="input" type="date" id="af-to" name="to" dir="ltr" value="${f.to || ''}"></div>
+    </div>
+    <div class="filters__actions"><button class="btn btn--secondary" type="submit">${t('audit.apply')}</button><a class="btn btn--ghost" href="#/settings/audit">${t('audit.clear')}</a></div>
+  </form>`;
+}
+
+async function audit(main, query = '') {
+  const f = parseAuditQuery(query);
+  lastAudit = f;
+  // date inputs are local days -> whole-day UTC range
+  const q = { ...f, page: Number(f.page) || 1, pageSize: 20,
+    from: f.from ? new Date(`${f.from}T00:00:00`).toISOString() : undefined,
+    to: f.to ? new Date(`${f.to}T23:59:59.999`).toISOString() : undefined };
+  const res = await api.listAuditLog(q);
   render(main, html`<div class="page-head"><h1 tabindex="-1">${t('settings.title')}</h1></div>${tabs('audit')}
 <section>
   <h2 id="audit-h">${t('audit.title')}</h2>
   <p class="lede">${t('audit.intro')}</p>
+  ${auditFilters(f)}
+  <p class="results-count" aria-live="polite">${t('list.count', { count: fmtNum(res.total) })}</p>
   ${res.items.length ? html`<div class="table-wrap" tabindex="0" role="region" aria-labelledby="audit-h"><table class="table">
     <thead><tr><th scope="col">${t('audit.when')}</th><th scope="col">${t('audit.who')}</th><th scope="col">${t('audit.what')}</th><th scope="col">${t('audit.item')}</th><th scope="col">${t('audit.reason')}</th></tr></thead>
     <tbody>${res.items.map((e) => html`<tr>
       <td><time datetime="${e.at}">${fmtDateTime(e.at)}</time></td>
       <td>${nameOf(person(e.actorId))}<br><span class="muted">${e.actorRole ? t(`role.${e.actorRole}`) : ''}</span></td>
       <td><code dir="ltr">${e.action}</code><br><span class="muted" dir="ltr" lang="en">${e.summary || ''}</span></td>
-      <td><span dir="ltr">${e.entityType}:${e.entityId}</span></td>
+      <td>${e.entityType === 'article' ? html`<a href="#/articles/${e.entityId}" dir="ltr">${e.entityId}</a>` : html`<span dir="ltr">${e.entityType}:${e.entityId}</span>`}</td>
       <td dir="auto">${e.reason || ''}</td>
     </tr>`)}</tbody>
   </table></div>${pager(res, 'audit-page')}` : emptyState(t('audit.empty'))}
@@ -55,7 +101,7 @@ async function audit(main, page = 1) {
 export async function render_(main, params = {}) {
   const me = state.me;
   const wantAudit = params.sub === 'audit' || !can(me, 'settings.manage');
-  if (wantAudit && can(me, 'audit.view')) return audit(main, Number(params.page) || 1);
+  if (wantAudit && can(me, 'audit.view')) return audit(main, params.query || '');
   return flags(main);
 }
 export { render_ as render };

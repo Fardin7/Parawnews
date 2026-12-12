@@ -11,20 +11,24 @@ import { validateForReview, LIMITS } from '../domain/article-rules.js';
 import { statusBadge, langChip, notConnected, hint, toast, announce } from '../ui/components.js';
 import { state, person, sectionName, placeName } from '../state.js';
 import { api } from '../api/index.js';
+import { actionButtons, statusNotices, isCorrectionMode, workflowDialog, correctionDialog, versionDialog, historyList, openCorrection } from './article-workflow.js';
 
 export const title = () => t('placeholder.editor');
 
 const RECOVERY = (id) => `pn.admin.recovery.${id}`;
 let ctx = null; // one editor screen at a time
+export const getEditorCtx = () => ctx;
 
 // ---------------------------------------------------------------- render
 export async function render_(main, { id }) {
   const [article, media, versions] = await Promise.all([api.getArticle(id), api.listMedia({ pageSize: 100 }), api.listVersions(id)]);
+  if (!main.isConnected) return undefined; // a newer route replaced the screen while data was loading
   const me = state.me;
-  const editable = canEditArticle(me, article) && article.status !== 'published';
+  const editable = canEditArticle(me, article); // published: editors/chief only, in correction mode
+  const correction = editable && isCorrectionMode(me, article);
   const fa = article.translations.find((x) => x.language === 'fa');
   const mediaById = Object.fromEntries(media.items.map((m) => [m.id, m]));
-  ctx = { id, article, rev: article.revision, editable, mediaById, media: media.items, dirty: false, saving: false, timer: null, ed: null, stopped: false,
+  ctx = { id, me, versions, correction, article, rev: article.revision, editable, mediaById, media: media.items, dirty: false, saving: false, timer: null, ed: null, stopped: false,
     meta: {
       sectionIds: [...article.sectionIds], placeId: article.place?.placeId || '', bylineHidden: article.bylineHidden, isBreaking: article.isBreaking,
       deadline: article.deadline || '', leadId: article.images.find((i) => i.role === 'lead')?.mediaId || '',
@@ -36,17 +40,19 @@ export async function render_(main, { id }) {
   <div class="ed__bar">
     <a class="btn btn--ghost btn--sm" href="#/articles">${icon('back', { dir: true })}${t('ed.back')}</a>
     ${statusBadge(article.status)}
-    <span class="ed__status" id="ed-status" role="status">${editable ? t('ed.saved', { time: fmtDateTime(article.updatedAt) }) : ''}</span>
+    <span class="ed__status" id="ed-status" role="status">${correction ? t('wf.correction.noAutosave') : editable ? t('ed.saved', { time: fmtDateTime(article.updatedAt) }) : ''}</span>
     <span class="ed__bar-end">
-      ${editable ? html`<button type="button" class="btn btn--secondary" data-action="ed-save">${t('ed.save')}</button>` : ''}
-      ${editable && article.status === 'draft' && can(me, 'article.submit') ? html`<button type="button" class="btn btn--primary" data-action="ed-submit">${t('ed.submit')}</button>` : ''}
+      ${editable && !correction ? html`<button type="button" class="btn btn--secondary" data-action="ed-save">${t('ed.save')}</button>` : ''}
+      ${correction ? html`<button type="button" class="btn btn--secondary" data-action="ed-correct" aria-haspopup="dialog">${t('wf.correction.save')}</button>` : ''}
+      ${actionButtons(me, article)}
     </span>
   </div>
   <div class="ed__grid">
     <div class="ed__main">
       <h1 class="vh" tabindex="-1">${t('placeholder.editor')}: ${fa.headline || t('new.title')}</h1>
       ${editable ? hint('editor', t('hint.editor.title'), t('hint.editor.body')) : ''}
-      ${!editable ? html`<p class="notice notice--info">${icon('lock')}<span>${article.status === 'published' && can(me, 'article.correct') ? t('ed.publishedNote') : t('ed.readOnly', { status: t(`status.${article.status}`) })}</span></p>` : ''}
+      ${!editable ? html`<p class="notice notice--info">${icon('lock')}<span>${t('ed.readOnly', { status: t(`status.${article.status}`) })}</span></p>` : ''}
+      ${statusNotices(me, article, editable)}
       ${article.lastReview && article.status === 'draft' ? html`<p class="notice notice--warn" dir="auto">${icon('edit')}<span>${t('ed.sentBack', { name: nameOf(person(article.lastReview.by)), text: article.lastReview.text })}</span></p>` : ''}
       <div id="ed-recovery"></div>
       <div class="error-summary" id="ed-errors" tabindex="-1" hidden></div>
@@ -99,11 +105,11 @@ export async function render_(main, { id }) {
         <p class="field__hint">${t('side.languagesNote')}</p>
       </section>
       <section class="side-box" aria-labelledby="hist-h"><h2 id="hist-h">${icon('history')}${t('side.history')}</h2>
-        ${versions.length ? html`<ol class="history">${versions.slice(0, 6).map((v) => html`<li><time datetime="${v.createdAt}">${fmtDateTime(v.createdAt)}</time> · ${nameOf(person(v.createdBy))}<br><span class="muted" dir="ltr" lang="en">${v.summary}</span></li>`)}</ol>` : html`<p class="muted">${t('side.historyEmpty')}</p>`}
+        <div id="ed-history">${historyList(versions)}</div>
       </section>
     </aside>
   </div>
-  ${linkDialog()}${mediaDialog()}
+  ${linkDialog()}${mediaDialog()}${workflowDialog()}${correctionDialog()}${versionDialog()}
 </div>`);
 
   renderCoords(); renderLead(); renderConfidential();
@@ -126,7 +132,7 @@ export async function render_(main, { id }) {
   updateReady();
   if (editable) {
     offerRecovery();
-    ctx.timer = setInterval(() => { if (ctx?.dirty && !ctx.saving && !ctx.stopped) save({ autosave: true }); }, APP_CONFIG.autosaveSeconds * 1000);
+    if (!correction) ctx.timer = setInterval(() => { if (ctx?.dirty && !ctx.saving && !ctx.stopped) save({ autosave: true }); }, APP_CONFIG.autosaveSeconds * 1000);
     window.addEventListener('beforeunload', beforeUnload);
   }
   return cleanup;
@@ -137,7 +143,7 @@ function cleanup() {
   if (!ctx) return;
   clearInterval(ctx.timer);
   window.removeEventListener('beforeunload', beforeUnload);
-  if (ctx.dirty && !ctx.stopped) save({ autosave: true }).catch(() => {}); // recovery copy stays if this fails
+  if (ctx.dirty && !ctx.stopped && !ctx.correction) save({ autosave: true }).catch(() => {}); // recovery copy stays if this fails
   ctx.ed?.destroy();
   ctx = null;
 }
@@ -343,16 +349,20 @@ function setStatus(text, kind = '') {
   el.dataset.kind = kind;
 }
 
-export async function save({ autosave = false } = {}) {
+export async function save({ autosave = false, correctionNote } = {}) {
   if (!ctx || ctx.saving || !ctx.editable) return false;
   if (!ctx.dirty) { if (!autosave) announce(t('ed.noChanges')); return true; }
+  // Published story: never autosaved; every save is a public correction with a note.
+  if (ctx.correction && !correctionNote) { if (!autosave) openCorrection(); return false; }
+  const before = ctx.article.status;
+  const note = correctionNote ? { correctionNote } : {};
   ctx.saving = true;
   setStatus(t('ed.saving'));
   const snap = collect();
   try {
-    const tr = await api.saveTranslation(ctx.id, 'fa', snap.text, { revision: ctx.rev, autosave });
+    const tr = await api.saveTranslation(ctx.id, 'fa', { ...snap.text, ...note }, { revision: ctx.rev, autosave });
     ctx.rev = tr.revision;
-    const a = await api.updateArticle(ctx.id, snap.meta, { revision: ctx.rev });
+    const a = await api.updateArticle(ctx.id, { ...snap.meta, ...note }, { revision: ctx.rev });
     ctx.rev = a.revision;
     ctx.article = a;
     ctx.baseline = JSON.stringify(snap);
@@ -360,6 +370,12 @@ export async function save({ autosave = false } = {}) {
     if (!ctx.dirty) localStorage.removeItem(RECOVERY(ctx.id));
     setStatus(ctx.dirty ? t('ed.unsaved') : null, 'ok');
     if (!autosave) announce(t('ed.saved', { time: fmtDateTime(a.updatedAt) }));
+    refreshHistory();
+    if (a.status !== before && !correctionNote) { // approved text changed -> back to review (server rule)
+      toast(t('wf.reopened'), 'info');
+      if (autosave) refreshBar(a); // don't interrupt typing with a full re-render
+      else window.dispatchEvent(new HashChangeEvent('hashchange'));
+    }
     return true;
   } catch (e) {
     if (e.status === 412) { ctx.stopped = true; setStatus(t('ed.conflict'), 'error'); announce(t('ed.conflict')); }
@@ -367,6 +383,26 @@ export async function save({ autosave = false } = {}) {
     else { setStatus(t('ed.saveError'), 'error'); if (!autosave) announce(t('ed.saveError')); }
     return false;
   } finally { if (ctx) ctx.saving = false; }
+}
+
+/** Re-read the version list after a save so the history panel (and "latest" for restore) stays current. */
+async function refreshHistory() {
+  const c = ctx;
+  try {
+    const versions = await api.listVersions(c.id);
+    if (ctx !== c) return;
+    c.versions = versions;
+    const el = $('#ed-history');
+    if (el) render(el, historyList(versions));
+  } catch { /* history is informational; the next screen load shows it */ }
+}
+
+function refreshBar(a) {
+  const tmp = document.createElement('span');
+  render(tmp, html`${statusBadge(a.status)}${actionButtons(ctx.me, a)}`);
+  $('.ed__bar .badge')?.replaceWith(tmp.querySelector('.badge'));
+  $$('.ed__bar [data-action="wf-action"]').forEach((b) => b.remove());
+  $('.ed__bar-end')?.append(...tmp.querySelectorAll('button'));
 }
 
 // ---------------------------------------------------------------- readiness + submit
@@ -388,7 +424,7 @@ function updateReady(snap = ctx?.ed ? collect() : null) {
 }
 
 const ANCHOR = { headline: 'ed-headline', keyPoints: 'ed-surface', body: 'ed-surface', sections: 'ed-sec1', place: 'ed-place', sources: 'ed-surface', images: 'ed-lead', sectionIds: 'ed-sec1' };
-function showErrors(errors) {
+export function showErrors(errors) {
   const box = $('#ed-errors');
   const keys = Object.keys(errors);
   for (const k of ['headline', 'body', 'sections', 'place', 'sources', 'images']) $(`[data-field="${k}"], #f-${k}`)?.classList.toggle('field--error', Boolean(errors[k] || (k === 'body' && (errors.keyPoints || errors.sources))));

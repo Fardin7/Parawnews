@@ -6,7 +6,8 @@
 
 import { ApiError, unauthorized, forbidden, notFound, staleRevision, validation, notConnected, notInMockYet } from './errors.js';
 import { can, canViewArticle, canEditArticle, canApproveTranslation, permissionsFor, ROLES, PERMISSIONS } from '../config/permissions.js';
-import { validateForReview, diffSummary, LIMITS } from '../domain/article-rules.js';
+import { diffSummary, LIMITS } from '../domain/article-rules.js';
+import { TRANSITIONS, checkTransition, checkCorrectionNote, approvedLanguages } from '../domain/workflow.js';
 import { flagList } from '../config/feature-flags.js';
 import { buildSeed } from './seed.js';
 
@@ -109,6 +110,26 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
   function pushVersion(a, u, kind, summary, extra = {}) {
     const number = Math.max(0, ...db.versions.filter((v) => v.articleId === a.id).map((v) => v.number)) + 1;
     db.versions.push({ id: `${a.id}-v${number}`, articleId: a.id, number, createdAt: now().toISOString(), createdBy: u.id, kind, summary, ...extra, snapshot: clone(a) });
+  }
+  /** Metadata saves right after a text save (same user, < 10 s) update that version instead of adding one. */
+  function versionAfterMetaChange(a, u, summary, extra = {}) {
+    const last = db.versions.filter((v) => v.articleId === a.id).sort((x, y) => y.number - x.number)[0];
+    if (last && last.createdBy === u.id && ['edit', 'correction'].includes(last.kind) && now() - Date.parse(last.createdAt) < 10000) {
+      last.snapshot = clone(a); last.summary = `${last.summary}; ${summary}`;
+    } else pushVersion(a, u, extra.correctionNote ? 'correction' : 'edit', summary, extra);
+  }
+  /** A correction on a published story: listed publicly as "corrected on". One entry per save (text + metadata). */
+  function recordCorrection(a, u, note) {
+    const err = checkCorrectionNote(note);
+    if (err) throw validation({ correctionNote: [err] });
+    const ts = now().toISOString();
+    a.corrections = a.corrections || [];
+    const last = a.corrections[a.corrections.length - 1];
+    if (!(last && last.by === u.id && last.note === note.trim() && now() - Date.parse(last.at) < 10000)) {
+      a.corrections.push({ at: ts, by: u.id, note: note.trim() });
+      audit(u, 'article.correct', 'article', a.id, 'Correction published', note.trim());
+    }
+    a.correctedAt = ts;
   }
   function findArticle(id, user) {
     const a = db.articles.find((x) => x.id === id);
@@ -267,14 +288,16 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       const u = requireUser();
       const a = findArticle(id, u);
       checkRevision(a, revision);
-      const keys = Object.keys(patch).filter((k) => patch[k] !== undefined);
+      const keys = Object.keys(patch).filter((k) => patch[k] !== undefined && k !== 'correctionNote');
       const onlySections = keys.length > 0 && keys.every((k) => k === 'sectionIds');
       // Moving / double-tagging a story is allowed at any status for editors ("without rewriting").
       const allowed = onlySections && can(u, 'article.moveSection') ? true : canEditArticle(u, a);
       if (!allowed) throw forbidden(onlySections ? 'article.moveSection' : 'article.edit');
-      if (a.status === 'published' && !onlySections) {
-        throw new ApiError(409, 'correction_required', 'Published stories change only through a correction (phase 3)');
+      const isCorrection = a.status === 'published' && !onlySections;
+      if (isCorrection && !patch.correctionNote) {
+        throw new ApiError(409, 'correction_required', 'Published stories change only through a correction (correctionNote)');
       }
+      if (isCorrection) { const err = checkCorrectionNote(patch.correctionNote); if (err) throw validation({ correctionNote: [err] }); }
       const errors = {};
       const changed = [];
       if (patch.sectionIds !== undefined) {
@@ -308,7 +331,10 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
         if (bad) errors.sources = ['val.sourceUrl'];
         if (!errors.sources) {
           const next = list.map((x) => ({
-            id: x.id || `${a.id}-s${++db.counters.source}`, label: typeof x.label === 'string' ? { fa: x.label } : (x.label || {}),
+            // Labels are merged per language: the Persian editor sends only `fa` and must not wipe the en/de labels
+            // of the same source (send an empty string to clear one). A plain string means the Persian label.
+            id: x.id || `${a.id}-s${++db.counters.source}`,
+            label: { ...(a.sources.find((o) => x.id && o.id === x.id)?.label || {}), ...(typeof x.label === 'string' ? { fa: x.label } : (x.label || {})) },
             ...(x.url ? { url: x.url } : {}), confidential: Boolean(x.confidential), ...(x.note ? { note: String(x.note).slice(0, 1000) } : {}),
           }));
           const strip = (arr) => JSON.stringify(arr.map(({ id: _i, ...r }) => r));
@@ -325,7 +351,9 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       if (changed.length) {
         a.revision += 1; a.updatedAt = now().toISOString();
         const isMove = changed.length === 1 && changed[0] === 'sections' && a.authorId !== u.id;
+        if (isCorrection) recordCorrection(a, u, patch.correctionNote);
         audit(u, isMove ? 'article.moveSection' : 'article.update', 'article', a.id, `Changed: ${changed.join(', ')}`, undefined, isMove ? { sectionIds: a.sectionIds } : undefined);
+        if (!isMove) versionAfterMetaChange(a, u, `Changed: ${changed.join(', ')}`, isCorrection ? { correctionNote: patch.correctionNote.trim() } : {});
         save(db);
       }
       return a;
@@ -335,19 +363,41 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       const u = requireUser();
       const a = findArticle(id, u);
       checkRevision(a, revision);
-      if (req.action !== 'submit') throw notInMockYet(`transitionArticle:${req.action} (phase 3)`);
-      if (!can(u, 'article.submit')) throw forbidden('article.submit');
-      if (a.status !== 'draft') throw new ApiError(409, 'transition_not_allowed', `Cannot submit from ${a.status}`);
-      if (!canEditArticle(u, a)) throw forbidden('article.edit');
       const mediaById = Object.fromEntries(db.media.map((m) => [m.id, m]));
-      const errors = validateForReview(a, { mediaById });
-      if (Object.keys(errors).length) throw new ApiError(422, 'preconditions_failed', 'Article is not ready for review', { errors });
-      a.status = 'in_review';
+      const problem = checkTransition(u, a, req, { now: now().getTime(), mediaById });
+      if (problem) {
+        if (problem.status === 403) throw new ApiError(403, problem.code, problem.code === 'own_story' ? 'You cannot approve your own story' : `Not allowed: ${TRANSITIONS[req.action]?.perm}`);
+        throw new ApiError(problem.status, problem.code, `Cannot ${req.action} from ${a.status}`, problem.errors ? { errors: problem.errors } : undefined);
+      }
+      const ts = now().toISOString();
       const fa = a.translations.find((t) => t.language === 'fa');
-      fa.status = 'awaiting_review';
-      a.revision += 1; a.updatedAt = now().toISOString();
-      pushVersion(a, u, 'transition', 'Submitted for review');
-      audit(u, 'article.submit', 'article', a.id, 'Submitted for review');
+      const from = a.status;
+      a.status = TRANSITIONS[req.action].to;
+      let summary = '', reason;
+      switch (req.action) {
+        case 'submit': fa.status = 'awaiting_review'; summary = 'Submitted for review'; break;
+        case 'approve': fa.status = 'approved'; a.lastReview = undefined; a.approvedBy = u.id; a.approvedAt = ts; summary = 'Approved'; break;
+        case 'send_back':
+          if (['awaiting_review', 'approved'].includes(fa.status)) fa.status = 'draft';
+          reason = req.comment.trim();
+          a.lastReview = { by: u.id, at: ts, language: 'fa', text: reason };
+          a.scheduledAt = undefined; summary = `Sent back (was ${from})`; break;
+        case 'schedule': a.scheduledAt = new Date(req.scheduledAt).toISOString(); summary = `Scheduled for ${a.scheduledAt}`; break;
+        case 'unschedule': a.scheduledAt = undefined; summary = 'Schedule cancelled'; break;
+        case 'publish': {
+          const langs = req.languages?.length ? req.languages : approvedLanguages(a);
+          a.publishedAt = a.publishedAt || ts; a.lastPublishedAt = ts; a.publishedLanguages = langs; a.scheduledAt = undefined;
+          a.unpublishedAt = undefined; a.publishedBy = u.id;
+          summary = `Published (${langs.join(', ')})`; break;
+        }
+        case 'unpublish': reason = req.reason.trim(); a.unpublishedAt = ts; a.unpublishReason = reason; a.unpublishedBy = u.id; summary = 'Unpublished'; break;
+        case 'restore': if (fa.status === 'approved') fa.status = 'draft'; summary = 'Restored to draft after unpublishing'; break;
+        default: break;
+      }
+      a.revision += 1; a.updatedAt = ts;
+      pushVersion(a, u, 'transition', summary);
+      const auditName = { send_back: 'sendBack' }[req.action] || req.action;
+      audit(u, `article.${auditName}`, 'article', a.id, summary, reason, { from, to: a.status });
       save(db);
       return a;
     }),
@@ -357,7 +407,10 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       const a = findArticle(id, u);
       if (!LANGS.includes(lang)) throw notFound('Language');
       if (!canEditArticle(u, a)) throw forbidden('article.edit');
-      if (a.status === 'published') throw new ApiError(409, 'correction_required', 'Published stories change only through a correction (phase 3)');
+      const isCorrection = a.status === 'published';
+      if (isCorrection && autosave) throw new ApiError(409, 'correction_required', 'No autosave on published stories: corrections are saved explicitly');
+      if (isCorrection && !input.correctionNote) throw new ApiError(409, 'correction_required', 'Published stories change only through a correction (correctionNote)');
+      if (isCorrection) { const err = checkCorrectionNote(input.correctionNote); if (err) throw validation({ correctionNote: [err] }); }
       checkRevision(a, revision);
       const t = a.translations.find((x) => x.language === lang);
       const before = clone(t);
@@ -375,13 +428,23 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       for (const [k, v] of Object.entries(next)) if (v !== undefined) t[k] = v;
       if (input.origin === 'pasted_from_tool' || input.origin === 'human') t.origin = input.origin;
       if (t.status === 'not_started') t.status = 'draft';
-      // Changed approved text needs a new approval (no silent edits after sign-off).
-      if (t.status === 'approved' && ['headline', 'standfirst', 'keyPoints', 'bodyHtml'].some((k) => JSON.stringify(before[k]) !== JSON.stringify(t[k]))) t.status = 'draft';
+      const textChanged = ['headline', 'standfirst', 'keyPoints', 'bodyHtml'].some((k) => JSON.stringify(before[k]) !== JSON.stringify(t[k]));
+      // Changed approved text needs a new approval (no silent edits after sign-off). A correction is the exception:
+      // it goes live at once, with the public "corrected on" note.
+      let reopened = false;
+      if (textChanged && !isCorrection && t.status === 'approved') {
+        if (lang === 'fa' && ['approved', 'scheduled'].includes(a.status)) {
+          t.status = 'awaiting_review'; a.status = 'in_review'; a.scheduledAt = undefined; reopened = true;
+        } else t.status = 'draft';
+      }
       t.updatedAt = now().toISOString(); t.updatedBy = u.id;
+      if (!textChanged && !isCorrection && autosave) { save(db); return { ...t, revision: a.revision }; }
       a.revision += 1; a.updatedAt = t.updatedAt;
+      if (isCorrection && textChanged) recordCorrection(a, u, input.correctionNote);
+      if (reopened) audit(u, 'article.reopened', 'article', a.id, 'Approved text changed: back to review');
       if (!autosave) {
         const summary = diffSummary(lang, before, t);
-        pushVersion(a, u, 'edit', summary);
+        pushVersion(a, u, isCorrection ? 'correction' : 'edit', summary, isCorrection ? { correctionNote: input.correctionNote.trim() } : {});
         audit(u, 'translation.save', 'translation', `${a.id}:${lang}`, summary);
       }
       save(db);
@@ -401,7 +464,37 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       if (!v) throw notFound('Version');
       return v;
     }),
-    restoreVersion: todo('restoreVersion'),
+    restoreVersion: op((id, versionId, body = {}, { revision } = {}) => {
+      const u = requirePerm('version.restore');
+      const a = findArticle(id, u);
+      checkRevision(a, revision);
+      if (!canEditArticle(u, a)) throw forbidden('article.edit');
+      const v = db.versions.find((x) => x.articleId === a.id && x.id === versionId);
+      if (!v) throw notFound('Version');
+      const isCorrection = a.status === 'published';
+      if (isCorrection) { const err = checkCorrectionNote(body.correctionNote); if (err) throw validation({ correctionNote: [err] }); }
+      const snap = v.snapshot;
+      // Content only; status, workflow dates and history stay as they are (history is never rewritten).
+      for (const t of a.translations) {
+        const old = snap.translations.find((x) => x.language === t.language);
+        if (!old) continue;
+        const changed = ['headline', 'standfirst', 'keyPoints', 'bodyHtml'].some((k) => JSON.stringify(old[k]) !== JSON.stringify(t[k]));
+        Object.assign(t, { headline: old.headline, standfirst: old.standfirst, keyPoints: clone(old.keyPoints), bodyHtml: old.bodyHtml });
+        if (changed && !isCorrection && t.status === 'approved') {
+          if (t.language === 'fa' && ['approved', 'scheduled'].includes(a.status)) { t.status = 'awaiting_review'; a.status = 'in_review'; a.scheduledAt = undefined; }
+          else t.status = 'draft';
+        }
+      }
+      Object.assign(a, { sectionIds: clone(snap.sectionIds), place: clone(snap.place), placeId: snap.placeId, bylineHidden: snap.bylineHidden,
+        sources: clone(snap.sources), images: clone(snap.images) });
+      const ts = now().toISOString();
+      a.revision += 1; a.updatedAt = ts;
+      if (isCorrection) recordCorrection(a, u, body.correctionNote);
+      pushVersion(a, u, 'restore', `Restored version ${v.number}`, { restoredFrom: v.id, ...(isCorrection ? { correctionNote: body.correctionNote.trim() } : {}) });
+      audit(u, 'version.restore', 'article', a.id, `Restored version ${v.number}`, isCorrection ? body.correctionNote.trim() : undefined, { versionId: v.id });
+      save(db);
+      return a;
+    }),
 
     // ---------- media ----------
     listMedia: op((q = {}) => {

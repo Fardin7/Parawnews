@@ -511,3 +511,24 @@ img.ProseMirror-separator { display: inline !important; border: none !important;
 .ProseMirror-focused .ProseMirror-gapcursor { display: block; }
 .sec-chip { display: inline; } .sec-chip + .sec-chip::before { content: " · "; color: var(--c-text-muted); }
 .table--stack td[data-label]:has(> .tbl-actions)::before { content: none; }
+
+/* ===== Phase 3: workflow, corrections, versions ===== */
+fieldset.field { border: 0; padding: 0; margin: 0; min-width: 0; }
+fieldset.field legend { padding: 0; margin-block-end: var(--sp-2); }
+.notice .nc__note { display: flex; margin-block-start: var(--sp-1); }
+.corrections { margin-block-end: var(--sp-4); padding: var(--sp-3) var(--sp-4); background: var(--c-bg); border: 1px solid var(--c-border); border-radius: var(--radius); font-size: var(--fs-sm); }
+.corrections summary { cursor: pointer; font-weight: var(--fw-semibold); color: var(--c-ink); min-height: 32px; }
+.corrections ul { list-style: none; display: grid; gap: var(--sp-2); margin-block-start: var(--sp-2); }
+.history li { padding-block-end: var(--sp-2); border-block-end: 1px solid var(--c-border); }
+.history li:last-child { border-block-end: 0; }
+.history__head { display: block; color: var(--c-ink); }
+.history { max-height: 28rem; overflow-y: auto; }
+.ver-preview { margin-block: var(--sp-3); padding: var(--sp-4); border: 1px solid var(--c-border); border-radius: var(--radius); background: var(--c-surface-alt);
+  max-height: 50vh; overflow-y: auto; font-family: "Vazirmatn Var", "Vazirmatn", Tahoma, sans-serif; line-height: 1.8; }
+.ver-preview h3 { font-size: var(--fs-lg); margin-block-end: var(--sp-3); }
+.ver-kp { margin-block-end: var(--sp-3); padding: var(--sp-3); border: 2px solid var(--c-ink); border-radius: var(--radius); background: var(--c-bg); }
+.ver-kp ul { padding-inline-start: var(--sp-5); margin-block-start: var(--sp-1); }
+.ver-body > * + * { margin-block-start: var(--sp-3); }
+.ver-body p { margin: 0; }
+.ed__bar-end .btn { flex: none; }
+@media (max-width: 599px) { .ed__bar-end { width: 100%; } .ed__bar-end .btn { flex: 1 1 auto; } }

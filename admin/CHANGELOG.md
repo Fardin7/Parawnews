@@ -2,6 +2,47 @@
 
 Every decision, newest first, with the reason. Details of the architecture: [ADR 0001](docs/adr/0001-structure-contract-flags.md).
 
+## v0.3.0 – 2026-12-12: phase 3, workflow, corrections, versions, audit filters
+
+Architecture: [ADR 0003](docs/adr/0003-workflow-corrections-versions.md).
+
+### Decisions
+- **One transition table** in `src/js/domain/workflow.js`, used by the editor (which buttons to show) and by the mock
+  (what to refuse). *Why:* UI and server rules cannot drift; the .NET back end ports one table.
+- **Workflow actions in the editor bar:** Approve, Send back (comment required), Schedule (native date-time field plus
+  a Jalali preview), Cancel schedule, Publish (choose approved languages, Persian locked on), Unpublish (reason
+  required), Back to draft. Dialogs validate before calling the server; server errors land in the same field.
+- **Four-eyes rule:** you cannot approve your own story; the chief can override. *Why:* basic newsroom control.
+- **`unschedule` action added** to the contract. *Why:* moving a time should not need a send-back to the reporter.
+- **Editing approved Persian text sends the story back to review** (schedule cleared, audit `article.reopened`), with
+  a warning on approved stories before you type. *Why:* what is published must be what was approved.
+- **Corrections on published stories:** no autosave; "Save correction…" asks for a public note (≥ 10 chars), goes
+  live at once, appears in the "Corrections (n)" list and as "corrected on", writes a `correction` version and an
+  audit entry. Chief approval of corrections is not enforced yet (open question 8).
+- **Version history with view + restore:** the side panel lists versions (newest first, refreshed after each save);
+  "View" shows the sanitised snapshot; "Restore" copies it into a new version (never deletes history) and keeps the
+  status; on a published story it needs a correction note.
+- **Unpublished stories show the reason**; "Back to draft" reopens them for editing.
+- **Scheduling is stored but auto-publish is "Not connected yet"** (needs the back-end scheduler), labelled next to
+  the scheduled time.
+- **Audit log filters:** person, action (grouped: article, translation, version, session, or one action), story id,
+  date range (local days → UTC), with result count and paging; filters live in the URL.
+- **Demo data:** approved demo stories without their own body get a sample body so readiness checks pass.
+
+### Fixes found while testing
+- Saving from the Persian editor dropped the English and German labels of public sources (and made a needless
+  version on every autosave). Labels are now merged per language; the rule is in the contract.
+- A screen that was still loading could draw into a page you had already left (fast clicks after a workflow action).
+  The router now discards stale screens and stops their timers.
+- Version numbers and correction counts now use Persian digits in the Persian UI.
+
+### Verified
+- `npm test`: 75 unit tests (adds workflow table per role, four-eyes, input limits, full mock path, server refusals,
+  corrections, version restore, audit filters, source-label merge).
+- `npm run test:browser`: 15 browser tests (adds 8 workflow tests).
+- axe-core: 0 violations on the editor in every status and in all six dialogs, audit log (plain + filtered),
+  dashboard and list; Persian and English; 360 px and 1366 px. No horizontal page scroll, no console errors.
+
 ## v0.2.0 – 2026-12-12: phase 2, articles list + editor
 
 ### Decisions

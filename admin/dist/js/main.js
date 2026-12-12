@@ -14,6 +14,7 @@ import { renderPlaceholder } from './screens/placeholder.js';
 import * as articles from './screens/articles.js';
 import * as articleNew from './screens/article-new.js';
 import * as articleEdit from './screens/article-edit.js';
+import * as workflow from './screens/article-workflow.js';
 
 const root = $('#app');
 
@@ -27,7 +28,7 @@ const ROUTES = [
   { re: /^\/media$/, nav: 'media', perm: 'media.view', placeholder: { key: 'nav.media', phase: 5 } },
   { re: /^\/sections$/, nav: 'sections', perm: 'section.view', placeholder: { key: 'nav.sections', phase: 5 } },
   { re: /^\/users$/, nav: 'users', perm: 'user.manage', placeholder: { key: 'nav.users', phase: 5 } },
-  { re: /^\/settings(?:\/(audit))?$/, nav: 'settings', perm: ['audit.view', 'settings.manage'], screen: settings, params: (m) => ({ sub: m[1] }) },
+  { re: /^\/settings(?:\/(audit))?$/, nav: 'settings', perm: ['audit.view', 'settings.manage'], screen: settings, params: (m, query) => ({ sub: m[1], query }) },
 ];
 
 let loginNotice = null;
@@ -60,7 +61,11 @@ async function route() {
   document.title = t('app.title', { page: pageTitle });
   try {
     if (r.x.placeholder) renderPlaceholder(main, { titleText: pageTitle, phase: r.x.placeholder.phase });
-    else cleanup = await r.x.screen.render(main, r.x.params ? r.x.params(r.m, query) : {});
+    else {
+      const done = await r.x.screen.render(main, r.x.params ? r.x.params(r.m, query) : {});
+      // A newer route may have started while this one awaited data: stop this screen's timers at once.
+      if (main.isConnected) cleanup = done; else if (typeof done === 'function') done();
+    }
   } catch (e) {
     handleError(e, main);
   }
@@ -107,7 +112,7 @@ document.addEventListener('click', async (ev) => {
     $('#sidenav')?.classList.toggle('is-open', open);
   }
   else if (a === 'reset-demo') { await api.resetDemoData(); await loadSession(); toast(t('proto.resetDone'), 'success'); route(); }
-  else if (a === 'audit-page') { ev.preventDefault(); const main = $('#main'); await settings.render(main, { sub: 'audit', page: el.dataset.page }); focusHeading(main); }
+  else if (a === 'audit-page') { ev.preventDefault(); settings.auditPage(el.dataset.page); }
   else if (a === 'skip') { ev.preventDefault(); $('#main')?.focus(); }
   else if (a === 'focus-field') { ev.preventDefault(); const target = $(el.getAttribute('href')); (target?.querySelector?.('[contenteditable]') || target)?.focus(); }
   // articles list
@@ -115,13 +120,16 @@ document.addEventListener('click', async (ev) => {
   else if (a === 'move-section') articles.openMove(el.dataset.id);
   // editor
   else if (a === 'ed-save') articleEdit.save();
-  else if (a === 'ed-submit') articleEdit.submitForReview();
   else if (a === 'ed-pick-lead') articleEdit.pickLead();
   else if (a === 'ed-remove-lead') articleEdit.removeLead();
   else if (a === 'ed-add-conf') articleEdit.addConfidential();
   else if (a === 'ed-remove-conf') articleEdit.removeConfidential(el.dataset.index);
   else if (a === 'ed-restore') articleEdit.restoreRecovery();
   else if (a === 'ed-discard') articleEdit.discardRecovery();
+  // workflow (phase 3)
+  else if (a === 'wf-action') workflow.runAction(el.dataset.wf);
+  else if (a === 'ed-correct') workflow.openCorrection();
+  else if (a === 'ver-view') workflow.viewVersion(el.dataset.id);
 });
 // toolbar buttons (mousedown would steal the selection; click keeps it because TipTap refocuses)
 document.addEventListener('click', (ev) => {
@@ -146,6 +154,10 @@ document.addEventListener('submit', async (ev) => {
   if (kind === 'move-section') { ev.preventDefault(); articles.submitMove(f, ev.submitter); return; }
   if (kind === 'new-article') { ev.preventDefault(); articleNew.submitNew(f); return; }
   if (kind === 'ed-link') { ev.preventDefault(); articleEdit.submitLink(f, ev.submitter); return; }
+  if (kind === 'audit-filters') { ev.preventDefault(); settings.applyAuditFilters(f); return; }
+  if (kind === 'wf') { ev.preventDefault(); workflow.submitDialog(f, ev.submitter); return; }
+  if (kind === 'correction') { ev.preventDefault(); workflow.submitCorrection(f, ev.submitter); return; }
+  if (kind === 'version') { ev.preventDefault(); workflow.submitVersion(f, ev.submitter); return; }
   const form = ev.target.closest('[data-form="login"]');
   if (!form) return;
   ev.preventDefault();

@@ -1,6 +1,6 @@
 # Admin panel: open questions and the defaults used meanwhile
 
-From the brief ("do not guess; ask Hedi"). None blocks phase 1 or 2. Each default is easy to change.
+From the brief ("do not guess; ask Hedi"). None blocks phases 1–3. Each default is easy to change.
 
 | # | Question | Owner | Default used now |
 |---|---|---|---|
@@ -10,4 +10,7 @@ From the brief ("do not guess; ask Hedi"). None blocks phase 1 or 2. Each defaul
 | 4 | Identity and login approach for the C# back end | Nadia, Elena | Contract supports bearer token (IdP) or HttpOnly cookie; mock login only |
 | 5 | How many editors at once; laptops vs phones | Maria | Desktop-first; dashboard and review usable at 360 px; optimistic concurrency (412) instead of locking |
 | 6 | Who the native reviewers for English and German are | Maria | Modelled as `reviewLanguages` per user; demo: Lena/Jonas (DE, EN), Maria (FA, EN) |
-| 7 | Persian (Jalali) calendar for dates and pickers? | Maria, Lucas | Display in Jalali for the Persian UI via `Intl`; storage ISO UTC; date picker decision in phase 3 |
+| 7 | Persian (Jalali) calendar for dates and pickers? | Maria, Lucas | Display in Jalali for the Persian UI via `Intl`; storage ISO UTC; scheduling uses the native date-time field (Gregorian) with a live Jalali preview underneath. A Jalali picker would need a library or custom widget: decide in phase 6 |
+| 8 | Must the chief approve corrections before they go live? | Maria | No: a correction goes live at once with a public note and is logged; `correction.approve` exists in the role matrix (chief only) for when this is decided |
+| 9 | Should restoring an unpublished story go back to draft or straight to review? | Maria | Back to draft (Persian approval is reset), so a person checks it again |
+| 10 | May an editor publish a story they edited themselves? | Maria | Yes for publish/schedule; only *approve* has the four-eyes rule (chief can override) |

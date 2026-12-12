@@ -266,6 +266,7 @@ paths:
         content: { application/json: { schema: { $ref: '#/components/schemas/TransitionRequest' } } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Article' } } } }
+        '403': { description: 'Missing permission, or code own_story (four-eyes rule)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
         '409': { description: Transition not allowed from current status, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
         '422': { description: 'Preconditions not met (e.g. unapproved language, missing key points)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
   /articles/{articleId}/breaking/confirm:
@@ -284,8 +285,14 @@ paths:
       tags: [translations]
       operationId: saveTranslation
       summary: Save the text of one language version (autosave target). Creates a version on manual save.
+      description: |
+        Autosave (`autosave=true`) never creates a version. Changing APPROVED Persian text of an approved or scheduled
+        article sends it back to `in_review` (new approval needed). On a PUBLISHED article autosave is refused and a
+        manual save needs `correctionNote` (recorded as a public correction).
       x-permission: translation.edit
-      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      parameters:
+        - { $ref: '#/components/parameters/ifMatch' }
+        - { name: autosave, in: query, schema: { type: boolean, default: false } }
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/TranslationInput' } } }
@@ -347,8 +354,12 @@ paths:
       operationId: restoreVersion
       summary: Restore content from a version (creates a NEW version; history is never rewritten)
       x-permission: version.restore
+      description: Restores text (all languages), sections, place, byline setting, sources and images. Status and workflow
+        dates are kept. Published articles need correctionNote; approved/scheduled articles go back to review if
+        approved Persian text changes.
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
       requestBody:
-        content: { application/json: { schema: { type: object, properties: { correctionNote: { type: string } } } } }
+        content: { application/json: { schema: { type: object, properties: { correctionNote: { type: string, minLength: 10 } } } } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Article' } } } }
 
@@ -640,7 +651,9 @@ components:
       required: [id, label]
       properties:
         id: { type: string }
-        label: { $ref: '#/components/schemas/LocalizedText' }
+        label:
+          $ref: '#/components/schemas/LocalizedText'
+          description: On update, labels are merged per language with the stored source of the same id (an editor tab sends only its own language; an empty string clears one).
         url: { type: string, format: uri, description: 'http(s) only' }
         confidential:
           type: boolean
@@ -698,6 +711,7 @@ components:
         keyPoints: { type: array, items: { type: string }, maxItems: 3 }
         bodyHtml: { type: string }
         origin: { type: string, enum: [human, pasted_from_tool] }
+        correctionNote: { type: string, minLength: 10, maxLength: 1000, description: Required when the article is published }
 
     ArticleSummary:
       type: object
@@ -734,6 +748,12 @@ components:
             breaking: { $ref: '#/components/schemas/Breaking' }
             unpublishedAt: { type: string, format: date-time }
             unpublishReason: { type: string, description: Required on unpublish; also in the audit log }
+            unpublishedBy: { type: string }
+            approvedBy: { type: string }
+            approvedAt: { type: string, format: date-time }
+            publishedBy: { type: string }
+            lastPublishedAt: { type: string, format: date-time }
+            publishedLanguages: { type: array, items: { $ref: '#/components/schemas/Language' } }
             corrections:
               type: array
               items: { type: object, properties: { at: { type: string, format: date-time }, by: { type: string }, note: { type: string }, approvedBy: { type: string } } }
@@ -765,8 +785,16 @@ components:
       type: object
       required: [action]
       properties:
-        action: { type: string, enum: [submit, approve, send_back, schedule, publish, unpublish, restore] }
-        comment: { type: string, maxLength: 2000, description: Required for send_back }
+        action:
+          type: string
+          enum: [submit, approve, send_back, schedule, unschedule, publish, unpublish, restore]
+          description: |
+            submit: draft->in_review. approve: in_review->approved (not your own story, except chief: workflow.override).
+            send_back: in_review|approved|scheduled->draft (comment). schedule: approved->scheduled (scheduledAt, >= 5 min
+            ahead, <= 1 year). unschedule: scheduled->approved. publish: approved|scheduled->published (Persian must be
+            approved; languages default to all approved). unpublish: published->unpublished (reason).
+            restore: unpublished->draft (goes through review again). Table: admin/src/js/domain/workflow.js.
+        comment: { type: string, minLength: 5, maxLength: 2000, description: Required for send_back }
         reason: { type: string, minLength: 5, maxLength: 1000, description: Required for unpublish }
         scheduledAt: { type: string, format: date-time, description: Required for schedule }
         languages: { type: array, items: { $ref: '#/components/schemas/Language' }, description: Languages to publish; each must be approved }
