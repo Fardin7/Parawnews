@@ -1,0 +1,25 @@
+{
+  "name": "parawnews-admin",
+  "version": "0.9.0",
+  "private": true,
+  "description": "ParawNews admin panel (editor CMS) front end. Mock data adapter behind contracts/openapi.yaml.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "serve": "python -m http.server 8081 -d dist",
+    "test": "node --test \"test/*.test.mjs\"",
+    "vendor": "node scripts/bundle-vendor.mjs",
+    "test:browser": "node --test \"test/browser/*.test.mjs\""
+  },
+  "devDependencies": {
+    "@tiptap/core": "3.35.2",
+    "@tiptap/extension-placeholder": "3.35.2",
+    "@tiptap/pm": "3.35.2",
+    "@tiptap/starter-kit": "3.35.2",
+    "dompurify": "3.5.1",
+    "esbuild": "0.28.2"
+  }
+}

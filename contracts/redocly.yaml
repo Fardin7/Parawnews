@@ -1,0 +1,6 @@
+# Lint config for the API contract: npx @redocly/cli@1 lint contracts/openapi.yaml --config contracts/redocly.yaml
+extends: [recommended]
+rules:
+  operation-4xx-response: off   # common 401/403 problems are documented once in info.description
+  tag-description: off
+  no-server-example.com: off

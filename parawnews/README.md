@@ -49,7 +49,8 @@ build.mjs                 static generator: each template rendered once per lang
 src/templates/            helpers, layout (head/header/footer), components, pages
 src/i18n/                 en / de / fa UI strings (dir, locale, time zone per language)
 src/content/              sample data (stories, sections, places, authors, breaking)
-src/assets/css|js|img|fonts   self-hosted fonts (OFL), SVG map + sample images
+src/assets/css|js|img     site CSS (02-06), JS, SVG map + sample images
+../shared/css, ../shared/fonts   design tokens (01-tokens.css) + self-hosted fonts (OFL), shared with ../admin
 tools/                    asset generators + contrast checker (dev only)
 docs/                     SPEC, homepage options, assumptions & open questions
 dist/                     built site, ready to serve

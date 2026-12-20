@@ -9,15 +9,20 @@ import * as P from './src/templates/pages.mjs';
 
 const DIST = new URL('./dist/', import.meta.url).pathname;
 const SRC = new URL('./src/', import.meta.url).pathname;
+// Design tokens + fonts are shared with the admin panel and live in ../shared (single source of truth).
+const SHARED = new URL('../shared/', import.meta.url).pathname;
 rmSync(DIST, { recursive: true, force: true });
 mkdirSync(join(DIST, 'assets/css'), { recursive: true });
 
-// assets: concatenate CSS in numeric order into one file (one request, no build tool needed)
-const cssDir = join(SRC, 'assets/css');
-const css = readdirSync(cssDir).filter((f) => f.endsWith('.css')).sort()
-  .map((f) => `/* ---- ${f} ---- */\n` + readFileSync(join(cssDir, f), 'utf8')).join('\n');
+// assets: concatenate CSS in numeric order into one file (one request, no build tool needed).
+// shared/css/01-tokens.css sorts first, then this site's 02-06 files.
+const cssFiles = [join(SHARED, 'css'), join(SRC, 'assets/css')]
+  .flatMap((dir) => readdirSync(dir).filter((f) => f.endsWith('.css')).map((f) => ({ f, dir })))
+  .sort((a, b) => a.f.localeCompare(b.f));
+const css = cssFiles.map(({ f, dir }) => `/* ---- ${f} ---- */\n` + readFileSync(join(dir, f), 'utf8')).join('\n');
 writeFileSync(join(DIST, 'assets/css/main.css'), css);
-for (const d of ['js', 'img', 'fonts']) cpSync(join(SRC, 'assets', d), join(DIST, 'assets', d), { recursive: true });
+for (const d of ['js', 'img']) cpSync(join(SRC, 'assets', d), join(DIST, 'assets', d), { recursive: true });
+cpSync(join(SHARED, 'fonts'), join(DIST, 'assets/fonts'), { recursive: true });
 
 let count = 0;
 const write = (lang, file, htmlStr) => { mkdirSync(join(DIST, lang), { recursive: true }); writeFileSync(join(DIST, lang, file), htmlStr); count++; };

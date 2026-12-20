@@ -2,6 +2,25 @@
 
 A record of every decision, newest first. "Why" is noted so another developer can take the project over.
 
+## Unreleased – 2026-12-12: image size chosen in the admin editor
+- `06-pages.css`: `.figure[data-width="20"]` … `"95"` (steps of 5) set the figure width in % of the text column,
+  centred, from 600 px up. Phones keep full-width images. *Why:* editors can now resize images in the admin panel and
+  the published page must show the same size. The attribute is allowed by `shared/sanitize-policy.json`.
+- *Verified:* only `dist/assets/css/main.css` changes; all HTML pages are byte-identical.
+
+## Unreleased – 2026-12-12: `articleView()` for the admin preview
+- `pages.mjs`: the article page body moved into `articleView(ctx, story, view)`; `article()` calls it without options.
+  The admin panel renders its preview with this same function (real body, public sources, byline or none, lead image
+  or none), so the preview is the real page markup. Optional parts: no place, no standfirst, no image.
+- *Verified:* rebuild gives a byte-identical `dist/` (git shows no change), and an admin unit test compares the output
+  with the committed `dist/fa/article-c1.html`.
+- *Rule:* `helpers.mjs` must keep loading JSON through its one `load()` line; the admin build swaps that line for a
+  browser data module and stops with an error if it changes.
+
+## Unreleased – 2026-12-12: tokens and fonts moved to `../shared/`
+- `01-tokens.css` and the self-hosted fonts now live in `shared/` at the repo root, so the new admin panel (`admin/`) uses the same tokens instead of a copy. `build.mjs` reads them from there.
+- *Verified:* a rebuild produces a byte-identical `dist/` (md5 of all 109 pages and assets compared before and after).
+
 ## v0.1.1 – 2026-11-12: topic illustrations
 - The abstract placeholder images were replaced with **19 hand-crafted editorial illustrations**, one per story, each matching its caption: caravanserai library, cathedral concert, poetry stage, committee room, council budget, step-free polling station, freight terminal, citrus orchard, coworking office, handball, family run, wrestling academy, e-book app, school air sensor, cycling in the rain, bazaar bus line, river tree planting, Persian garden and power outage.
 - *Why not stock photos:* this session's network allowlist blocks open-licence image sources (Openverse, Wikimedia). Illustrations also avoid licence, attribution and real-person issues, and they're tiny SVGs (about 3–55 KB).

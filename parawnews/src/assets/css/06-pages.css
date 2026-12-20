@@ -34,6 +34,11 @@
 .figure figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--sp-1) var(--sp-3); font-size: var(--fs-sm); color: var(--c-text-muted); margin-block-start: var(--sp-2); }
 .figure figcaption .credit { font-size: var(--fs-xs); }
 @media (min-width: 1024px) { .figure--wide { margin-inline: -4rem; } }
+/* Image size chosen by the editor (admin panel, data-width 20-95 in steps of 5): centred, full width on phones. */
+@media (min-width: 600px) {
+  .figure[data-width="20"], .figure[data-width="25"], .figure[data-width="30"], .figure[data-width="35"], .figure[data-width="40"], .figure[data-width="45"], .figure[data-width="50"], .figure[data-width="55"], .figure[data-width="60"], .figure[data-width="65"], .figure[data-width="70"], .figure[data-width="75"], .figure[data-width="80"], .figure[data-width="85"], .figure[data-width="90"], .figure[data-width="95"] { margin-inline: auto; }
+  .figure[data-width="20"] { width: 20%; } .figure[data-width="25"] { width: 25%; } .figure[data-width="30"] { width: 30%; } .figure[data-width="35"] { width: 35%; } .figure[data-width="40"] { width: 40%; } .figure[data-width="45"] { width: 45%; } .figure[data-width="50"] { width: 50%; } .figure[data-width="55"] { width: 55%; } .figure[data-width="60"] { width: 60%; } .figure[data-width="65"] { width: 65%; } .figure[data-width="70"] { width: 70%; } .figure[data-width="75"] { width: 75%; } .figure[data-width="80"] { width: 80%; } .figure[data-width="85"] { width: 85%; } .figure[data-width="90"] { width: 90%; } .figure[data-width="95"] { width: 95%; }
+}
 
 .prose { font-family: var(--font-text); font-size: var(--fs-body); line-height: var(--lh-text); max-width: var(--measure); color: var(--c-text); }
 .prose p { margin-block-end: 1.1em; }
