@@ -12,14 +12,14 @@ import { validateForReview, validateTranslation } from './article-rules.js';
 export const TRANSITIONS = Object.freeze({
   submit:     { from: ['draft'], to: 'in_review', perm: 'article.submit' },
   approve:    { from: ['in_review'], to: 'approved', perm: 'article.approve' },
-  send_back:  { from: ['in_review', 'approved', 'scheduled'], to: 'draft', perm: 'article.sendBack' },
+  send_back:  { from: ['in_review', 'approved', 'scheduled'], to: 'draft', perm: 'article.review' },
   schedule:   { from: ['approved'], to: 'scheduled', perm: 'article.schedule' },
   unschedule: { from: ['scheduled'], to: 'approved', perm: 'article.schedule' },
   publish:    { from: ['approved', 'scheduled'], to: 'published', perm: 'article.publish' },
   // A published story can take more languages later, once each is approved (Persian is already live).
   publish_languages: { from: ['published'], to: 'published', perm: 'article.publish' },
   unpublish:  { from: ['published'], to: 'unpublished', perm: 'article.unpublish' },
-  restore:    { from: ['unpublished'], to: 'draft', perm: 'article.restore' },
+  restore:    { from: ['unpublished'], to: 'draft', perm: 'article.unpublish' },
 });
 export const ACTIONS = Object.freeze(Object.keys(TRANSITIONS));
 

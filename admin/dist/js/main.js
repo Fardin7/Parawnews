@@ -1,9 +1,8 @@
 // Boot + hash router + delegated events. Vanilla ES modules, no framework.
 import { $, render, html } from './ui/dom.js';
 import { t, fmtNum } from './i18n/index.js';
-import { can } from './config/permissions.js';
 import { loadOverrides, applyServerFlags } from './config/feature-flags.js';
-import { state, initLang, changeLang, loadSession, clearSession } from './state.js';
+import { state, can, roleName, initLang, changeLang, loadSession, clearSession } from './state.js';
 import { api } from './api/index.js';
 import { shell } from './ui/shell.js';
 import { toast, announce, dismissHint } from './ui/components.js';
@@ -29,16 +28,19 @@ const root = $('#app');
 // route table: pattern -> { nav, perm, screen }
 const ROUTES = [
   { re: /^\/?$/, redirect: '/dashboard' },
-  { re: /^\/dashboard$/, nav: 'dashboard', perm: 'dashboard.view', screen: dashboard },
+  { re: /^\/dashboard$/, nav: 'dashboard', perm: null, screen: dashboard },
   { re: /^\/articles\/new$/, nav: 'articles', perm: 'article.create', screen: articleNew },
-  { re: /^\/articles\/([\w-]+)\/preview$/, nav: 'articles', perm: ['article.view.own', 'article.view.all'], screen: preview, params: (m, query) => ({ id: m[1], query }) },
-  { re: /^\/articles\/([\w-]+)\/lang\/(en|de)$/, nav: 'articles', perm: ['article.view.own', 'article.view.all'], screen: languages, params: (m) => ({ id: m[1], lang: m[2] }) },
-  { re: /^\/articles\/([\w-]+)$/, nav: 'articles', perm: ['article.view.own', 'article.view.all'], screen: articleEdit, params: (m) => ({ id: m[1] }) },
-  { re: /^\/articles$/, nav: 'articles', perm: ['article.view.own', 'article.view.all'], screen: articles, params: (m, query) => ({ query }) },
-  { re: /^\/media$/, nav: 'media', perm: 'media.view', screen: media, params: (m, query) => ({ query }) },
-  { re: /^\/sections(?:\/(types|places))?$/, nav: 'sections', perm: 'section.view', screen: sections, params: (m) => ({ sub: m[1] }) },
-  { re: /^\/users$/, nav: 'users', perm: 'user.manage', screen: users, params: (m, query) => ({ query }) },
-  { re: /^\/settings(?:\/(audit))?$/, nav: 'settings', perm: ['audit.view', 'settings.manage'], screen: settings, params: (m, query) => ({ sub: m[1], query }) },
+  { re: /^\/articles\/([\w-]+)\/preview$/, nav: 'articles', perm: null, screen: preview, params: (m, query) => ({ id: m[1], query }) },
+  { re: /^\/articles\/([\w-]+)\/lang\/(en|de)$/, nav: 'articles', perm: null, screen: languages, params: (m) => ({ id: m[1], lang: m[2] }) },
+  { re: /^\/articles\/([\w-]+)$/, nav: 'articles', perm: null, screen: articleEdit, params: (m) => ({ id: m[1] }) },
+  { re: /^\/articles$/, nav: 'articles', perm: null, screen: articles, params: (m, query) => ({ query }) },
+  { re: /^\/media$/, nav: 'media', perm: null, screen: media, params: (m, query) => ({ query }) },
+  { re: /^\/sections(?:\/(types|places))?$/, nav: 'sections', perm: ['article.read', 'category.manage', 'contenttype.manage', 'location.manage'], screen: sections, params: (m) => ({ sub: m[1] }) },
+  { re: /^\/users\/roles$/, nav: 'users', perm: 'role.manage', screen: users, params: (m, query) => ({ sub: 'roles', query }) },
+  { re: /^\/users\/grants$/, nav: 'users', perm: 'user.manage', screen: users, params: (m, query) => ({ sub: 'grants', query }) },
+  { re: /^\/users\/([\w-]+)$/, nav: 'users', perm: 'user.manage', screen: users, params: (m) => ({ sub: 'profile', id: m[1] }) },
+  { re: /^\/users$/, nav: 'users', perm: ['user.manage', 'role.manage'], screen: users, params: (m, query) => ({ query }) },
+  { re: /^\/settings(?:\/(audit))?$/, nav: 'settings', perm: ['auditlog.view', 'role.manage'], screen: settings, params: (m, query) => ({ sub: m[1], query }) },
 ];
 
 let loginNotice = null;
@@ -68,7 +70,7 @@ async function route() {
   render(root, shell(r?.x.nav));
   const main = $('#main');
   if (!r) return notFound(main);
-  if (!can(state.me, r.x.perm)) return notFound(main, 'err.forbidden'); // each role sees only its own screens
+  if (!can(r.x.perm)) return notFound(main, 'err.forbidden'); // each person sees only the screens their permissions allow (UX; the server decides)
   const pageTitle = r.x.placeholder ? t(r.x.placeholder.key) : r.x.screen.title();
   document.title = t('app.title', { page: pageTitle });
   try {
@@ -204,8 +206,13 @@ document.addEventListener('click', async (ev) => {
   else if (a === 'pl-new') sections.openDialog('pl');
   else if (a === 'pl-edit') sections.openDialog('pl', el.dataset.id);
   else if (a === 'cat-move' || a === 'ct-move' || a === 'pl-move') sections.move(a.slice(0, a.indexOf('-')), el.dataset.id, el.dataset.dir);
-  else if (a === 'usr-new') users.openDialog('new');
-  else if (a === 'usr-edit') users.openDialog(el.dataset.id);
+  // users and roles (v0.10.0)
+  else if (a === 'usr-new') users.openDialog();
+  else if (a === 'usr-state') users.openState();
+  else if (a === 'grant-remove') users.openRevoke(el.dataset.id);
+  else if (a === 'role-new') users.openRole();
+  else if (a === 'role-edit') users.openRole(el.dataset.id);
+  else if (a === 'role-toggle') users.openRoleToggle(el.dataset.id);
   // breaking lane (phase 5)
   else if (a === 'brk-save') breaking.saveBreaking();
   else if (a === 'brk-confirm') breaking.openDialog('confirm');
@@ -225,6 +232,11 @@ document.addEventListener('click', (ev) => {
   if (tb && !tb.disabled) languages.runTool(tb.dataset.trTb);
 });
 
+document.addEventListener('change', (ev) => {
+  const perm = ev.target.closest('input[data-perm]'); // profile: "Direct permissions" checklist
+  if (perm) users.togglePermission(perm);
+});
+
 document.addEventListener('change', async (ev) => {
   const el = ev.target.closest('[data-action="role-switch"]');
   if (!el) return;
@@ -232,7 +244,7 @@ document.addEventListener('change', async (ev) => {
   const ok = await signOut({ then: () => signIn(target, 'demo') });
   if (!ok) { el.value = [...el.options].find((o) => o.defaultSelected)?.value ?? el.value; return; } // unsaved text: stay
   const name = el.selectedOptions[0].textContent.trim();
-  toast(t('proto.switched', { role: t(`role.${state.me.role}`), name: name.split('·')[1]?.trim() || '' }), 'info');
+  toast(t('proto.switched', { role: roleName(state.me.roleId), name: name.split('·')[1]?.trim() || '' }), 'info');
   route();
 });
 
@@ -255,6 +267,15 @@ document.addEventListener('submit', async (ev) => {
   if (kind === 'tax') { ev.preventDefault(); sections.submitDialog(f, ev.submitter); return; }
   if (kind === 'usr-filters') { ev.preventDefault(); users.applyFilters(f); return; }
   if (kind === 'usr') { ev.preventDefault(); users.submitDialog(f, ev.submitter); return; }
+  if (kind === 'usr-account') { ev.preventDefault(); users.submitAccount(f); return; }
+  if (kind === 'usr-role') { ev.preventDefault(); users.submitRole(f); return; }
+  if (kind === 'usr-state') { ev.preventDefault(); users.submitState(f, ev.submitter); return; }
+  if (kind === 'grant') { ev.preventDefault(); users.submitGrant(f, ev.submitter); return; }
+  if (kind === 'revoke') { ev.preventDefault(); users.submitRevoke(f, ev.submitter); return; }
+  if (kind === 'grant-filters') { ev.preventDefault(); users.applyGrantFilters(f); return; }
+  if (kind === 'role') { ev.preventDefault(); users.submitRoleDialog(f, ev.submitter); return; }
+  if (kind === 'role-confirm') { ev.preventDefault(); users.submitRoleConfirm(f, ev.submitter); return; }
+  if (kind === 'role-toggle') { ev.preventDefault(); users.submitRoleToggle(f, ev.submitter); return; }
   if (kind === 'brk') { ev.preventDefault(); breaking.submitDialog(f, ev.submitter); return; }
   if (kind === 'tr') { ev.preventDefault(); languages.submitDialog(f, ev.submitter); return; }
   if (kind === 'tr-correction') { ev.preventDefault(); languages.submitCorrection(f, ev.submitter); return; }

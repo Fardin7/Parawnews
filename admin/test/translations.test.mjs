@@ -5,8 +5,9 @@ import { translationActions, checkTranslationTransition, liveLanguages, unpublis
 import { validateTranslation } from '../src/js/domain/article-rules.js';
 import { createMockAdapter } from '../src/js/api/mock-adapter.js';
 import { MemoryStorage, seedContent } from './helpers.mjs';
+import { seedPermissionsFor } from '../src/js/config/permissions.js';
 
-const user = (role, id, reviewLanguages = []) => ({ id, role, active: true, reviewLanguages });
+const user = (role, id, reviewLanguages = []) => ({ id, roleId: role, status: 'active', active: true, reviewLanguages, permissions: seedPermissionsFor(role) });
 const R = user('reporter', 'a1'), LENA = user('editor', 'a2', ['de', 'en']), MARIA = user('chief', 'u-maria', ['fa', 'en']);
 const full = { headline: 'Headline', keyPoints: ['one', 'two', 'three'], bodyHtml: '<p>Body</p>' };
 const art = (en = {}, over = {}) => ({

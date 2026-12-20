@@ -125,33 +125,7 @@ test('sections: counts link to the filtered list; only the administrator switche
   await page.waitForSelector('[data-section="sports"] .badge--unpublished');
 });
 
-test('users: administrator creates an account, cannot lock themselves out, deactivates a reporter', { skip }, async () => {
-  const page = await env.page();
-  await signIn(env, page, ADMIN, null);
-  await go(page, '#/users', '[data-user]');
-  assert.equal(await page.locator('[data-user]').count(), 6);
-  await page.click('[data-action="usr-new"]');
-  await page.click('#usr-dialog button[value="ok"]');
-  assert.ok(await page.isVisible('#usr-errors'));
-  await page.fill('#usr-n-fa', 'سارا (نمونه)'); await page.fill('#usr-n-en', 'Sara (sample)');
-  await page.fill('#usr-email', 'sara@paranews.example');
-  await page.selectOption('#usr-role', 'editor');
-  await page.check('#usr-dialog input[name="review"][value="en"]');
-  assert.equal(await page.locator('#usr-dialog [data-nc="emailNotifications"]').count(), 1, 'invitation is visibly not connected');
-  await page.click('#usr-dialog button[value="ok"]');
-  await page.waitForFunction(() => document.querySelectorAll('[data-user]').length === 7);
-  await page.click('[data-user="u-admin"] [data-action="usr-edit"]');
-  assert.equal(await page.isDisabled('#usr-role'), true);
-  assert.equal(await page.isDisabled('#usr-dialog input[name="active"]'), true);
-  await page.click('#usr-dialog button[value="cancel"]');
-  await page.click('[data-user="a1"] [data-action="usr-edit"]');
-  await page.uncheck('#usr-dialog input[name="active"]');
-  await page.click('#usr-dialog button[value="ok"]');
-  await page.waitForSelector('[data-user="a1"].is-inactive');
-  assert.equal(await page.locator('[data-action="role-switch"] option[value="neda@paranews.example"]').count(), 0);
-  assert.equal(await page.locator('text=/hard delete|حذف دائم/i').count(), 0, 'no hard delete on the screen');
-  assert.deepEqual(page.errors, []);
-});
+// Users and roles: see access.test.mjs (v0.10.0 replaced the phase-5 accounts dialog).
 
 test('preview: the public templates render the saved story; language + phone width switch; links do nothing', { skip }, async () => {
   const page = await env.page();

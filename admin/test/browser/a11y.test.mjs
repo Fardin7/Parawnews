@@ -27,7 +27,10 @@ const PLAN = {
     ['#/articles/c1/preview?lang=en'], ['#/sections', '[data-action="cat-new"]'], ['#/sections', '[data-action="cat-sub"]'], ['#/sections', '[data-action="cat-edit"]'],
     ['#/sections/types'], ['#/sections/types', '[data-action="ct-new"]'], ['#/sections/types', '[data-action="ct-toggle"]'],
     ['#/sections/places'], ['#/sections/places', '[data-action="pl-new"]'], ['#/sections/places', '[data-action="pl-edit"]'], ['#/sections/places', '[data-action="pl-toggle"]']],
-  'admin@paranews.example': [['#/users'], ['#/users', '[data-action="usr-new"]'], ['#/users', '[data-action="usr-edit"]'], ['#/sections', '[data-action="sec-toggle"]'], ['#/settings']],
+  'admin@paranews.example': [['#/users'], ['#/users', '[data-action="usr-new"]'], ['#/users/a1'], ['#/users/a1', '[data-action="usr-state"]'],
+    ['#/users/a1', 'input[data-perm="auditlog.view"]'], ['#/users/u-kian', '[data-action="grant-remove"]'], ['#/users/roles'], ['#/users/roles', '[data-action="role-new"]'],
+    ['#/users/roles', '[data-action="role-edit"]'], ['#/users/roles', '[data-action="role-toggle"]'], ['#/users/grants'], ['#/sections', '[data-action="sec-toggle"]'], ['#/settings']],
+  'kian@paranews.example': [['#/media'], ['#/media', '[data-action="med-open"]']],
 };
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
 

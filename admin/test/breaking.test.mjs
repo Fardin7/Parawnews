@@ -4,8 +4,9 @@ import assert from 'node:assert/strict';
 import { confirmChecks, checkBreakingConfirm, checkBreakingWithdraw, tickerState, tickerItem, checkTickerLabel, TICKER_MAX } from '../src/js/domain/breaking.js';
 import { createMockAdapter } from '../src/js/api/mock-adapter.js';
 import { MemoryStorage, seedContent } from './helpers.mjs';
+import { seedPermissionsFor } from '../src/js/config/permissions.js';
 
-const user = (role, id) => ({ id, role, active: true });
+const user = (role, id) => ({ id, roleId: role, status: 'active', active: true, permissions: seedPermissionsFor(role) });
 const LENA = user('editor', 'a2'), MARIA = user('chief', 'u-maria'), NEDA = user('reporter', 'a1');
 const src = [{ id: 's1', label: { fa: 'منبع' }, confidential: false }];
 const art = (over = {}) => ({ id: 'x', slug: 'article-x', status: 'in_review', isBreaking: true, sources: src, translations: [{ language: 'fa', status: 'approved' }],

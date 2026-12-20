@@ -24,10 +24,15 @@ From the brief ("do not guess; ask Hedi"). None blocks the first version. Each d
 | 18 | When may an account be hard-deleted (e.g. data-protection request)? | Hedi, Nadia | Only by the administrator through the API with a reason; refused while the person has stories (deactivate instead) |
 | 19 | How long may a panel session stay idle, and should it warn first? | Elena, Maria | Front end signs out after 30 minutes without input (open work saved first), no warning yet; real lifetime set by the server |
 | 20 | May administrators read confidential sources? | Maria, Elena | No: only editors, the chief editor and the story's author (`source.confidential.view`) |
-| 21 | Who may create/edit categories and content types? | Maria, Hedi | Chief editor + administrator (`section.manage`, `contentType.manage`); editors read-only |
+| 21 | Who may create/edit categories and content types? | Maria, Hedi | Chief editor + administrator (`category.manage`, `contenttype.manage`); editors read-only. Since v0.10.0 the administrator can change this in the Roles tab |
 | 22 | May a category or content type ever be deleted? | Hedi | No screen deletes; deactivate instead (stories keep it). A cleanup API for never-used items can come with the back end |
 | 23 | How does the public site show subcategories and new categories (pages, menus, URLs)? | Hedi | Not decided; admin stores the tree + slugs, preview shows the category path |
 | 24 | Should content types change how a story looks on the public site (label, layout)? | Hedi | Not yet: stored and filterable in the panel only |
 | 25 | Should locations be nested (country › province › city) instead of a flat list with a region label? | Hedi, Maria | Flat list + optional region text per language; easy to extend later |
 | 26 | How does the public map show locations outside the sample map (e.g. outside Iran/Europe) and new ones? | Hedi | Admin stores lat/long (+ x/y on the sample map or null); shown once the real map library is chosen (SPEC §9) |
-| 27 | Who may add locations: also editors/reporters on the fly while writing? | Maria | Chief editor + administrator only (`place.manage`); others pick from the list |
+| 27 | Who may add locations: also editors/reporters on the fly while writing? | Maria | Chief editor + administrator only (`location.manage`); others pick from the list; can be granted per role or directly since v0.10.0 |
+| 28 | Final permission list | Maria | The addendum's proposed list + `correction.approve`, `workflow.override`, `breaking.withdraw`, `source.confidential.view` (Fardin, 2026-12-20), 27 codes; changing it means one constants file + the contract enum |
+| 29 | Identity provider for sign-in: Google or a dedicated identity | Hedi, Elena | "Sign in with Google" shown disabled, "Not connected yet", behind the provider-neutral flag `externalSignIn` |
+| 30 | Do reporters get a lighter login than editors? | Elena, Hedi | Not decided; the login note says two-factor authentication is required for editors, chief editor and administrators (display only, `twoFactorAuth`) |
+| 31 | Which permissions may carry an expiry date? | Elena | Every direct grant may have one (optional, at most one year, ends at the end of the chosen day, Tehran time); role permissions never expire |
+| 32 | Should invitations be sent by email, and should an invitation expire? | Hedi, Elena | No email yet (`emailNotifications`); an invited account stays invited until the first sign-in or deactivation |

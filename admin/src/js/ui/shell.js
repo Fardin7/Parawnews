@@ -1,9 +1,9 @@
 // App frame: skip link, top bar, left menu (max 6 items, per role), main, prototype tools bar.
 import { html, icon, LOGO_MARK } from './dom.js';
 import { t, getLang, UI_LANGS, nameOf } from '../i18n/index.js';
-import { navFor, ROLES } from '../config/permissions.js';
+import { navFor } from '../config/permissions.js';
 import { notConnected, notConnectedNote } from './components.js';
-import { state } from '../state.js';
+import { state, roleName } from '../state.js';
 import { api } from '../api/index.js';
 
 export function brand() {
@@ -14,15 +14,26 @@ export function langSwitch() {
   return html`<div class="lang-switch" role="group" aria-label="${t('uiLang.label')}">${UI_LANGS.map((l) => html`<button type="button" class="lang-switch__btn" data-action="ui-lang" data-lang="${l}" lang="${l}" aria-label="${l === 'fa' ? 'فا فارسی' : 'EN English'}" aria-pressed="${l === getLang()}"><span class="lang-switch__full">${l === 'fa' ? 'فارسی' : 'English'}</span><span class="lang-switch__short" aria-hidden="true">${l === 'fa' ? 'فا' : 'EN'}</span></button>`)}</div>`;
 }
 
+/** Role switcher entries: the first account of every role (the signed-in one for their own role), plus every demo
+ *  account that has direct permissions (v0.10.0: the demo journalist with one extra permission). */
+export function switcherAccounts(accounts, me) {
+  const plain = accounts.filter((a) => !a.directCount);
+  const roles = [...new Set(plain.map((a) => a.roleId))];
+  const out = roles.map((r) => plain.find((a) => a.id === me.id && a.roleId === r) || plain.find((a) => a.roleId === r));
+  out.push(...accounts.filter((a) => a.directCount));
+  if (!out.some((o) => o.id === me.id)) { const self = accounts.find((a) => a.id === me.id); if (self) out.push(self); }
+  return out;
+}
+
 function protoBar(me) {
   const accounts = api.demoAccounts ? api.demoAccounts() : [];
-  // one entry per role; for the signed-in user's role, show the signed-in account itself
-  const firstOf = (role) => (role === me.role ? accounts.find((a) => a.id === me.id) : null) || accounts.find((a) => a.role === role);
+  const lang = getLang();
+  const label = (a) => `${a.roleName?.[lang] || roleName(a.roleId)}${a.directCount ? ` ${t('proto.plusDirect', { n: a.directCount })}` : ''} · ${nameOf(a)}`;
   return html`<section class="proto-bar" aria-label="${t('proto.title')}">
   <strong>${t('proto.title')}</strong>
   <label class="proto-bar__role">${t('proto.role')}
     <select class="select select--sm" data-action="role-switch">
-      ${ROLES.filter(firstOf).map((r) => html`<option value="${firstOf(r).email}" ${me.role === r ? html`selected` : ''}>${t(`role.${r}`)} · ${nameOf(firstOf(r))}</option>`)}
+      ${switcherAccounts(accounts, me).map((a) => html`<option value="${a.email}" ${a.id === me.id ? html`selected` : ''}>${label(a)}</option>`)}
     </select>
   </label>
   ${notConnectedNote('serverPermissions', t('proto.permissions'))}
@@ -40,7 +51,7 @@ export function shell(active) {
     <div class="topbar__end">
       ${langSwitch()}
       ${notConnected('emailNotifications', t('notifications'), { iconName: 'bell' })}
-      <div class="who"><span class="who__name">${nameOf(me)}</span><span class="who__role">${t(`role.${me.role}`)}</span></div>
+      <div class="who"><span class="who__name">${nameOf(me)}</span><span class="who__role">${roleName(me.roleId)}</span></div>
       <button type="button" class="btn btn--ghost btn--sm" data-action="logout">${icon('logout', { dir: true })}<span>${t('logout')}</span></button>
     </div>
   </header>

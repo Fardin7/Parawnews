@@ -1,17 +1,16 @@
 // Settings: planned features (feature flags, administrator) + audit log (editor, chief, administrator).
 import { html, icon, render } from '../ui/dom.js';
 import { t, fmtDateTime, nameOf, fmtNum } from '../i18n/index.js';
-import { can } from '../config/permissions.js';
 import { pager, emptyState } from '../ui/components.js';
-import { state, person } from '../state.js';
+import { can, state, person, roleName } from '../state.js';
 import { api } from '../api/index.js';
 
 export const title = () => t('nav.settings');
 
 function tabs(active) {
   const items = [
-    can(state.me, 'settings.manage') && { id: 'flags', href: '#/settings', label: t('settings.flags') },
-    can(state.me, 'audit.view') && { id: 'audit', href: '#/settings/audit', label: t('audit.title') },
+    can('role.manage') && { id: 'flags', href: '#/settings', label: t('settings.flags') },
+    can('auditlog.view') && { id: 'audit', href: '#/settings/audit', label: t('audit.title') },
   ].filter(Boolean);
   return html`<nav class="tabs" aria-label="${t('nav.settings')}"><ul>${items.map((i) => html`<li><a href="${i.href}" ${i.id === active ? html`aria-current="page"` : ''}>${i.label}</a></li>`)}</ul></nav>`;
 }
@@ -37,7 +36,9 @@ const AUDIT_KEYS = ['actorId', 'action', 'entityId', 'from', 'to', 'page'];
 const ACTION_OPTIONS = ['article', 'article.submit', 'article.approve', 'article.sendBack', 'article.schedule', 'article.unschedule', 'article.publish',
   'article.unpublish', 'article.restore', 'article.correct', 'article.reopened', 'article.update', 'article.moveSection', 'article.create',
   'article.publishLanguages', 'translation', 'translation.save', 'translation.requestReview', 'translation.approve', 'translation.sendBack',
-  'version', 'session'];
+  'version', 'session',
+  'user', 'user.invite', 'user.firstSignIn', 'user.role', 'user.deactivate', 'user.activate', 'role', 'role.create', 'role.update',
+  'role.activate', 'role.deactivate', 'permission', 'permission.grant', 'permission.revoke'];
 export function parseAuditQuery(qs = '') {
   const p = new URLSearchParams(qs);
   return Object.fromEntries(AUDIT_KEYS.map((k) => [k, (p.get(k) || '').trim()]).filter(([, v]) => v));
@@ -57,6 +58,8 @@ export const auditPage = (page) => { location.hash = toAuditHash({ ...lastAudit,
 function entityLink(e) {
   if (e.entityType === 'article') return html`<a href="#/articles/${e.entityId}" dir="ltr">${e.entityId}</a>`;
   if (e.entityType === 'translation') { const [id, lang] = e.entityId.split(':'); return html`<a href="#/articles/${id}${lang === 'fa' ? '' : `/lang/${lang}`}" dir="ltr">${e.entityId}</a>`; }
+  if (e.entityType === 'user' && can('user.manage')) return html`<a href="#/users/${e.entityId}" dir="ltr">user:${e.entityId}</a>`;
+  if (e.entityType === 'role' && can('role.manage')) return html`<a href="#/users/roles" dir="ltr">role:${e.entityId}</a>`;
   return html`<span dir="ltr">${e.entityType}:${e.entityId}</span>`;
 }
 
@@ -66,7 +69,7 @@ function auditFilters(f) {
   return html`<form class="filters" data-form="audit-filters" role="search" aria-label="${t('audit.filters')}">
     <div class="filters__grid">
       <div class="field"><label class="field__label" for="af-actor">${t('audit.actor')}</label>
-        <select class="select" id="af-actor" name="actorId">${opt('', t('audit.anyone'), f.actorId)}${state.people.map((p) => opt(p.id, `${nameOf(p)} · ${t(`role.${p.role}`)}`, f.actorId))}</select></div>
+        <select class="select" id="af-actor" name="actorId">${opt('', t('audit.anyone'), f.actorId)}${state.people.map((p) => opt(p.id, `${nameOf(p)} · ${roleName(p.roleId)}`, f.actorId))}</select></div>
       <div class="field"><label class="field__label" for="af-action">${t('audit.action')}</label>
         <select class="select" id="af-action" name="action" dir="auto">${opt('', t('audit.anyAction'), f.action)}${ACTION_OPTIONS.map((a) => opt(a, actLabel(a), f.action))}</select></div>
       <div class="field"><label class="field__label" for="af-entity">${t('audit.entity')}</label>
@@ -96,7 +99,7 @@ async function audit(main, query = '') {
     <thead><tr><th scope="col">${t('audit.when')}</th><th scope="col">${t('audit.who')}</th><th scope="col">${t('audit.what')}</th><th scope="col">${t('audit.item')}</th><th scope="col">${t('audit.reason')}</th></tr></thead>
     <tbody>${res.items.map((e) => html`<tr>
       <td><time datetime="${e.at}">${fmtDateTime(e.at)}</time></td>
-      <td>${nameOf(person(e.actorId))}<br><span class="muted">${e.actorRole ? t(`role.${e.actorRole}`) : ''}</span></td>
+      <td>${nameOf(person(e.actorId))}<br><span class="muted">${e.actorRole ? roleName(e.actorRole) : ''}</span></td>
       <td><code dir="ltr">${e.action}</code><br><span class="muted" dir="ltr" lang="en">${e.summary || ''}</span></td>
       <td>${entityLink(e)}</td>
       <td dir="auto">${e.reason || ''}</td>
@@ -107,8 +110,8 @@ async function audit(main, query = '') {
 
 export async function render_(main, params = {}) {
   const me = state.me;
-  const wantAudit = params.sub === 'audit' || !can(me, 'settings.manage');
-  if (wantAudit && can(me, 'audit.view')) return audit(main, params.query || '');
+  const wantAudit = params.sub === 'audit' || !can('role.manage');
+  if (wantAudit && can('auditlog.view')) return audit(main, params.query || '');
   return flags(main);
 }
 export { render_ as render };

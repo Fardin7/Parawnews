@@ -3,10 +3,9 @@
 // (#/articles?section=tech&page=2) so a filtered view can be bookmarked or shared.
 import { html, icon, render, $ } from '../ui/dom.js';
 import { t, nameOf, fmtDateTime, fmtNum } from '../i18n/index.js';
-import { can } from '../config/permissions.js';
 import { canEditArticle } from '../config/permissions.js';
 import { statusBadge, langChip, emptyState, pager, hint, toast } from '../ui/components.js';
-import { state, person, sectionPath, sectionOptions, typeName, placeName, placeLabelOf } from '../state.js';
+import { can, state, person, sectionPath, sectionOptions, typeName, placeName, placeLabelOf } from '../state.js';
 import { treeOrder } from '../domain/taxonomy.js';
 import { api } from '../api/index.js';
 import { displayHeadline } from './dashboard.js';
@@ -47,7 +46,7 @@ const opt = (value, label, current) => html`<option value="${value}" ${String(cu
 
 function filtersForm(f) {
   const me = state.me;
-  const authors = state.people.filter((p) => ['reporter', 'editor', 'chief'].includes(p.role));
+  const authors = state.people.filter((p) => (p.permissions || []).includes('article.create'));
   return html`<form class="filters" data-form="article-filters" role="search" aria-label="${t('list.filters')}">
   <div class="filters__search field">
     <label class="field__label" for="f-q">${t('list.search')}</label>
@@ -64,7 +63,7 @@ function filtersForm(f) {
       <select class="select" id="f-status" name="status">${opt('', t('list.anyStatus'), f.status)}${STATUSES.map((s) => opt(s, t(`status.${s}`), f.status))}</select></div>
     <div class="field"><label class="field__label" for="f-lang">${t('list.language')}</label>
       <select class="select" id="f-lang" name="lang">${opt('', t('list.anyLanguage'), f.lang)}${LANGS.map((l) => html`<optgroup label="${t(`lang.${l}`)}">${TSTATUS.map((s) => opt(`${l}:${s}`, t('list.langStatusOpt', { lang: t(`lang.${l}`), status: t(`tstatus.${s}`) }), f.lang))}</optgroup>`)}</select></div>
-    ${can(me, 'article.view.all') ? html`<div class="field"><label class="field__label" for="f-author">${t('list.author')}</label>
+    ${can('article.read') ? html`<div class="field"><label class="field__label" for="f-author">${t('list.author')}</label>
       <select class="select" id="f-author" name="authorId">${opt('', t('list.anyAuthor'), f.authorId)}${authors.map((p) => opt(p.id, nameOf(p), f.authorId))}</select></div>` : ''}
     <div class="field"><label class="field__label" for="f-from">${t('list.from')}</label><input class="input" id="f-from" name="from" type="date" value="${f.from || ''}" dir="ltr"></div>
     <div class="field"><label class="field__label" for="f-to">${t('list.to')}</label><input class="input" id="f-to" name="to" type="date" value="${f.to || ''}" dir="ltr"></div>
@@ -93,7 +92,7 @@ function row(a) {
   <td data-label="${t('list.col.updated')}"><time datetime="${a.updatedAt}">${fmtDateTime(a.updatedAt)}</time></td>
   <td data-label="${t('list.col.actions')}"><div class="tbl-actions">
     <a class="btn btn--secondary btn--sm" href="#/articles/${a.id}" aria-label="${t(editable ? 'list.editOf' : 'list.open', { title: h.text })}">${icon(editable ? 'edit' : 'doc')}${t(editable ? 'list.edit' : 'list.open')}</a>
-    ${can(me, 'article.moveSection') ? html`<button type="button" class="btn btn--ghost btn--sm" data-action="move-section" data-id="${a.id}" aria-label="${t('list.sectionsOf', { title: h.text })}">${icon('layers')}${t('list.sections')}</button>` : ''}
+    ${can('article.edit.any') ? html`<button type="button" class="btn btn--ghost btn--sm" data-action="move-section" data-id="${a.id}" aria-label="${t('list.sectionsOf', { title: h.text })}">${icon('layers')}${t('list.sections')}</button>` : ''}
   </div></td>
 </tr>`;
 }
@@ -104,7 +103,7 @@ let lastFilters = {};
 export async function render_(main, { query = '' } = {}) {
   const f = parseQuery(query);
   lastFilters = f;
-  const canWrite = can(state.me, 'article.create');
+  const canWrite = can('article.create');
   render(main, html`<div class="page-head"><div><h1 tabindex="-1">${t('nav.articles')}</h1></div>
   ${canWrite ? html`<a class="btn btn--primary" href="#/articles/new">${icon('plus')}${t('dash.new')}</a>` : ''}</div>
   ${hint('articles', t('hint.list.title'), t('hint.list.body'))}

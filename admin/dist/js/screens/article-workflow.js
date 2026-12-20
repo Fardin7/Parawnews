@@ -2,10 +2,9 @@
 // Which buttons appear comes from domain/workflow.js (the same table the server enforces).
 import { html, raw, icon, render, $ } from '../ui/dom.js';
 import { t, nameOf, fmtDateTime, fmtNum } from '../i18n/index.js';
-import { can } from '../config/permissions.js';
 import { availableActions, approvedLanguages, liveLanguages, unpublishedApproved, WF_LIMITS } from '../domain/workflow.js';
 import { notConnectedNote, toast, announce } from '../ui/components.js';
-import { state, person } from '../state.js';
+import { can, state, person } from '../state.js';
 import { removeRecovery } from '../editor/recovery.js';
 import { api } from '../api/index.js';
 import { getEditorCtx, save, submitForReview, showErrors } from './article-edit.js';
@@ -19,7 +18,7 @@ const BUTTONS = {
 const ORDER = ['send_back', 'unschedule', 'schedule', 'unpublish', 'restore', 'submit', 'approve', 'publish', 'publish_languages'];
 const DIALOG = new Set(['send_back', 'schedule', 'publish', 'unpublish', 'publish_languages']);
 
-export const isCorrectionMode = (me, article) => article.status === 'published' && can(me, 'article.correct');
+export const isCorrectionMode = (me, article) => article.status === 'published' && can('article.correct');
 
 /** Buttons for the top bar (secondary first, primary last = visually at the end). */
 export function actionButtons(me, article) {
@@ -34,7 +33,7 @@ export function actionButtons(me, article) {
 export function statusNotices(me, article, editable) {
   const out = [];
   const who = (id) => nameOf(person(id));
-  if (article.status === 'in_review' && can(me, 'article.approve')) out.push(html`<p class="notice notice--info">${icon('inbox')}<span>${t('wf.note.review')}</span></p>`);
+  if (article.status === 'in_review' && can('article.approve')) out.push(html`<p class="notice notice--info">${icon('inbox')}<span>${t('wf.note.review')}</span></p>`);
   if (['approved', 'scheduled'].includes(article.status) && editable) out.push(html`<p class="notice notice--warn">${icon('alert')}<span>${t('wf.note.approvedEdit')}</span></p>`);
   if (article.status === 'scheduled' && article.scheduledAt) {
     out.push(html`<div class="notice notice--info">${icon('calendar')}<span>${t('wf.note.scheduled', { time: fmtDateTime(article.scheduledAt) })}
@@ -222,7 +221,7 @@ export async function viewVersion(versionId) {
   const { sanitizeHtml } = await import('../editor/sanitize.js');
   const fa = v.snapshot.translations.find((x) => x.language === 'fa') || {};
   const isLatest = c.versions?.[0]?.id === v.id;
-  const canRestore = can(c.me, 'version.restore') && c.editable && !isLatest;
+  const canRestore = can('article.edit.any') && c.editable && !isLatest;
   const needNote = c.article.status === 'published';
   const dlg = $('#ver-dialog');
   render(dlg.querySelector('form'), html`<h2 id="ver-title">${t('ver.number', { n: fmtNum(v.number) })} · ${t(KIND[v.kind] || 'ver.kind.edit')}</h2>

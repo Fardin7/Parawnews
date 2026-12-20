@@ -22,7 +22,7 @@ test('login validates input and does not reveal whether an account exists', asyn
   const s = await as('NEDA@paranews.example');
   assert.match(s.token, /^mock_[0-9a-f]{48}$/);
   const me = await api.getMe();
-  assert.equal(me.role, 'reporter');
+  assert.equal(me.roleId, 'reporter');
   assert.ok(me.permissions.includes('article.create'));
 });
 

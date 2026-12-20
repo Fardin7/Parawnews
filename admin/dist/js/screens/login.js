@@ -1,8 +1,11 @@
 // Login screen. Design complete; authentication is MOCKED (flag realAuth). No password is checked,
 // stored or transmitted. Real sign-in will go through the identity provider chosen for the .NET back end.
+// v0.10.0: invite-only (no self-registration, no "create account" link); "Sign in with Google" is visible but
+// disabled behind the provider-neutral flag `externalSignIn` (identity provider still an open question);
+// two-factor authentication is a display-only note (flag `twoFactorAuth`).
 import { html, icon, render, $ } from '../ui/dom.js';
-import { t, nameOf } from '../i18n/index.js';
-import { notConnected } from '../ui/components.js';
+import { t, nameOf, getLang } from '../i18n/index.js';
+import { notConnected, notConnectedNote } from '../ui/components.js';
 import { brand, langSwitch } from '../ui/shell.js';
 import { api } from '../api/index.js';
 
@@ -32,13 +35,15 @@ export function renderLogin(root, { notice } = {}) {
       <button class="btn btn--primary btn--block" type="submit">${t('login.submit')}</button>
       <div class="login__alt">
         ${notConnected('passwordReset', t('login.forgot'), { iconName: 'lock', block: true })}
-        ${notConnected('realAuth', t('login.sso'), { iconName: 'shield', block: true })}
+        ${notConnected('externalSignIn', t('login.google'), { iconName: 'shield', block: true })}
       </div>
+      <p class="field__hint login__invite">${icon('lock')}<span>${t('login.inviteOnly')}</span></p>
+      <p class="login__2fa">${notConnectedNote('twoFactorAuth', t('login.twoFactor'))}</p>
     </form>
     <section class="login__demo" aria-labelledby="demo-title">
       <h2 id="demo-title">${t('login.demoTitle')}</h2>
       <ul>${accounts.map((a) => html`<li><button type="button" class="demo-account" data-action="demo-login" data-email="${a.email}">
-        <span class="demo-account__name">${t('login.demoAs', { name: nameOf(a) })}</span><span class="demo-account__role">${t(`role.${a.role}`)}</span></button></li>`)}</ul>
+        <span class="demo-account__name">${t('login.demoAs', { name: nameOf(a) })}</span><span class="demo-account__role">${a.roleName?.[getLang()] || a.roleId}${a.directCount ? ` ${t('proto.plusDirect', { n: a.directCount })}` : ''}</span></button></li>`)}</ul>
     </section>
   </main>
 </div>`);

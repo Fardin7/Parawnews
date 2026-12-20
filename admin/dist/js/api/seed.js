@@ -2,6 +2,8 @@
 // so the admin panel and the public site talk about the same stories, sections, places and authors.
 // Pure function: build.mjs ships the content as dist/js/api/seed-content.js; tests pass it directly.
 
+import { SEED_ROLES } from '../config/permissions.js';
+
 const LANGS = ['fa', 'en', 'de'];
 const esc = (s = '') => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const SAMPLE_BODY = {
@@ -15,10 +17,11 @@ const SAMPLE_SOURCE = {
 
 export const DEMO_PASSWORD_HINT = 'demo';
 
-/** Demo accounts: the four public authors + chief editor + administrator. */
+/** Demo accounts: the four public authors + chief editor + administrator + a demo journalist with one direct permission. */
 export function demoUsers(authors, nowIso) {
-  const u = (id, role, name, email, reviewLanguages) => ({
-    id, role, displayName: name, email, reviewLanguages, active: true, createdAt: '2026-11-01T08:00:00Z', lastSeenAt: nowIso, revision: 1,
+  const u = (id, roleId, name, email, reviewLanguages) => ({
+    id, roleId, status: 'active', active: true, displayName: name, email, reviewLanguages,
+    createdAt: '2026-11-01T08:00:00Z', firstSignInAt: '2026-11-01T09:00:00Z', lastSeenAt: nowIso, revision: 1,
   });
   return [
     u('a1', 'reporter', authors.a1, 'neda@paranews.example', ['fa']),
@@ -27,6 +30,24 @@ export function demoUsers(authors, nowIso) {
     u('a4', 'editor', authors.a4, 'jonas@paranews.example', ['de', 'en']),
     u('u-maria', 'chief', { fa: 'ماریا (سردبیر، نمونه)', en: 'Maria (Editor-in-Chief, sample)', de: 'Maria (Chefredaktion, Beispiel)' }, 'maria@paranews.example', ['fa', 'en']),
     u('u-admin', 'admin', { fa: 'تیم فنی (نمونه)', en: 'System administrator (sample)', de: 'Systemadministration (Beispiel)' }, 'admin@paranews.example', []),
+    // v0.10.0 demo: a reporter with ONE extra direct permission (media.manage), so the effect is visible in the role switcher.
+    u('u-kian', 'reporter', { fa: 'کیان (خبرنگار + میز عکس، نمونه)', en: 'Kian (reporter + photo desk, sample)', de: 'Kian (Reporter + Bildredaktion, Beispiel)' }, 'kian@paranews.example', ['fa']),
+  ];
+}
+
+/** Seed roles as stored records (names, descriptions, permission codes; active; display order). */
+export const seedRoles = () => SEED_ROLES.map((r, i) => ({ ...structuredClone(r), active: true, order: i + 1, revision: 1, createdAt: '2026-11-01T08:00:00Z' }));
+
+/** Direct grants: Kian's current one (media.manage, 30 days) and an expired one for Arash, so the report shows both states. */
+export function seedGrants(now = new Date()) {
+  const day = 864e5;
+  return [
+    { id: 'g-1', userId: 'u-kian', permissionCode: 'media.manage', reason: 'Covers the photo desk during the holidays (sample)',
+      grantedBy: 'u-admin', grantedAt: new Date(now.getTime() - 2 * day).toISOString(), expiresAt: new Date(now.getTime() + 30 * day).toISOString(),
+      removedBy: null, removedAt: null, removalReason: null },
+    { id: 'g-2', userId: 'a3', permissionCode: 'auditlog.view', reason: 'Fact-check of the November corrections (sample)',
+      grantedBy: 'u-admin', grantedAt: new Date(now.getTime() - 40 * day).toISOString(), expiresAt: new Date(now.getTime() - 10 * day).toISOString(),
+      removedBy: null, removedAt: null, removalReason: null },
   ];
 }
 
@@ -122,6 +143,29 @@ export const toManagedPlaces = (places) => places.map((p, i) => ({
 export function migrateDb(db) {
   if (db?.schemaVersion === 1) migrate1to2(db);
   if (db?.schemaVersion === 2) migrate2to3(db);
+  if (db?.schemaVersion === 3) migrate3to4(db);
+  return db;
+}
+
+/** Schema 3 -> 4: roles become data, users get roleId + status, direct grants (v0.10.0). Demo work is kept. */
+export function migrate3to4(db, now = new Date()) {
+  db.roles = db.roles || seedRoles();
+  for (const u of db.users) {
+    if (!u.roleId) u.roleId = u.role;
+    delete u.role;
+    delete u.permissions;
+    if (!u.status) u.status = u.active === false ? 'deactivated' : 'active';
+    u.active = u.status !== 'deactivated';
+    if (!u.firstSignInAt && u.status !== 'invited') u.firstSignInAt = u.createdAt;
+  }
+  if (!db.users.some((u) => u.id === 'u-kian' || u.email === 'kian@paranews.example')) {
+    const kian = demoUsers({ a1: {}, a2: {}, a3: {}, a4: {} }, now.toISOString()).find((u) => u.id === 'u-kian');
+    db.users.push(kian);
+  }
+  db.grants = db.grants || seedGrants(now);
+  db.counters.grant = Math.max(db.counters.grant || 0, db.grants.length);
+  for (const e of db.audit || []) if (e.actorRole === undefined) e.actorRole = db.users.find((u) => u.id === e.actorId)?.roleId;
+  db.schemaVersion = 4;
   return db;
 }
 
@@ -155,7 +199,7 @@ export function buildSeed(content, now = new Date()) {
   let auditN = 0;
   const log = (at, actorId, action, entityType, entityId, summary, reason) => {
     const actor = users.find((x) => x.id === actorId);
-    audit.push({ id: `al-${String(++auditN).padStart(4, '0')}`, at, actorId, actorRole: actor?.role, action, entityType, entityId, summary, ...(reason ? { reason } : {}) });
+    audit.push({ id: `al-${String(++auditN).padStart(4, '0')}`, at, actorId, actorRole: actor?.roleId, action, entityType, entityId, summary, ...(reason ? { reason } : {}) });
   };
 
   const all = [...stories, { ...breaking, isPublicBreaking: true }];
@@ -222,9 +266,11 @@ export function buildSeed(content, now = new Date()) {
   audit.sort((x, y) => y.at.localeCompare(x.at));
 
   return {
-    schemaVersion: 3,
+    schemaVersion: 4,
     seededAt: nowIso,
     users,
+    roles: seedRoles(),
+    grants: seedGrants(now),
     sections: [
       ...sections.map((s, i) => ({ id: s.id, slug: s.id, parentId: null, order: i + 1, name: s.name, description: s.desc, active: true, revision: 1 })),
       ...SEED_SUBSECTIONS.map((s, i) => ({ ...s, description: {}, active: true, order: i + 1, revision: 1 })),
@@ -235,6 +281,6 @@ export function buildSeed(content, now = new Date()) {
     versions,
     media,
     audit,
-    counters: { article: 100, audit: auditN, version: 0, media: 0, source: 0 },
+    counters: { article: 100, audit: auditN, version: 0, media: 0, source: 0, grant: 2 },
   };
 }

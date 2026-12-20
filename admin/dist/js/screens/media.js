@@ -3,11 +3,10 @@
 // then the call stops at "Not connected yet" because there is no file storage. Nothing pretends to be saved.
 import { html, icon, render, $ } from '../ui/dom.js';
 import { t, fmtDateTime, nameOf, fmtNum, getLang } from '../i18n/index.js';
-import { can } from '../config/permissions.js';
 import { APP_CONFIG } from '../config/app-config.js';
 import { validateMediaFile, validateMediaMeta, MEDIA_LIMITS } from '../domain/media-rules.js';
 import { notConnected, toast, emptyState, hint, pager } from '../ui/components.js';
-import { state, person } from '../state.js';
+import { can, state, person } from '../state.js';
 import { api } from '../api/index.js';
 
 export const title = () => t('nav.media');
@@ -34,7 +33,7 @@ export async function render_(main, { query = '' } = {}) {
   items = res.items;
   const l = getLang();
   render(main, html`<div class="page-head"><div><h1 tabindex="-1">${t('nav.media')}</h1><p class="muted">${t('med.intro')}</p></div>
-    ${can(state.me, 'media.upload') ? html`<button type="button" class="btn btn--primary" data-action="med-upload" aria-haspopup="dialog">${icon('plus')}${t('media.upload')}</button>` : ''}</div>
+    ${can('media.upload') ? html`<button type="button" class="btn btn--primary" data-action="med-upload" aria-haspopup="dialog">${icon('plus')}${t('media.upload')}</button>` : ''}</div>
   ${hint('media', t('med.hintTitle'), t('med.hintBody'))}
   <form class="filters filters--inline" data-form="med-filters" role="search" aria-label="${t('med.filters')}">
     <div class="filters__grid">
@@ -106,8 +105,8 @@ export function openDetails(id) {
   const m = items.find((x) => x.id === id);
   if (!m) return;
   openId = id;
-  const canEdit = can(state.me, 'media.upload');
-  const canArchive = can(state.me, 'media.archive');
+  const canEdit = can(['media.upload', 'media.manage']);
+  const canArchive = can('media.manage');
   const l = getLang();
   render($('#med-dialog form'), html`<h2 id="med-d-title">${t('med.details')}</h2>
     <div class="error-summary" tabindex="-1" hidden></div>

@@ -1,6 +1,6 @@
 {
   "name": "parawnews-admin",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
   "description": "ParawNews admin panel (editor CMS) front end. Mock data adapter behind contracts/openapi.yaml.",
   "type": "module",

@@ -3,17 +3,17 @@
 // note on a published story. The chief editor confirms; only then (and once the story is live) the ticker shows it.
 import { html, icon, render, $ } from '../ui/dom.js';
 import { t, nameOf, fmtDateTime, fmtNum } from '../i18n/index.js';
-import { can, canEditArticle } from '../config/permissions.js';
+import { canEditArticle } from '../config/permissions.js';
 import { TICKER_MAX, WITHDRAW_MIN, confirmChecks, tickerState, checkTickerLabel } from '../domain/breaking.js';
 import { toast } from '../ui/components.js';
-import { person } from '../state.js';
+import { can, person } from '../state.js';
 import { api } from '../api/index.js';
 import { getEditorCtx, save } from './article-edit.js';
 
 const LANG_DIR = { fa: 'rtl', en: 'ltr', de: 'ltr' };
 const errText = (e) => { const k = `err.${e?.problem?.code}`; return t(k) === k ? t('err.generic') : t(k); };
 
-export const canUseBreaking = (me, a) => can(me, 'breaking.flag') && canEditArticle(me, a) && a.status !== 'unpublished';
+export const canUseBreaking = (me, a) => canEditArticle(me, a) && a.status !== 'unpublished'; // whoever may edit the story may flag it
 
 /** The side-panel box. Shown to everyone who can see the story; controls only for those allowed. */
 export function breakingBox(me, a) {
@@ -46,9 +46,9 @@ export function breakingBox(me, a) {
     : (label.fa ? html`<p class="brk-label" lang="fa" dir="rtl">${label.fa}</p>` : '')}
   ${checks}
   <div class="side-actions">
-    ${a.isBreaking && !confirmed && can(me, 'breaking.confirm') ? html`<button type="button" class="btn btn--primary btn--sm" data-action="brk-confirm" aria-haspopup="dialog">${icon('check')}${t('brk.confirm')}</button>` : ''}
-    ${a.isBreaking && !confirmed && !can(me, 'breaking.confirm') ? html`<p class="field__hint">${t('brk.onlyChief')}</p>` : ''}
-    ${a.isBreaking && can(me, 'breaking.withdraw') ? html`<button type="button" class="btn btn--ghost btn--sm" data-action="brk-withdraw" aria-haspopup="dialog">${icon('close')}${t('brk.withdraw')}</button>` : ''}
+    ${a.isBreaking && !confirmed && can('breaking.confirm') ? html`<button type="button" class="btn btn--primary btn--sm" data-action="brk-confirm" aria-haspopup="dialog">${icon('check')}${t('brk.confirm')}</button>` : ''}
+    ${a.isBreaking && !confirmed && !can('breaking.confirm') ? html`<p class="field__hint">${t('brk.onlyChief')}</p>` : ''}
+    ${a.isBreaking && can('breaking.withdraw') ? html`<button type="button" class="btn btn--ghost btn--sm" data-action="brk-withdraw" aria-haspopup="dialog">${icon('close')}${t('brk.withdraw')}</button>` : ''}
   </div>
 </section>`;
 }

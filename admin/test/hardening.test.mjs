@@ -6,6 +6,7 @@ import { writeRecovery, readRecovery, removeRecovery, purgeRecovery, stripConfid
 import { canSeeConfidential } from '../src/js/config/permissions.js';
 import { createMockAdapter } from '../src/js/api/mock-adapter.js';
 import { MemoryStorage, seedContent } from './helpers.mjs';
+import { seedPermissionsFor } from '../src/js/config/permissions.js';
 
 test('recovery copies belong to one user: others cannot read them, sign-out purges only your own (+ legacy)', () => {
   const s = new MemoryStorage();
@@ -40,7 +41,7 @@ test('recovery: a broken record reads as none, a full storage returns false, con
 
 test('confidential sources: editors, chief and the author only (not administrators, not other reporters)', () => {
   const a = { authorId: 'a3' };
-  const u = (role, id) => ({ id, role, active: true });
+  const u = (role, id) => ({ id, roleId: role, status: 'active', active: true, permissions: seedPermissionsFor(role) });
   assert.equal(canSeeConfidential(u('editor', 'a2'), a), true);
   assert.equal(canSeeConfidential(u('chief', 'u-maria'), a), true);
   assert.equal(canSeeConfidential(u('reporter', 'a3'), a), true);

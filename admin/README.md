@@ -1,14 +1,14 @@
 # ParawNews admin panel (editor CMS), front end
 
 The newsroom panel where reporters write, editors review and the chief editor confirms. Persian first (RTL), English UI too.
-**Status: v0.6.0, all 6 phases built: the first complete version of the panel front end (mock back end).** See
+**Status: v0.10.0: all 6 phases + image resize, categories & content types, locations, and dynamic roles & permissions (mock back end).** See
 [CHANGELOG](CHANGELOG.md), the phase plan below and the handover documents:
 
 - [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md): each acceptance criterion of the brief and the test that proves it
 - [docs/SECURITY.md](docs/SECURITY.md): security controls, what is built and what must be server-side (for Elena)
 - [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md): WCAG 2.2 AA checklist
 - [docs/OPEN-QUESTIONS.md](docs/OPEN-QUESTIONS.md): open questions and the defaults used meanwhile
-- [docs/adr/](docs/adr/): decisions (0001–0006), [LICENSES.md](LICENSES.md): third-party code
+- [docs/adr/](docs/adr/): decisions (0001–0007), [LICENSES.md](LICENSES.md): third-party code
 
 ## Run it locally
 
@@ -45,7 +45,7 @@ node build.mjs
 
 `test/browser/*.test.mjs` drive Chromium with Playwright: editor (paste from Word / Google Docs, ZWNJ and Persian
 punctuation, mixed-direction text, autosave + crash recovery), workflow, languages, phase 5 screens, **e2e** (the full
-newsroom journey across four roles, menus per role, "Not connected yet" controls, sign-out and idle sign-out,
+newsroom journey across four roles, menus per role, **access** (invite, roles, direct grants, report, demo journalist), "Not connected yet" controls, sign-out and idle sign-out,
 confidential sources, no request to another host) and **a11y** (axe-core on 148 views + keyboard-only use).
 Playwright and axe-core are **not** npm dependencies here; install them once where the registry is reachable:
 `npm i -g playwright axe-core && npx playwright install chromium` (set `NODE_PATH` to the global `node_modules` if
@@ -60,7 +60,8 @@ admin/
   src/css/                  02 base/controls, 03 frame (top bar, menu, login), 04 components, 05 list + editor
   src/js/main.js            boot, hash router (#/dashboard, #/articles, #/settings/audit ...), delegated events
   src/js/config/
-    permissions.js          role -> permission matrix + ownership rules (pure, tested)
+    permissions.js          THE fixed permission list (code, area, dangerous, FA/EN/DE names), seed roles, can(),
+                            ownership rules (pure, tested; same list as the contract's PermissionCode enum)
     feature-flags.js        THE central list of unfinished features (pure, tested)
     app-config.js           apiMode 'mock' | 'http', page size, autosave interval ...
   src/js/api/
@@ -77,7 +78,8 @@ admin/
   src/js/editor/            editor.js (TipTap setup, lazy-loaded), nodes.js (Key points, Sources, resizable Figure, caret guard),
                             paste.js (Word/Docs/web clean-up), sanitize.js (DOMPurify + shared allow-list),
                             doc-model.js (editor document <-> API fields, pure), recovery.js (per-user crash copies)
-  src/js/domain/            pure rules shared by screens and mock: article-rules, workflow, breaking, media-rules, accounts
+  src/js/domain/            pure rules shared by screens and mock: article-rules, workflow, breaking, media-rules, accounts,
+                            access (effective permissions, grants, expiry, dangerous permissions, role edits), taxonomy, places
   src/vendor/               editor-vendor.js: TipTap core + StarterKit + Placeholder + DOMPurify (built by npm run vendor)
   scripts/                  bundle-vendor.mjs, vendor-entry.js
   test/                     node:test unit tests; browser/ Playwright tests; fixtures/ (Word + Google Docs paste HTML)
@@ -90,7 +92,8 @@ API contract: `../contracts/openapi.yaml`.
 ## The mock adapter
 
 - All data lives in this browser's `localStorage` under `pn.admin.db.v1`; the session in `sessionStorage` (`pn.admin.session`).
-- It behaves like the server will: checks the session on every call (401), checks the permission matrix (403), hides other
+- It behaves like the server will: checks the session on every call (401), checks the effective permissions (role + active
+  direct grants, expiry checked on every call) (403), hides other
   reporters' articles (404), validates input (400 with field errors), checks revisions (412) and writes the audit log.
 - Unfinished integrations answer **501 `not_connected`**. Nothing pretends to succeed. Changing feature flags through the API answers
   **501 `not_in_mock_yet`** (flags live in `feature-flags.js` in this stage). If the browser storage is full
@@ -110,26 +113,45 @@ To enable a feature once its back end exists: set `enabled: true` in `feature-fl
 
 | Flag | Where it shows today |
 |---|---|
-| `realAuth` | Login: "Sign in with organisation account" |
+| `realAuth` | Login: the mock-sign-in note; Users screen: "Real sign-in for these accounts" |
+| `externalSignIn` | Login: "Sign in with Google" (provider still open, flag name is provider-neutral) |
+| `twoFactorAuth` | Login: two-factor authentication note (editors, chief editor, administrators) |
 | `passwordReset` | Login: "Forgot password?" |
-| `serverPermissions` | Prototype bar: "Server-side permission checks" |
+| `serverPermissions` | Prototype bar + Users and roles: "Server-side permission checks" / "Real enforcement on the server" |
 | `emailNotifications` | Top bar: notifications bell |
 | `aiTranslation` | Editor + language screens: "Translate from Persian" |
 | `fileStorage` | Media library: "Save to the library" (after the upload checks), editor image picker |
 | `scheduledPublishing` | Schedule dialog: automatic publishing at the time |
-| `emailNotifications` | Also: Users → new account, "Send invitation email" |
-| `realAuth` | Also: Users screen, "Real sign-in for these accounts" |
+| `emailNotifications` | Also: Users and roles → Invite user, "Send invitation email" |
 
-## Roles (demo accounts)
+## Users, roles and permissions (v0.10.0)
+
+- **Invite-only.** Only email addresses the administrator registered can sign in (Users and roles → Invite user). The
+  account is **Invited** until the first sign-in, then **Active**. No self-registration. **Deactivate** (reason
+  required) stops access at once; accounts are never deleted on a screen.
+- **One role per person.** A role is a set of permissions from the **fixed list** in `config/permissions.js` (27 codes
+  in 7 areas). Administrators create and edit roles (Roles tab) but cannot invent permissions. Editing a role's
+  permissions asks for confirmation: "This changes permissions for N users" (reason required).
+- **Direct permissions** on top of the role (user profile): tick a permission, give a reason and an optional end date.
+  Removing one also needs a reason; the record stays. Expired grants show as expired. The **Direct grants** tab lists
+  everyone with direct permissions for regular review.
+- **Effective permissions** = role + active direct grants. The server (today the mock) computes them and returns them
+  as `user.permissions` and `GET /me/permissions`; screens ask one helper, `can('code')` in `state.js`.
+- **Dangerous permissions** (`user.manage`, `role.manage`, `article.delete.hard`) belong to the Administrator role only:
+  visible but locked for other roles and for direct grants. The last active administrator keeps the role and stays active.
+- Every change is in the audit log with who, when and why (`user.invite`, `user.role`, `user.deactivate|activate`,
+  `role.create|update|activate|deactivate`, `permission.grant|revoke`).
 
 | Role | Sample account | Sees |
 |---|---|---|
 | Reporter | Neda Karimi, Arash Rostami | Dashboard (own drafts, sent back, overdue), Articles (own), Media |
+| Reporter + 1 direct permission | Kian (sample) | Same as a reporter, plus **Archive / restore** in the media library (`media.manage`, ends in 30 days) |
 | Editor | Lena Hoffmann (reviews DE, EN), Jonas Weber (DE, EN) | + review queue, scheduled, breaking, Categories, types & locations (read-only), Audit log |
 | Chief editor | Maria (FA, EN) | Everything an editor sees + breaking confirmation, corrections, override, manage categories, content types + locations |
-| Administrator | System administrator | Users, Categories, types & locations (manage), Settings (flags), Audit log, hard delete (never on normal screens); no confidential sources |
+| Administrator | System administrator | Users and roles, Categories, types & locations (manage), Settings (flags), Audit log, hard delete (never on normal screens); no confidential sources |
 
-Permission checks in the browser are UX only. **Real enforcement is server-side, not built yet.**
+The role switcher in the yellow bar lists one account per role plus every demo account with direct permissions
+("Reporter +1 direct · Kian"). Permission checks in the browser are UX only. **Real enforcement is server-side, not built yet.**
 
 ## Phase plan
 
@@ -144,6 +166,8 @@ Permission checks in the browser are UX only. **Real enforcement is server-side,
    content types (News, Article, Report + your own) with a type selector in the editor and a type filter in the list
 8. ✅ (v0.9.0) Locations you can add yourself (FA/EN/DE names, region, slug, latitude/longitude, reorder,
    deactivate), used by the new-story form, the editor and a location filter in the list
+9. ✅ (v0.10.0) Dynamic roles and permissions: fixed permission list, roles you define, direct grants with reason and
+   expiry, effective permissions, direct grants report, invite-only accounts, Google sign-in button "Not connected yet"
 
 Signing out saves open work first and deletes your unsaved-text copies; after 30 minutes without input the panel signs
 out by itself (`APP_CONFIG.idleMinutes`).

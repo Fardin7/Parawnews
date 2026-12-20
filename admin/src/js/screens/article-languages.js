@@ -35,7 +35,7 @@ export function languageTabs(article, current) {
 }
 
 /** Who may approve this language (shown so a reporter or editor knows whom to ask). */
-const reviewersOf = (lang) => state.people.filter((p) => p.active !== false && (p.reviewLanguages || []).includes(lang) && ['editor', 'chief'].includes(p.role)).map(nameOf);
+const reviewersOf = (lang) => state.people.filter((p) => p.active !== false && (p.reviewLanguages || []).includes(lang) && (p.permissions || []).includes('translation.approve')).map(nameOf);
 
 // ---------------------------------------------------------------- render
 export async function render(main, { id, lang }) {

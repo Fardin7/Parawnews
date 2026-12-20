@@ -1,9 +1,9 @@
 // Home / task board. One primary action ("New article"); role-specific lists.
 import { html, icon, render } from '../ui/dom.js';
 import { t, getLang, fmtDateTime, nameOf } from '../i18n/index.js';
-import { can, canApproveTranslation } from '../config/permissions.js';
+import { canApproveTranslation } from '../config/permissions.js';
 import { statusBadge, langChip, emptyState, hint } from '../ui/components.js';
-import { state, person, sectionName, placeName } from '../state.js';
+import { can, state, person, sectionName, placeName } from '../state.js';
 import { api } from '../api/index.js';
 
 export const title = () => t('nav.dashboard');
@@ -43,13 +43,13 @@ const scheduleLine = (a) => html`<p class="task__when">${icon('calendar')}${t('d
 // Ticker state from the summary: waiting for the chief editor, confirmed (shows once live), or on the ticker now.
 const breakingLine = (a) => {
   const key = !a.breakingConfirmed ? 'breaking.awaiting' : a.status === 'published' ? 'breaking.confirmed' : 'breaking.confirmedNotLive';
-  const act = !a.breakingConfirmed && can(state.me, 'breaking.confirm') ? html` <a href="#/articles/${a.id}">${t('breaking.review')}</a>` : '';
+  const act = !a.breakingConfirmed && can('breaking.confirm') ? html` <a href="#/articles/${a.id}">${t('breaking.review')}</a>` : '';
   return html`<p class="task__when ${a.breakingConfirmed ? '' : 'task__when--breaking'}">${icon('bolt')}<span>${t(key)}${act}</span></p>`;
 };
 
 export async function render_(main) {
   const me = state.me;
-  const canWrite = can(me, 'article.create');
+  const canWrite = can('article.create');
   const header = html`<div class="page-head">
   <div><h1 tabindex="-1">${t('dash.hello', { name: nameOf(me) })}</h1><p class="muted">${t('dash.intro')}</p></div>
   ${canWrite ? html`<a class="btn btn--primary btn--lg" href="#/articles/new">${icon('plus')}${t('dash.new')}</a>` : ''}
@@ -59,7 +59,7 @@ ${canWrite ? hint('dashboard', t('hint.dash.title'), t('hint.dash.body')) : ''}`
   render(main, html`${header}<p class="loading">${t('loading')}</p>`);
 
   let cols;
-  if (can(me, 'article.view.all') && can(me, 'article.approve')) {
+  if (can('article.read') && can('article.approve')) {
     // Editor + chief editor: the four lists from the brief.
     const [review, overdue, scheduled, breaking] = await Promise.all([
       api.listArticles({ reviewableBy: me.id, sort: 'deadline', pageSize: 6 }),

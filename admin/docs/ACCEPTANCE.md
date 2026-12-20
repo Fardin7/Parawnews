@@ -17,6 +17,23 @@ test:browser` (Playwright + Chromium; axe-core for the accessibility sweep). Sta
 | 10 | First-time user can create and submit an article without help (usability check with Maria's team) | ⏳ | Needs people. Supports: one primary "New article" button, first-time hints, error summary with links, readiness checklist. To do with Maria's team |
 | 11 | The OpenAPI contract exists and the mock adapter implements it | ✅ | `contracts/openapi.yaml` (Redocly lint: valid); Unit `mock-adapter` contract conformance (the mock exposes every Admin.Api operationId) |
 
+## Addendum v4: roles, permissions and user access (v0.10.0)
+
+Status 2026-12-20: unit tests pass (154); browser tests written, not yet run here (Playwright + axe-core not installed); checked by hand in a browser (FA/EN, 375 px).
+
+| # | Criterion | Proof |
+|---|---|---|
+| A1 | The administrator invites a user with an email and a role; the user appears as "invited"; no self-registration | Unit `access` "invite-only"; Browser `access` "invite a user" (lowercase email, invited → active at first sign-in, no register link) |
+| A2 | Roles created and edited from the fixed list; editing shows the number of affected users and asks for confirmation | Unit `access` "roles"; Browser `access` "roles" (confirm dialog with N = 3 reporters, reason) |
+| A3 | Dangerous permissions only in the Administrator role, never granted directly | Unit `access` "dangerous permissions…", "direct grant rules", mock "dangerous refused"; Browser `access` (locked checkboxes with explanation) |
+| A4 | A direct grant needs a reason, may expire, shows apart from role permissions; removal needs a reason | Unit `access` "direct grant rules", "removing a grant", "expiry"; Browser `access` "direct permission" |
+| A5 | Effective permissions = role + direct | Unit `access` "effective permissions = role + active direct grants", mock "/me/permissions" |
+| A6 | The direct grants report lists everyone with direct permissions | Unit `access` mock "direct grants report"; Browser `access` "direct grants report" |
+| A7 | The demo journalist with one extra permission sees one more action than a normal journalist | Unit `access` mock (Kian may archive, Neda gets 403); Browser `access` "role switcher" (Archive button) |
+| A8 | Every change in the audit log with who, when and why | Unit `access` (permission.grant / revoke, role.update with affected users, user.role, user.activate) |
+| A9 | Google sign-in disabled and "Not connected yet" | Browser `access` "login"; `e2e` "Not connected yet" rule; Unit `feature-flags` |
+| A10 | Keyboard, RTL/LTR, WCAG 2.2 AA, v3 look and feel | Browser `a11y` PLAN: Users list, invite, profile, deactivate, grant + remove dialogs, Roles, role new/edit/(de)activate, Direct grants, Kian's media dialog |
+
 ## Definition of done
 
 | Item | Status | Where |
@@ -24,7 +41,7 @@ test:browser` (Playwright + Chromium; axe-core for the accessibility sweep). Sta
 | Code and automated tests pass (workflow, roles, feature flags; RTL and paste) | ✅ | 109 unit + 38 browser tests (see README "Verified in phase 6") |
 | No secrets in the repo; dependencies and licences listed | ✅ | Pattern scan in phase 6 found none; [LICENSES.md](../LICENSES.md) |
 | README: run locally, how the mock adapter works, how to enable a feature flag | ✅ | [README.md](../README.md) |
-| Short ADR with the decisions (TipTap, contract, feature flags, security notes) | ✅ | [docs/adr/](adr/) 0001–0006, [SECURITY.md](SECURITY.md) |
+| Short ADR with the decisions (TipTap, contract, feature flags, security notes, permission model) | ✅ | [docs/adr/](adr/) 0001–0007, [SECURITY.md](SECURITY.md) |
 | Editor: resize an inserted image (drag handle + keyboard buttons), public page shows the size | ✅ | `test/figure.test.mjs`, `test/browser/editor.test.mjs` "Image size" |
 | Accessibility checklist completed | ✅ | [ACCESSIBILITY.md](ACCESSIBILITY.md) (open items: screen reader sessions, usability check) |
 

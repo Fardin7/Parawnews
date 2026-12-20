@@ -2,6 +2,66 @@
 
 Every decision, newest first, with the reason. Details of the architecture: [ADR 0001](docs/adr/0001-structure-contract-flags.md).
 
+## v0.10.0 – 2026-12-20: dynamic roles, permissions and user access (addendum v4)
+
+### Decisions
+- **One fixed permission list** (27 codes, 7 areas: Articles, Translation, Breaking news, Media, Structure, Users and
+  security, Audit) in `config/permissions.js`, with FA/EN/DE names and a `dangerous` flag; the contract's
+  `PermissionCode` enum is the same list (unit test). Administrators combine permissions into roles; they cannot invent
+  new ones. *Why:* Elena; one list for front end and .NET back end.
+- **The proposed list plus four codes** (Fardin chose this): `correction.approve`, `workflow.override`,
+  `breaking.withdraw`, `source.confidential.view`. *Why:* without them four v3 rules would disappear (chief approves
+  corrections, chief four-eyes override, editors take items off the ticker, administrators do not see confidential
+  sources). Old codes folded in: dashboard, own stories, media library and version history are open to every signed-in
+  user; moving a story and restoring a version need `article.edit.any`; send back is `article.review`; bringing back an
+  unpublished story is `article.unpublish`; flagging breaking news needs edit rights on the story; settings are
+  `role.manage`; `record.hardDelete` → `article.delete.hard`; `section/contentType/place.manage` →
+  `category/contenttype/location.manage`.
+- **Roles are data**: seed roles Reporter, Editor, Chief editor, Administrator (same permissions as v0.9.0) plus roles
+  the administrator creates (names FA/EN/DE, description, permanent id = slug). Each person has exactly **one role**.
+  Roles are never deleted; a role that active or invited people have, and the Administrator role, cannot be deactivated.
+- **Editing a role's permissions** opens "This changes permissions for N users" with what is added and removed and a
+  required reason. Name-only edits save directly.
+- **Dangerous permissions** `user.manage`, `role.manage`, `article.delete.hard`: Administrator role only (always kept),
+  never for another role, never granted directly. Shown, but locked with an explanation. The rules drop them outside the
+  Administrator role even if stored data contained them.
+- **Direct permissions** per person: reason required, optional end date (end of that day, Tehran time; at most one
+  year), shown apart from role permissions; removal needs a reason and keeps the record (who, when, why). Expired grants
+  show as expired and stop counting at once. A permission the role already gives cannot be granted again.
+- **Effective permissions = role + active direct grants**, computed by the server (the mock, on every call), returned in
+  `user.permissions` and `GET /me/permissions`. Screens, buttons and menu items ask one helper: `can('code')` in
+  `state.js`. *Never security:* real enforcement is server-side, not built yet (`serverPermissions`).
+- **Invite-only access**: "Invite user" (email required, unique, stored lowercase; names; role). Status **invited →
+  active** at the first sign-in → **deactivated** (reason; access stops at once, also an open session). Reactivation
+  returns to active (or invited if never signed in). Role changes need a reason. The last **active** administrator can
+  never be deactivated or lose the role. No delete, no self-registration.
+- **Screens** (menu item renamed "Users and roles", the menu does not grow): tabs **Users** (list: name, email, role,
+  status, has direct permissions; filters role / status / direct; search), **Roles**, **Direct grants** (report for
+  regular review: person, permission, reason, end date, who granted it; filter by state and permission) and a
+  **profile** page per person (account, role, "From role" locked, "Direct permissions" checklist, grant history,
+  "Effective permissions"). The old account dialog is gone.
+- **Login**: "Sign in with Google" visible, disabled, "Not connected yet" (new provider-neutral flag `externalSignIn`;
+  the identity provider is still open), "Only invited accounts can sign in", and a display-only note that two-factor
+  authentication is required for editors, chief editor and administrators (flag `twoFactorAuth`).
+- **Demo**: new sample account **Kian** (reporter + direct `media.manage` for 30 days, "covering the photo desk"); he sees
+  Archive / Restore in the media library, which a normal reporter does not. The role switcher lists one account per role
+  plus accounts with direct permissions ("Reporter +1 direct · Kian"). Arash has an expired grant for the report.
+- **Audit**: `user.invite`, `user.firstSignIn`, `user.role`, `user.deactivate`, `user.activate`, `role.create`,
+  `role.update` (with added / removed / affected users), `role.activate`, `role.deactivate`, `permission.grant`,
+  `permission.revoke`, each with who, when and the reason; new filter groups in the audit screen.
+- **Contract** (OpenAPI 0.10.0): `listPermissions`, `createRole`, `updateRole` (`PATCH /roles/{id}`), `inviteUser`
+  (replaces `createUser`), `listUserGrants`, `addPermissionGrant`, `removePermissionGrant`
+  (`POST …/permission-grants/{id}/removal`), `listPermissionGrants` (report), `getMyPermissions` (`GET /me/permissions`);
+  schemas `Permission`, `PermissionCode`, `PermissionArea`, `Role`, `RoleInput`, `RolePatch`, `UserStatus`,
+  `UserPermissionGrant`, `GrantInput`, `MyPermissions`; `User.roleId` + `status`; `RoleId` is now a slug pattern;
+  `x-permission` values renamed to the fixed list.
+- **Media**: editing alt text / caption / credit is allowed with `media.upload` or `media.manage` (before: upload only),
+  so a "manage the library" permission really manages it.
+- **Browser data migrated** schema 3 → 4 (`role` → `roleId`, status, roles, grants, Kian); nothing is wiped.
+- Rules in `domain/access.js` (new) and `domain/accounts.js` (pure; screen and mock). ADR 0007.
+- Windows fixes: `build.mjs` and the i18n test resolved paths with `URL.pathname` (gave `C:\C:\…` on Windows); now `fileURLToPath`. The contract test tolerates CRLF line endings.
+- Verified: 154 unit tests pass (`npm test`). Browser tests (new `test/browser/access.test.mjs`, a11y PLAN extended) are written but not run yet on this machine (Playwright + axe-core not installed). Checked by hand in a browser: direct grant with reason, role edit confirmation ("3 users"), grants report, audit entries, Kian sees Archive and Neda does not, Persian + English, 375 px without sideways scroll, no console errors.
+
 ## v0.9.0 – 2026-12-20: dynamic locations
 
 ### Decisions

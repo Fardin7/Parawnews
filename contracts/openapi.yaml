@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ParawNews Admin API
-  version: 0.1.0
+  version: 0.10.0
   license: { name: Proprietary (ParawNews), identifier: LicenseRef-ParawNews }
   summary: Contract between the admin panel front end and the future C#/.NET back ends.
   description: |
@@ -26,7 +26,13 @@ info:
     - Rich text (`bodyHtml`) is sanitised server-side on save AND on render; the client also sanitises.
     - Every state-changing call writes an AuditLogEntry server-side (the client never writes audit entries).
     - Permission checks shown in the front end are UX only; the server is authoritative
-      (`x-permission` on each operation names the permission from `admin/src/js/config/permissions.js`).
+      (`x-permission` on each operation names a code from the FIXED list `PermissionCode`, the same list as
+      `admin/src/js/config/permissions.js`; `a | b` = any of; no `x-permission` = any signed-in, active user).
+    - Access model (v0.10.0): each user has exactly ONE role; a role is a set of permissions; a user can also have
+      DIRECT grants (reason required, optional expiry). Effective permissions = role permissions + active direct
+      grants. The dangerous permissions `user.manage`, `role.manage`, `article.delete.hard` belong to the
+      Administrator role only: never in another role, never granted directly. Invite-only: only registered emails
+      sign in; deactivation stops access at once. The last active administrator keeps the role and stays active.
 servers:
   - url: http://localhost:5080/api/v1
     description: Future local .NET Admin.Api (not built)
@@ -78,9 +84,17 @@ paths:
     get:
       tags: [auth]
       operationId: getMe
-      summary: Current user with role and permissions
+      summary: Current user with role and EFFECTIVE permissions (role + active direct grants)
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Me' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+  /me/permissions:
+    get:
+      tags: [auth]
+      operationId: getMyPermissions
+      summary: Effective permissions of the signed-in person and where each comes from (role or direct grant)
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/MyPermissions' } } } }
         '401': { $ref: '#/components/responses/Problem' }
   /auth/password-reset:
     post:
@@ -97,14 +111,52 @@ paths:
         '202': { description: Accepted. Same response whether or not the address exists (no account enumeration). }
         '501': { $ref: '#/components/responses/NotConnected' }
 
+  /permissions:
+    get:
+      tags: [users]
+      operationId: listPermissions
+      summary: The fixed permission list (code, area, dangerous flag, names). Administrators combine these into roles; they cannot add new ones.
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Permission' } } } } }
   /roles:
     get:
       tags: [users]
       operationId: listRoles
-      summary: Roles and their permissions
-      x-permission: user.manage
+      summary: Roles with their permissions and user counts (names are shown everywhere, so any signed-in user may read them)
       responses:
         '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Role' } } } } }
+    post:
+      tags: [users]
+      operationId: createRole
+      summary: Create a role from the fixed permission list. Dangerous permissions are refused (Administrator role only).
+      x-permission: role.manage
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/RoleInput' } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Role' } } } }
+        '400': { $ref: '#/components/responses/ValidationProblem' }
+  /roles/{roleId}:
+    parameters: [{ name: roleId, in: path, required: true, schema: { $ref: '#/components/schemas/RoleId' } }]
+    patch:
+      tags: [users]
+      operationId: updateRole
+      summary: |
+        Change names, description, permissions, or activate / deactivate (active). Never deletes.
+        A permission change affects every user with the role (the client confirms "This changes permissions for N users");
+        `reason` is required for permission changes and for (de)activation. The Administrator role always keeps the
+        dangerous permissions and cannot be deactivated; a role that active or invited users have cannot be deactivated.
+      x-permission: role.manage
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/RolePatch' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Role' } } } }
+        '400': { $ref: '#/components/responses/ValidationProblem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { description: 'role_admin (Administrator role cannot be deactivated) or role_in_use (people still have it)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '412': { $ref: '#/components/responses/Problem' }
   /users:
     get:
       tags: [users]
@@ -112,8 +164,10 @@ paths:
       summary: List accounts
       x-permission: user.manage
       parameters:
-        - { name: role, in: query, schema: { $ref: '#/components/schemas/RoleId' } }
-        - { name: active, in: query, schema: { type: boolean } }
+        - { name: roleId, in: query, schema: { $ref: '#/components/schemas/RoleId' } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/UserStatus' } }
+        - { name: active, in: query, schema: { type: boolean }, description: 'false = deactivated' }
+        - { name: hasDirect, in: query, schema: { type: boolean }, description: 'Has at least one active direct grant' }
         - { $ref: '#/components/parameters/q' }
         - { $ref: '#/components/parameters/page' }
         - { $ref: '#/components/parameters/pageSize' }
@@ -121,14 +175,14 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PagedUsers' } } } }
     post:
       tags: [users]
-      operationId: createUser
-      summary: Create an account
+      operationId: inviteUser
+      summary: Invite a person (invite-only access, no self-registration). The account is `invited` until the first sign-in.
       x-permission: user.manage
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/UserInput' } } }
       responses:
-        '201': { description: 'Created. No invitation email is sent until emailNotifications is connected.', content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+        '201': { description: 'Created with status invited. No invitation email is sent until emailNotifications is connected.', content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
         '400': { $ref: '#/components/responses/ValidationProblem' }
   /users/{userId}:
     parameters: [{ $ref: '#/components/parameters/userId' }]
@@ -143,7 +197,9 @@ paths:
     patch:
       tags: [users]
       operationId: updateUser
-      summary: Change name, role, review languages, or deactivate (active=false). Never deletes.
+      summary: |
+        Change name, role, review languages, or deactivate / reactivate (active=false/true). Never deletes.
+        `reason` is required for a role change and for (de)activation. Deactivation stops access at once.
       x-permission: user.manage
       parameters: [{ $ref: '#/components/parameters/ifMatch' }]
       requestBody:
@@ -157,11 +213,67 @@ paths:
       tags: [users]
       operationId: hardDeleteUser
       summary: Hard delete. Administrator only, never offered on normal screens; reason required.
-      x-permission: record.hardDelete
+      x-permission: article.delete.hard
       parameters: [{ $ref: '#/components/parameters/reason' }]
       responses:
         '204': { description: Deleted }
         '409': { description: 'Refused: own account, person with stories (in_use: deactivate instead) or a published story (unpublish first)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+  /users/{userId}/permission-grants:
+    parameters: [{ $ref: '#/components/parameters/userId' }]
+    get:
+      tags: [users]
+      operationId: listUserGrants
+      summary: One person's direct grants (active, expired and removed), newest first
+      x-permission: user.manage
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/UserPermissionGrant' } } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [users]
+      operationId: addPermissionGrant
+      summary: Give one permission directly, on top of the role. Reason required; optional expiry. Never a dangerous permission.
+      x-permission: user.manage
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/GrantInput' } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/UserPermissionGrant' } } } }
+        '400': { $ref: '#/components/responses/ValidationProblem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { description: 'permission_dangerous, permission_in_role (the role gives it), permission_granted (active grant exists), user_deactivated', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+  /users/{userId}/permission-grants/{grantId}/removal:
+    parameters:
+      - { $ref: '#/components/parameters/userId' }
+      - { name: grantId, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [users]
+      operationId: removePermissionGrant
+      summary: Remove a direct grant (reason required). The record stays with removedBy, removedAt and removalReason.
+      x-permission: user.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [reason], properties: { reason: { type: string, minLength: 5, maxLength: 1000 } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/UserPermissionGrant' } } } }
+        '400': { $ref: '#/components/responses/ValidationProblem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { description: grant_removed, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+  /permission-grants:
+    get:
+      tags: [users]
+      operationId: listPermissionGrants
+      summary: Direct grants report for regular review (everyone with direct permissions)
+      x-permission: user.manage
+      parameters:
+        - { name: state, in: query, schema: { type: string, enum: [current, active, expired, removed, all], default: current }, description: 'current = active + expired (not removed)' }
+        - { name: permissionCode, in: query, schema: { $ref: '#/components/schemas/PermissionCode' } }
+        - { name: userId, in: query, schema: { type: string } }
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/pageSize' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PagedGrants' } } } }
 
   /sections:
     get:
@@ -175,7 +287,7 @@ paths:
       operationId: createSection
       summary: New category or subcategory. The slug becomes the permanent id.
       description: Names in fa, en and de are required. parentId must exist and the tree may not get deeper than 3 levels.
-      x-permission: section.manage
+      x-permission: category.manage
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/SectionInput' } } }
@@ -192,7 +304,7 @@ paths:
         Deactivating keeps every story that uses the category; an inactive category (and everything below it) cannot be
         chosen for stories. The last active top-level category cannot be deactivated (409 last_active). A move that would
         create a cycle or exceed 3 levels is refused (400, parentId).
-      x-permission: section.manage
+      x-permission: category.manage
       parameters: [{ $ref: '#/components/parameters/ifMatch' }]
       requestBody:
         required: true
@@ -206,7 +318,7 @@ paths:
       tags: [sections]
       operationId: reorderSections
       summary: New order of the children of one parent (null = top level). Must list exactly those children.
-      x-permission: section.manage
+      x-permission: category.manage
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/SectionOrder' } } }
@@ -225,7 +337,7 @@ paths:
       tags: [content-types]
       operationId: createContentType
       summary: New content type. The slug becomes the permanent id.
-      x-permission: contentType.manage
+      x-permission: contenttype.manage
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/ContentTypeInput' } } }
@@ -238,7 +350,7 @@ paths:
       tags: [content-types]
       operationId: updateContentType
       summary: Rename, change slug, activate / deactivate (the last active type cannot be deactivated, 409 last_active)
-      x-permission: contentType.manage
+      x-permission: contenttype.manage
       parameters: [{ $ref: '#/components/parameters/ifMatch' }]
       requestBody:
         required: true
@@ -252,7 +364,7 @@ paths:
       tags: [content-types]
       operationId: reorderContentTypes
       summary: New display order. Must list every content type exactly once.
-      x-permission: contentType.manage
+      x-permission: contenttype.manage
       requestBody:
         required: true
         content: { application/json: { schema: { type: object, required: [orderedIds], properties: { orderedIds: { type: array, items: { $ref: '#/components/schemas/ContentTypeId' } } } } } }
@@ -271,7 +383,7 @@ paths:
       tags: [places]
       operationId: createPlace
       summary: New location. The slug becomes the permanent id; x/y on the sample map are computed by the server.
-      x-permission: place.manage
+      x-permission: location.manage
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/PlaceInput' } } }
@@ -284,7 +396,7 @@ paths:
       tags: [places]
       operationId: updatePlace
       summary: Rename, change slug, region or coordinates, activate / deactivate (the last active location cannot be deactivated, 409 last_active). Stories that use the location get the new name and coordinates.
-      x-permission: place.manage
+      x-permission: location.manage
       parameters: [{ $ref: '#/components/parameters/ifMatch' }]
       requestBody:
         required: true
@@ -298,7 +410,7 @@ paths:
       tags: [places]
       operationId: reorderPlaces
       summary: New display order. Must list every location exactly once.
-      x-permission: place.manage
+      x-permission: location.manage
       requestBody:
         required: true
         content: { application/json: { schema: { type: object, required: [orderedIds], properties: { orderedIds: { type: array, items: { $ref: '#/components/schemas/PlaceId' } } } } } }
@@ -311,8 +423,7 @@ paths:
       tags: [articles]
       operationId: listArticles
       summary: Search and filter. Reporters only receive their own articles (server-scoped).
-      x-permission: article.view.own | article.view.all
-      parameters:
+            parameters:
         - { name: section, in: query, description: Category id; includes its subcategories, schema: { $ref: '#/components/schemas/SectionId' } }
         - { name: type, in: query, description: Content type id, schema: { $ref: '#/components/schemas/ContentTypeId' } }
         - { name: place, in: query, description: Location id, schema: { $ref: '#/components/schemas/PlaceId' } }
@@ -349,8 +460,7 @@ paths:
       operationId: getArticle
       summary: One article with all language versions
       description: Confidential sources are removed unless the caller holds source.confidential.view or is the author (see Source.confidential).
-      x-permission: article.view.own | article.view.all
-      responses:
+            responses:
         '200': { description: OK, headers: { ETag: { schema: { type: string } } }, content: { application/json: { schema: { $ref: '#/components/schemas/Article' } } } }
         '404': { $ref: '#/components/responses/Problem' }
     patch:
@@ -375,7 +485,7 @@ paths:
       tags: [articles]
       operationId: hardDeleteArticle
       summary: Hard delete. Administrator only, never offered on normal screens (use unpublish).
-      x-permission: record.hardDelete
+      x-permission: article.delete.hard
       parameters: [{ $ref: '#/components/parameters/reason' }]
       responses:
         '204': { description: Deleted }
@@ -392,7 +502,7 @@ paths:
         in_review -send_back(comment)-> draft; approved -publish-> published;
         published -unpublish(reason)-> unpublished -restore-> published (or draft).
         Publishing requires every language that is going live to be `approved` (Persian always).
-      x-permission: article.submit | article.approve | article.sendBack | article.schedule | article.publish | article.unpublish | article.restore
+      x-permission: article.submit | article.approve | article.review | article.schedule | article.publish | article.unpublish
       parameters: [{ $ref: '#/components/parameters/ifMatch' }]
       requestBody:
         required: true
@@ -505,7 +615,6 @@ paths:
       tags: [versions]
       operationId: listVersions
       summary: Version history (who, when, diff summary)
-      x-permission: version.view
       responses:
         '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ArticleVersionSummary' } } } } }
   /articles/{articleId}/versions/{versionId}:
@@ -514,7 +623,6 @@ paths:
       tags: [versions]
       operationId: getVersion
       summary: One version with its full snapshot
-      x-permission: version.view
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ArticleVersion' } } } }
   /articles/{articleId}/versions/{versionId}/restore:
@@ -523,7 +631,7 @@ paths:
       tags: [versions]
       operationId: restoreVersion
       summary: Restore content from a version (creates a NEW version; history is never rewritten)
-      x-permission: version.restore
+      x-permission: article.edit.any
       description: Restores text (all languages), sections, place, byline setting, sources and images. Status and workflow
         dates are kept. Published articles need correctionNote; approved/scheduled articles go back to review if
         approved Persian text changes.
@@ -538,7 +646,6 @@ paths:
       tags: [media]
       operationId: listMedia
       summary: Media library
-      x-permission: media.view
       parameters:
         - { $ref: '#/components/parameters/q' }
         - { name: status, in: query, schema: { type: string, enum: [active, archived] } }
@@ -576,7 +683,6 @@ paths:
       tags: [media]
       operationId: getMedia
       summary: One media asset
-      x-permission: media.view
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/MediaAsset' } } } }
     patch:
@@ -584,7 +690,7 @@ paths:
       operationId: updateMedia
       summary: Edit alt / caption / credit, or archive (status=archived). Never deletes.
       description: Persian alt text (>= 5 characters), Persian caption and credit stay required. Archiving needs media.archive; stories that use the image keep it.
-      x-permission: media.upload | media.archive
+      x-permission: media.upload | media.manage
       parameters: [{ $ref: '#/components/parameters/ifMatch' }]
       requestBody:
         required: true
@@ -597,7 +703,7 @@ paths:
       tags: [audit]
       operationId: listAuditLog
       summary: Append-only log. Entries are never edited or deleted through the API.
-      x-permission: audit.view
+      x-permission: auditlog.view
       parameters:
         - { name: actorId, in: query, schema: { type: string } }
         - { name: action, in: query, schema: { type: string } }
@@ -623,7 +729,7 @@ paths:
       tags: [flags]
       operationId: updateFeatureFlag
       summary: Turn a flag on once its back end exists (administrator)
-      x-permission: settings.manage
+      x-permission: role.manage
       requestBody:
         required: true
         content: { application/json: { schema: { type: object, required: [enabled], properties: { enabled: { type: boolean } } } } }
@@ -704,7 +810,13 @@ components:
     LocalizedText:
       type: object
       properties: { fa: { type: string }, en: { type: string }, de: { type: string } }
-    RoleId: { type: string, enum: [reporter, editor, chief, admin] }
+    RoleId: { type: string, pattern: '^[a-z0-9]+(-[a-z0-9]+)*$', maxLength: 60, description: 'Role id = its slug at creation, permanent (seed: reporter, editor, chief, admin; admin = the Administrator role)' }
+    UserStatus: { type: string, enum: [invited, active, deactivated] }
+    PermissionArea: { type: string, enum: [articles, translation, breaking, media, structure, users, audit] }
+    PermissionCode:
+      type: string
+      description: 'The FIXED permission list (admin/src/js/config/permissions.js PERMISSION_CODES; a unit test keeps both equal). Dangerous = article.delete.hard, user.manage, role.manage.'
+      enum: [article.read, article.create, article.edit.own, article.edit.any, article.submit, article.review, article.approve, article.schedule, article.publish, article.unpublish, article.correct, correction.approve, workflow.override, source.confidential.view, article.delete.hard, translation.edit, translation.approve, breaking.confirm, breaking.withdraw, media.upload, media.manage, category.manage, contenttype.manage, location.manage, user.manage, role.manage, auditlog.view]
     SectionId: { type: string, pattern: '^[a-z0-9]+(-[a-z0-9]+)*$', maxLength: 60, description: 'Category id = its slug at creation (seed: politics, economy, culture, sports, tech, local, politics-iran, politics-germany)' }
     ContentTypeId: { type: string, pattern: '^[a-z0-9]+(-[a-z0-9]+)*$', maxLength: 60, description: 'Content type id = its slug at creation (seed: news, article, report)' }
     PlaceId: { type: string, pattern: '^[a-z0-9]+(-[a-z0-9]+)*$', maxLength: 60, description: 'Location id = its slug at creation (seed: berlin, cologne, munich, kermanshah, tehran, shiraz)' }
@@ -715,10 +827,10 @@ components:
       properties: { fa: { type: string, minLength: 1, maxLength: 60 }, en: { type: string, minLength: 1, maxLength: 60 }, de: { type: string, minLength: 1, maxLength: 60 } }
     ArticleStatus: { type: string, enum: [draft, in_review, approved, scheduled, published, unpublished] }
     TranslationStatus: { type: string, enum: [not_started, draft, awaiting_review, approved] }
-    EntityType: { type: string, enum: [article, translation, version, media, section, contentType, place, user, flag, session] }
+    EntityType: { type: string, enum: [article, translation, version, media, section, contentType, place, user, role, flag, session] }
     FeatureFlagKey:
       type: string
-      enum: [aiTranslation, realAuth, passwordReset, serverPermissions, fileStorage, scheduledPublishing, emailNotifications]
+      enum: [aiTranslation, realAuth, passwordReset, serverPermissions, externalSignIn, twoFactorAuth, fileStorage, scheduledPublishing, emailNotifications]
 
     Problem:
       type: object
@@ -757,46 +869,122 @@ components:
         - $ref: '#/components/schemas/User'
         - type: object
           properties:
-            permissions: { type: array, items: { type: string } }
+            permissions: { type: array, items: { $ref: '#/components/schemas/PermissionCode' }, description: Effective permissions (role + active direct grants) }
+    MyPermissions:
+      type: object
+      required: [userId, roleId, permissions]
+      properties:
+        userId: { type: string }
+        roleId: { $ref: '#/components/schemas/RoleId' }
+        rolePermissions: { type: array, items: { $ref: '#/components/schemas/PermissionCode' } }
+        permissions: { type: array, items: { $ref: '#/components/schemas/PermissionCode' }, description: Effective = role + active direct grants }
+        sources:
+          type: array
+          items:
+            type: object
+            required: [code, from]
+            properties:
+              code: { $ref: '#/components/schemas/PermissionCode' }
+              from: { type: string, enum: [role, direct] }
+              expiresAt: { type: [string, 'null'], format: date-time }
 
+    Permission:
+      type: object
+      required: [code, area, dangerous, name]
+      properties:
+        code: { $ref: '#/components/schemas/PermissionCode' }
+        area: { $ref: '#/components/schemas/PermissionArea' }
+        dangerous: { type: boolean, description: 'Administrator role only; never in another role, never granted directly' }
+        name: { $ref: '#/components/schemas/RequiredLocalizedName' }
     Role:
       type: object
-      required: [id, permissions]
+      required: [id, name, permissionCodes, active]
       properties:
         id: { $ref: '#/components/schemas/RoleId' }
-        name: { $ref: '#/components/schemas/LocalizedText' }
-        permissions: { type: array, items: { type: string } }
+        name: { $ref: '#/components/schemas/RequiredLocalizedName' }
+        description: { $ref: '#/components/schemas/LocalizedText' }
+        permissionCodes: { type: array, items: { $ref: '#/components/schemas/PermissionCode' } }
+        active: { type: boolean }
+        order: { type: integer }
+        userCount: { type: integer, readOnly: true, description: Users with this role who are not deactivated (active + invited) }
+        revision: { type: integer }
+    RoleInput:
+      type: object
+      required: [id, name, permissionCodes]
+      properties:
+        id: { $ref: '#/components/schemas/RoleId' }
+        name: { $ref: '#/components/schemas/RequiredLocalizedName' }
+        description: { $ref: '#/components/schemas/LocalizedText' }
+        permissionCodes: { type: array, items: { $ref: '#/components/schemas/PermissionCode' } }
+        reason: { type: string, maxLength: 1000, description: Optional note for the audit log }
+    RolePatch:
+      type: object
+      properties:
+        name: { $ref: '#/components/schemas/RequiredLocalizedName' }
+        description: { $ref: '#/components/schemas/LocalizedText' }
+        permissionCodes: { type: array, items: { $ref: '#/components/schemas/PermissionCode' } }
+        active: { type: boolean }
+        reason: { type: string, minLength: 5, maxLength: 1000, description: Required when permissionCodes change or active changes }
     User:
       type: object
-      required: [id, displayName, email, role, active]
+      required: [id, displayName, email, roleId, status, active]
       properties:
         id: { type: string }
         displayName: { $ref: '#/components/schemas/LocalizedText' }
-        email: { type: string, format: email, description: Sensitive. Visible to administrators only. }
-        role: { $ref: '#/components/schemas/RoleId' }
+        email: { type: string, format: email, description: 'Sensitive. Visible to administrators only. Stored lowercase, unique.' }
+        roleId: { $ref: '#/components/schemas/RoleId' }
+        status: { $ref: '#/components/schemas/UserStatus' }
         reviewLanguages:
           type: array
           items: { $ref: '#/components/schemas/Language' }
           description: Languages this person may approve as a native reviewer
-        active: { type: boolean }
+        active: { type: boolean, readOnly: true, description: 'Convenience: status != deactivated' }
+        permissions: { type: array, readOnly: true, items: { $ref: '#/components/schemas/PermissionCode' }, description: Effective permissions now }
+        directCount: { type: integer, readOnly: true, description: 'Active direct grants (list responses)' }
         createdAt: { type: string, format: date-time }
+        invitedAt: { type: string, format: date-time }
+        invitedBy: { type: string }
+        firstSignInAt: { type: string, format: date-time }
         lastSeenAt: { type: string, format: date-time }
         revision: { type: integer }
     UserInput:
       type: object
-      required: [displayName, email, role]
+      required: [displayName, email, roleId]
       properties:
         displayName: { $ref: '#/components/schemas/LocalizedText' }
         email: { type: string, format: email }
-        role: { $ref: '#/components/schemas/RoleId' }
+        roleId: { $ref: '#/components/schemas/RoleId' }
         reviewLanguages: { type: array, items: { $ref: '#/components/schemas/Language' } }
     UserPatch:
       type: object
       properties:
         displayName: { $ref: '#/components/schemas/LocalizedText' }
-        role: { $ref: '#/components/schemas/RoleId' }
+        roleId: { $ref: '#/components/schemas/RoleId' }
         reviewLanguages: { type: array, items: { $ref: '#/components/schemas/Language' } }
-        active: { type: boolean }
+        active: { type: boolean, description: 'false = deactivate (access stops at once); true = reactivate' }
+        reason: { type: string, minLength: 5, maxLength: 1000, description: Required for a role change and for (de)activation }
+    UserPermissionGrant:
+      type: object
+      required: [id, userId, permissionCode, reason, grantedBy, grantedAt]
+      properties:
+        id: { type: string }
+        userId: { type: string }
+        permissionCode: { $ref: '#/components/schemas/PermissionCode' }
+        reason: { type: string }
+        grantedBy: { type: string }
+        grantedAt: { type: string, format: date-time }
+        expiresAt: { type: [string, 'null'], format: date-time }
+        removedBy: { type: [string, 'null'] }
+        removedAt: { type: [string, 'null'], format: date-time }
+        removalReason: { type: [string, 'null'] }
+        state: { type: string, enum: [active, expired, removed], readOnly: true }
+    GrantInput:
+      type: object
+      required: [permissionCode, reason]
+      properties:
+        permissionCode: { $ref: '#/components/schemas/PermissionCode' }
+        reason: { type: string, minLength: 5, maxLength: 1000 }
+        expiresAt: { type: [string, 'null'], format: date-time, description: 'Optional; the client sends the end of the chosen day (Tehran time)' }
 
     Section:
       type: object
@@ -1126,7 +1314,7 @@ components:
         at: { type: string, format: date-time }
         actorId: { type: string }
         actorRole: { $ref: '#/components/schemas/RoleId' }
-        action: { type: string, description: 'e.g. article.submit, article.unpublish, translation.approve, session.login' }
+        action: { type: string, description: 'e.g. article.submit, article.unpublish, translation.approve, session.login, user.invite, user.firstSignIn, user.role, user.deactivate, user.activate, role.create, role.update, role.activate, role.deactivate, permission.grant, permission.revoke' }
         entityType: { $ref: '#/components/schemas/EntityType' }
         entityId: { type: string }
         summary: { type: string }
@@ -1170,6 +1358,9 @@ components:
         publishedAt: { type: string, format: date-time }
         confirmedAt: { type: string, format: date-time }
 
+    PagedGrants:
+      type: object
+      properties: { items: { type: array, items: { $ref: '#/components/schemas/UserPermissionGrant' } }, page: { type: integer }, pageSize: { type: integer }, total: { type: integer } }
     PagedUsers:
       type: object
       properties: { items: { type: array, items: { $ref: '#/components/schemas/User' } }, page: { type: integer }, pageSize: { type: integer }, total: { type: integer } }

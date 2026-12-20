@@ -21,14 +21,17 @@ Legend: ✅ built in the front end · 🔶 simulated by the mock (must move to t
 | Control | State |
 |---|---|
 | Mock sign-in only: the password is not checked, nothing is sent anywhere; random opaque token in `sessionStorage` (closes with the tab) | 🔶 |
-| Real sign-in via an identity provider (decision open: architecture sync, Nadia + Elena); MFA for editors, chief and administrators recommended | ⛔ `realAuth` |
+| Real sign-in via an identity provider (decision open: Google or a dedicated identity, Hedi + Elena); "Sign in with Google" shown disabled; two-factor authentication required for editors, chief and administrators (display-only note) | ⛔ `externalSignIn`, `twoFactorAuth`, `realAuth` |
+| **Invite-only**: only emails the administrator registered can sign in (stored lowercase, unique); unknown and deactivated emails get the same 401; no self-registration endpoint | 🔶 mock · ⛔ server + IdP must also refuse unknown accounts |
 | Token handling for the real API: prefer an **HttpOnly, Secure, SameSite=Strict cookie** + anti-CSRF header (`X-CSRF-Token`, sent by `http-adapter.js` on every non-GET); if bearer tokens are used, keep them **in memory only**, never in `localStorage` | ✅ client side ready · ⛔ server |
-| Session lifetime and revocation (logout, deactivated account, role change ends sessions) | 🔶 mock (480 min, deactivated users get 401) · ⛔ |
+| Session lifetime and revocation (logout, deactivated account, role change ends sessions) | 🔶 mock (480 min; a deactivated user's open session gets 401 on the next call) · ⛔ |
 | **Idle sign-out after 30 minutes** without input (shared newsroom computers); open editors save first | ✅ (`APP_CONFIG.idleMinutes`) · ⛔ server idle timeout must also exist |
 | Login rate limiting / lock-out, password reset | ⛔ `passwordReset` |
-| Permission matrix (`config/permissions.js`, same names as `x-permission` in the contract); each role sees only its screens; direct links answer "no access" | ✅ UX · 🔶 mock enforces every call · ⛔ `serverPermissions` |
+| **Fixed permission list** (`config/permissions.js` = contract `PermissionCode` enum, unit test); roles are data; effective permissions = active role + active direct grants, recomputed on every call (expiry needs no job); screens use `can(code)` only as convenience; direct links answer "no access" | ✅ UX · 🔶 mock enforces every call (`domain/access.js`) · ⛔ `serverPermissions` |
+| **Dangerous permissions** (`user.manage`, `role.manage`, `article.delete.hard`) only in the Administrator role, never in another role, never granted directly; dropped from effective permissions outside that role even if stored data contains them | ✅ + 🔶 · ⛔ |
+| Direct grants and removals need a reason; records are never deleted (who, when, why, expiry, removal); role permission edits and role changes need a reason and are audited with the number of people affected | ✅ + 🔶 · ⛔ |
 | Reporters can read only their own stories: **404, not 403**, so other stories' existence is not revealed | 🔶 |
-| Account guards: no self-role-change, no self-deactivation, the last active administrator stays | ✅ + 🔶 (`domain/accounts.js`) · ⛔ |
+| Account guards: no self-role-change, no self-deactivation, the last **active** administrator keeps the role and stays active (invited administrators do not count); the Administrator role cannot be deactivated, nor a role people still have | ✅ + 🔶 (`domain/accounts.js`, `domain/access.js`) · ⛔ |
 | Hard delete only for administrators, only through the API with a reason, refused for published stories and people with stories; **no button anywhere** | 🔶 · ⛔ |
 | Feature-flag overrides from `localStorage` work **only in mock mode**; against the real API flags come from `GET /feature-flags` and the server refuses disabled features (501) | ✅ · ⛔ |
 

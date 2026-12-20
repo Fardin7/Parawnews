@@ -5,11 +5,11 @@
 //   confirms the save; on reopen the editor offers to restore it.
 import { html, icon, render, $, $$ } from '../ui/dom.js';
 import { t, nameOf, fmtDateTime, fmtNum, getLang } from '../i18n/index.js';
-import { can, canEditArticle, canSeeConfidential } from '../config/permissions.js';
+import { canEditArticle, canSeeConfidential } from '../config/permissions.js';
 import { APP_CONFIG } from '../config/app-config.js';
 import { validateForReview, LIMITS } from '../domain/article-rules.js';
 import { statusBadge, langChip, notConnected, hint, toast, announce } from '../ui/components.js';
-import { state, person, sectionPath, sectionOptions, typeName, typeOptions, placeOptions, placeLabelOf } from '../state.js';
+import { can, state, person, sectionPath, sectionOptions, typeName, typeOptions, placeOptions, placeLabelOf } from '../state.js';
 import { api } from '../api/index.js';
 import { languageTabs } from './article-languages.js';
 import { breakingBox, breakingDialog, onFlagChange } from './article-breaking.js';

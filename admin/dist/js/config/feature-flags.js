@@ -12,6 +12,8 @@ export const FEATURE_FLAGS = Object.freeze({
   realAuth:            { enabled: false, plannedFor: 'C# back end + identity provider (architecture sync)' },
   passwordReset:       { enabled: false, plannedFor: 'C# back end + email' },
   serverPermissions:   { enabled: false, plannedFor: 'C# Admin.Api' },
+  externalSignIn:      { enabled: false, plannedFor: 'Identity provider decision open (Google or own identity) — Hedi, Elena' },
+  twoFactorAuth:       { enabled: false, plannedFor: 'Identity provider; required for editors, chief editor, administrators' },
   fileStorage:         { enabled: false, plannedFor: 'C# back end + storage' },
   scheduledPublishing: { enabled: false, plannedFor: 'C# back end job runner' },
   emailNotifications:  { enabled: false, plannedFor: 'C# back end + email provider' },

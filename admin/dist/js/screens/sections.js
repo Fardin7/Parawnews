@@ -7,9 +7,8 @@
 // Rules live in domain/taxonomy.js so this screen and the mock (later the .NET API) refuse the same input.
 import { html, icon, render, $ } from '../ui/dom.js';
 import { t, fmtNum, getLang } from '../i18n/index.js';
-import { can } from '../config/permissions.js';
 import { toast, hint, announce } from '../ui/components.js';
-import { state } from '../state.js';
+import { can, state } from '../state.js';
 import { api } from '../api/index.js';
 import { LANGS, MAX_DEPTH, slugify, validateTermInput, checkParent, treeOrder, ancestors, descendants, movedOrder, pathName, isSelectable } from '../domain/taxonomy.js';
 import { validatePlaceInput, parseCoord, mapPosition } from '../domain/places.js';
@@ -23,7 +22,7 @@ let sections = [];
 let types = [];
 let places = [];
 const listOf = (kind) => (kind === 'ct' ? types : kind === 'pl' ? places : sections);
-const PERM = { cat: 'section.manage', ct: 'contentType.manage', pl: 'place.manage' };
+const PERM = { cat: 'category.manage', ct: 'contenttype.manage', pl: 'location.manage' };
 
 function tabs(active) {
   const items = [
@@ -138,7 +137,7 @@ export async function render_(main, { sub } = {}) {
   view = sub === 'types' ? 'types' : sub === 'places' ? 'places' : 'categories';
   [sections, types, places] = await Promise.all([api.listSections(), api.listContentTypes(), api.listPlaces()]);
   if (!main.isConnected) return;
-  const manage = can(state.me, PERM[{ types: 'ct', places: 'pl' }[view] || 'cat']);
+  const manage = can(PERM[{ types: 'ct', places: 'pl' }[view] || 'cat']);
   const intro = { types: 'ct.intro', places: 'pl.intro' }[view] || 'sec.intro';
   render(main, html`<div class="page-head"><div><h1 tabindex="-1">${t('nav.sections')}</h1><p class="muted">${t(intro)}</p></div></div>
   ${tabs(view)}

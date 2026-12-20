@@ -3,11 +3,19 @@ import { api } from './api/index.js';
 import { APP_CONFIG } from './config/app-config.js';
 import { treeOrder, pathName, isSelectable } from './domain/taxonomy.js';
 import { placeLabel } from './domain/places.js';
+import { can as canUser } from './config/permissions.js';
 import { setLang, getLang, UI_LANGS, dir } from './i18n/index.js';
 
 const LANG_KEY = 'pn.admin.uiLang';
 
-export const state = { me: null, people: [], sections: [], places: [], contentTypes: [] };
+export const state = { me: null, people: [], sections: [], places: [], contentTypes: [], roles: [] };
+
+/**
+ * THE central permission helper for screens, buttons and menu items: can('article.publish'), can(['a', 'b']) = any of.
+ * Based on the effective permissions (role + direct grants) the server returned for the signed-in person.
+ * A convenience only, never security: the server (C# Admin.Api; today the mock) is the real gatekeeper.
+ */
+export const can = (code) => canUser(state.me, code);
 
 export function initLang() {
   const saved = localStorage.getItem(LANG_KEY);
@@ -28,13 +36,16 @@ export async function loadSession() {
   if (!api.hasSession()) { state.me = null; return null; }
   try {
     state.me = await api.getMe();
-    [state.people, state.sections, state.places, state.contentTypes] = await Promise.all([api.listPeople(), api.listSections(), api.listPlaces(), api.listContentTypes()]);
+    [state.people, state.sections, state.places, state.contentTypes, state.roles] = await Promise.all([api.listPeople(), api.listSections(), api.listPlaces(), api.listContentTypes(), api.listRoles()]);
   } catch (e) {
     if (e.status === 401) state.me = null; else throw e;
   }
   return state.me;
 }
-export function clearSession() { state.me = null; state.people = []; }
+export function clearSession() { state.me = null; state.people = []; state.roles = []; }
+
+/** Role name in the UI language (roles are data since v0.10.0; names are edited in the Roles tab). */
+export const roleName = (id) => state.roles.find((r) => r.id === id)?.name?.[getLang()] || state.roles.find((r) => r.id === id)?.name?.en || id || '';
 
 export const person = (id) => state.people.find((p) => p.id === id);
 export const sectionName = (id) => state.sections.find((s) => s.id === id)?.name?.[getLang()] || id;

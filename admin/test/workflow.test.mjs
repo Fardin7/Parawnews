@@ -4,8 +4,9 @@ import assert from 'node:assert/strict';
 import { TRANSITIONS, availableActions, checkTransition, checkCorrectionNote, approvedLanguages } from '../src/js/domain/workflow.js';
 import { createMockAdapter } from '../src/js/api/mock-adapter.js';
 import { MemoryStorage, seedContent } from './helpers.mjs';
+import { seedPermissionsFor } from '../src/js/config/permissions.js';
 
-const user = (role, id = role) => ({ id, role, active: true });
+const user = (role, id = role) => ({ id, roleId: role, status: 'active', active: true, permissions: seedPermissionsFor(role) });
 const R = user('reporter', 'a1'), E = user('editor', 'a2'), C = user('chief', 'u-maria'), A = user('admin', 'u-admin');
 const ready = (over = {}) => ({
   id: 'x', status: 'draft', authorId: 'a1', createdBy: 'a1', sectionIds: ['local'], place: { lat: 1, lon: 2 }, sources: [{ label: { fa: 'منبع' } }], images: [],

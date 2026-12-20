@@ -114,14 +114,14 @@ test('mock: inactive location cannot be chosen, stories keep theirs; place chang
 });
 
 test('seed migration 2 -> 3 keeps demo work and makes places managed', () => {
-  const v3 = buildSeed(seedContent);
-  assert.equal(v3.schemaVersion, 3);
-  const v2 = structuredClone(v3);
+  const v4 = buildSeed(seedContent);
+  assert.equal(v4.schemaVersion, 4);
+  const v2 = structuredClone(v4);
   v2.schemaVersion = 2;
   v2.places = seedContent.places.map((p) => structuredClone(p));
   v2.articles[0].translations[0].headline = 'kept';
   const m = migrateDb(v2);
-  assert.equal(m.schemaVersion, 3);
+  assert.equal(m.schemaVersion, 4); // on through 3 -> 4 (roles)
   assert.equal(m.articles[0].translations[0].headline, 'kept');
   assert.ok(m.places.every((p) => p.slug === p.id && p.active === true && p.order >= 1 && p.revision === 1));
   // the mock loads old browser data through the same migration instead of reseeding
@@ -129,6 +129,6 @@ test('seed migration 2 -> 3 keeps demo work and makes places managed', () => {
   storage.setItem('pn.admin.db.v1', JSON.stringify(v2));
   createMockAdapter({ storage, sessionStorage: new MemoryStorage(), seedContent });
   const saved = JSON.parse(storage.getItem('pn.admin.db.v1'));
-  assert.equal(saved.schemaVersion, 3);
+  assert.equal(saved.schemaVersion, 4);
   assert.equal(saved.articles[0].translations[0].headline, 'kept');
 });

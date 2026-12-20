@@ -45,10 +45,13 @@ test('mock: edit text per language, keep required fields, never delete', async (
   await assert.rejects(api.updateMedia(m.id, { credit: 'x' }, { revision: 1 }), (e) => e.status === 412);
 });
 
-test('mock: archive hides the image from the library list (not deleted); admin archives but cannot edit text', async () => {
+test('mock: archive hides the image from the library list (not deleted); admin (media.manage) archives and may edit text; a reporter may not archive', async () => {
+  await as('neda');
+  const m0 = (await api.listMedia({})).items[0];
+  await assert.rejects(api.updateMedia(m0.id, { status: 'archived' }), (e) => e.status === 403);
   await as('admin');
   const m = (await api.listMedia({})).items[0];
-  await assert.rejects(api.updateMedia(m.id, { credit: 'Other' }), (e) => e.status === 403);
+  await api.updateMedia(m.id, { credit: 'Other' });
   await api.updateMedia(m.id, { status: 'archived' });
   assert.ok(!(await api.listMedia({ pageSize: 100 })).items.some((x) => x.id === m.id));
   assert.ok((await api.listMedia({ status: 'archived' })).items.some((x) => x.id === m.id));

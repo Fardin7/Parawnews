@@ -11,8 +11,9 @@
 //   as the public pages, so the preview is the real rendering, not an imitation.
 import { rmSync, mkdirSync, writeFileSync, readFileSync, readdirSync, cpSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const here = (p) => new URL(p, import.meta.url).pathname;
+const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const DIST = here('./dist/');
 const SRC = here('./src/');
 const SHARED = here('../shared/');

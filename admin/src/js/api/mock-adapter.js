@@ -5,12 +5,13 @@
 // Nothing here talks to the network.
 
 import { ApiError, unauthorized, forbidden, notFound, staleRevision, validation, notConnected, notInMockYet } from './errors.js';
-import { can, canViewArticle, canEditArticle, canSeeConfidential, canApproveTranslation, permissionsFor, ROLES, PERMISSIONS } from '../config/permissions.js';
+import { can, canViewArticle, canEditArticle, canSeeConfidential, canApproveTranslation, PERMISSION_LIST, AREA_NAMES, orderCodes } from '../config/permissions.js';
 import { diffSummary, LIMITS } from '../domain/article-rules.js';
 import { TRANSITIONS, checkTransition, checkCorrectionNote, approvedLanguages, unpublishedApproved, isLive, checkTranslationTransition } from '../domain/workflow.js';
 import { checkBreakingConfirm, checkBreakingWithdraw, checkTickerLabel, tickerItem } from '../domain/breaking.js';
 import { validateMediaMeta, validateMediaFile } from '../domain/media-rules.js';
-import { validateUserInput, checkAccountChange } from '../domain/accounts.js';
+import { validateUserInput, checkAccountChange, checkAccountReason, normEmail } from '../domain/accounts.js';
+import { effectivePermissions, rolePermissions, permissionSources, grantState, roleUsers, validateRoleInput, checkRoleDeactivate, roleChange, checkGrant, checkGrantRemoval, checkReason, reactivatedStatus, hasDirectGrants, isDeactivated } from '../domain/access.js';
 import { flagList } from '../config/feature-flags.js';
 import { buildSeed, migrateDb } from './seed.js';
 import { validateTermInput, checkParent, isSelectable, descendants, nextOrder, checkReorder, childrenOf } from '../domain/taxonomy.js';
@@ -18,7 +19,7 @@ import { validatePlaceInput, placeRecord } from '../domain/places.js';
 
 const DB_KEY = 'pn.admin.db.v1';
 const SESSION_KEY = 'pn.admin.session';
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 const LANGS = ['fa', 'en', 'de'];
 const STATUSES = ['draft', 'in_review', 'approved', 'scheduled', 'published', 'unpublished'];
 const OPEN_STATUSES = ['draft', 'in_review', 'approved'];
@@ -80,11 +81,20 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       db = buildSeed(seedContent, now());
       try { save(db); } catch { /* full storage: run from memory, every later write reports storage_full */ }
     }
+    refresh(db);
     return db;
+  }
+  /** Server-side view of every account: `active` follows status, `permissions` = role + active direct grants (expiry checked now). */
+  function refresh(d) {
+    for (const u of d.users || []) {
+      u.active = u.status !== 'deactivated';
+      u.permissions = effectivePermissions(u, d.roles || [], d.grants || [], now());
+    }
   }
   // Browser storage is small (about 5 MB). If it is full the change is NOT kept (the next call reloads the last
   // stored state) and the screen says so instead of pretending it saved. Mock-only: the real API has no such limit.
   const save = (db) => {
+    refresh(db);
     try { storage.setItem(DB_KEY, JSON.stringify(db)); }
     catch { throw new ApiError(507, 'storage_full', 'Browser storage is full; the change was not kept.'); }
   };
@@ -96,7 +106,7 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
     try { s = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null'); } catch { s = null; }
     if (!s || !s.token || Date.parse(s.expiresAt) < now().getTime()) return null;
     const u = db.users.find((x) => x.id === s.userId);
-    return u && u.active ? u : null;
+    return u && !isDeactivated(u) ? u : null;
   }
   function requireUser() {
     const u = currentUser();
@@ -111,7 +121,7 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
   function audit(actor, action, entityType, entityId, summary, reason, details) {
     db.counters.audit += 1;
     db.audit.unshift({
-      id: `al-${String(db.counters.audit).padStart(4, '0')}`, at: now().toISOString(), actorId: actor.id, actorRole: actor.role,
+      id: `al-${String(db.counters.audit).padStart(4, '0')}`, at: now().toISOString(), actorId: actor.id, actorRole: actor.roleId,
       action, entityType, entityId, summary, ...(reason ? { reason } : {}), ...(details ? { details } : {}),
     });
   }
@@ -163,12 +173,17 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       if (!username) errors.username = ['required'];
       if (!password) errors.password = ['required'];
       if (Object.keys(errors).length) throw validation(errors);
-      const u = db.users.find((x) => x.email.toLowerCase() === String(username).trim().toLowerCase() && x.active);
+      // Invite-only: only addresses the administrator registered, and never a deactivated account. No self-registration.
+      const u = db.users.find((x) => normEmail(x.email) === normEmail(username) && !isDeactivated(x));
       if (!u) throw new ApiError(401, 'invalid_credentials', 'Email or password is not correct'); // generic: no account enumeration
       // MOCK: any non-empty password is accepted. Real check happens in the identity provider (flag realAuth).
       const session = { token: randomToken(), userId: u.id, expiresAt: new Date(now().getTime() + 8 * 3600e3).toISOString() };
       sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
       u.lastSeenAt = now().toISOString();
+      if (u.status === 'invited') {
+        u.status = 'active'; u.firstSignInAt = u.lastSeenAt; u.revision += 1;
+        audit(u, 'user.firstSignIn', 'user', u.id, 'Invitation accepted: first sign-in');
+      }
       audit(u, 'session.login', 'session', u.id, 'Signed in (mock)');
       save(db);
       return { token: session.token, expiresAt: session.expiresAt, user: u };
@@ -180,80 +195,200 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
     }),
     getMe: op(() => {
       const u = requireUser();
-      return { ...u, permissions: permissionsFor(u.role) };
+      return u;
+    }),
+    /** Effective permissions of the signed-in person, with where each one comes from (role or direct grant). */
+    getMyPermissions: op(() => {
+      const u = requireUser();
+      return { userId: u.id, roleId: u.roleId, rolePermissions: rolePermissions(u, db.roles), permissions: u.permissions, sources: permissionSources(u, db.roles, db.grants, now()) };
     }),
     requestPasswordReset: op(() => { throw notConnected('passwordReset'); }),
 
-    // ---------- users & roles ----------
+    // ---------- permissions, roles, users, direct grants (v0.10.0) ----------
+    /** The fixed list (code, area, dangerous, names). Readable by every signed-in person; nobody can add to it. */
+    listPermissions: op(() => {
+      requireUser();
+      return PERMISSION_LIST.map((p) => ({ ...p, areaName: AREA_NAMES[p.area] }));
+    }),
+    /** Roles with their permissions and how many people have them. Names are needed everywhere (top bar, lists). */
     listRoles: op(() => {
-      requirePerm('user.manage');
-      return ROLES.map((id) => ({ id, permissions: Object.keys(PERMISSIONS).filter((p) => PERMISSIONS[p].includes(id)) }));
+      requireUser();
+      return [...db.roles].sort((a, b) => a.order - b.order).map((r) => ({ ...r, userCount: roleUsers(r.id, db.users).length }));
+    }),
+    createRole: op((input = {}) => {
+      const u = requirePerm('role.manage');
+      const body = { ...input, id: String(input.id ?? '').trim(), permissionCodes: Array.isArray(input.permissionCodes) ? input.permissionCodes : [] };
+      const errors = validateRoleInput(body, db.roles, { creating: true });
+      if (errors) throw validation(errors);
+      const role = {
+        id: body.id, name: Object.fromEntries(LANGS.map((l) => [l, String(body.name[l]).trim()])),
+        description: Object.fromEntries(LANGS.map((l) => [l, String(body.description?.[l] ?? '').trim()]).filter(([, v]) => v)),
+        permissionCodes: orderCodes(body.permissionCodes), active: true,
+        order: Math.max(0, ...db.roles.map((r) => r.order || 0)) + 1, revision: 1, createdAt: now().toISOString(),
+      };
+      db.roles.push(role);
+      audit(u, 'role.create', 'role', role.id, `Role created with ${role.permissionCodes.length} permissions: ${role.permissionCodes.join(', ') || 'none'}`, String(input.reason || '').trim() || undefined);
+      save(db);
+      return { ...role, userCount: 0 };
+    }),
+    /** Names, description, permissions, or (de)activate. A permission change affects everyone with the role: reason required. */
+    updateRole: op((id, patch = {}, { revision } = {}) => {
+      const u = requirePerm('role.manage');
+      const role = db.roles.find((r) => r.id === id);
+      if (!role) throw notFound('Role');
+      checkRevision(role, revision);
+      const errors = validateRoleInput(patch, db.roles, { creating: false, roleId: id }) || {};
+      const codes = patch.permissionCodes !== undefined ? orderCodes(patch.permissionCodes) : null;
+      const change = codes ? roleChange(role, codes, db.users) : { added: [], removed: [], users: 0 };
+      const togglesActive = typeof patch.active === 'boolean' && patch.active !== role.active;
+      if ((change.added.length || change.removed.length || togglesActive) && checkReason(patch.reason)) errors.reason = checkReason(patch.reason);
+      if (Object.keys(errors).length) throw validation(errors);
+      if (togglesActive && !patch.active) {
+        const err = checkRoleDeactivate(role, db.users);
+        if (err) throw new ApiError(409, err, err === 'role_admin' ? 'The Administrator role cannot be deactivated' : 'People still have this role; give them another role first');
+      }
+      const reason = String(patch.reason || '').trim() || undefined;
+      const changed = [];
+      if (patch.name) { const n = Object.fromEntries(LANGS.map((l) => [l, String(patch.name[l] ?? role.name[l]).trim()])); if (JSON.stringify(n) !== JSON.stringify(role.name)) { role.name = n; changed.push('name'); } }
+      if (patch.description) { const d = Object.fromEntries(LANGS.map((l) => [l, String(patch.description[l] ?? '').trim()]).filter(([, v]) => v)); if (JSON.stringify(d) !== JSON.stringify(role.description || {})) { role.description = d; changed.push('description'); } }
+      if (change.added.length || change.removed.length) {
+        role.permissionCodes = codes; changed.push('permissions');
+        audit(u, 'role.update', 'role', id, `Permissions changed for ${change.users} people. Added: ${change.added.join(', ') || 'none'}. Removed: ${change.removed.join(', ') || 'none'}`, reason, { added: change.added, removed: change.removed, users: change.users });
+      }
+      if (changed.some((c) => c === 'name' || c === 'description')) audit(u, 'role.update', 'role', id, 'Name or description changed', reason);
+      if (togglesActive) { role.active = patch.active; changed.push('active'); audit(u, patch.active ? 'role.activate' : 'role.deactivate', 'role', id, patch.active ? 'Role can be chosen again' : 'Role deactivated (cannot be chosen)', reason); }
+      if (changed.length) { role.revision += 1; save(db); }
+      return { ...role, userCount: roleUsers(id, db.users).length };
     }),
     listUsers: op((q = {}) => {
       requirePerm('user.manage');
+      const t = now();
       let list = db.users;
-      if (q.role) list = list.filter((u) => u.role === q.role);
+      const roleId = q.roleId || q.role;
+      if (roleId) list = list.filter((u) => u.roleId === roleId);
+      if (q.status) list = list.filter((u) => u.status === q.status);
       if (q.active != null && q.active !== '') list = list.filter((u) => u.active === (q.active === true || q.active === 'true'));
+      if (q.hasDirect != null && q.hasDirect !== '') list = list.filter((u) => hasDirectGrants(u, db.grants, t) === (q.hasDirect === true || q.hasDirect === 'true'));
       if (q.q) { const n = normalize(q.q); list = list.filter((u) => normalize(Object.values(u.displayName).join(' ') + ' ' + u.email).includes(n)); }
-      return paginate(list, q);
+      const page = paginate(list, q);
+      return { ...page, items: page.items.map((u) => ({ ...u, directCount: db.grants.filter((g) => g.userId === u.id && grantState(g, t) === 'active').length })) };
     }),
     getUser: op((id) => {
       requirePerm('user.manage');
       const u = db.users.find((x) => x.id === id);
       if (!u) throw notFound('User');
-      return u;
+      return { ...u, sources: permissionSources(u, db.roles, db.grants, now()) };
     }),
     /** Directory of names for bylines and audit display. Not in the contract as a separate call:
      *  the real API embeds display names in responses. Emails are NOT included (sensitive). */
     listPeople: op(() => {
       requireUser();
-      return db.users.map(({ id, displayName, role, reviewLanguages, active }) => ({ id, displayName, role, reviewLanguages, active }));
+      return db.users.map(({ id, displayName, roleId, reviewLanguages, active, status, permissions }) => ({ id, displayName, roleId, reviewLanguages, active, status, permissions }));
     }),
-    createUser: op((input = {}) => {
+    /** Invite-only access: the administrator registers the email; the account is "invited" until the first sign-in. */
+    inviteUser: op((input = {}) => {
       const u = requirePerm('user.manage');
-      const errors = validateUserInput(input, db.users, { creating: true });
+      const errors = validateUserInput(input, db.users, { creating: true, roles: db.roles });
       if (errors) throw validation(errors);
       db.counters.user = (db.counters.user || 0) + 1;
       const id = `u-n${db.counters.user}`;
       const dn = input.displayName;
+      const ts = now().toISOString();
       const user = {
-        id, role: input.role, email: String(input.email).trim().toLowerCase(),
+        id, roleId: input.roleId, status: 'invited', active: true, email: normEmail(input.email),
         displayName: { fa: dn.fa.trim(), en: dn.en.trim(), de: String(dn.de || dn.en).trim() },
-        reviewLanguages: [...new Set(input.reviewLanguages || [])], active: true, createdAt: now().toISOString(), revision: 1,
+        reviewLanguages: [...new Set(input.reviewLanguages || [])], createdAt: ts, invitedAt: ts, invitedBy: u.id, revision: 1,
       };
       db.users.push(user);
       // The invitation email is NOT sent (flag emailNotifications); the summary must not claim otherwise.
-      audit(u, 'user.create', 'user', id, `Account created (${user.role}); no invitation sent`);
+      audit(u, 'user.invite', 'user', id, `Invited ${user.email} as ${user.roleId}; no invitation email sent`, String(input.reason || '').trim() || undefined);
       save(db);
       return user;
     }),
+    /** Names, role, review languages, deactivate / reactivate (active=false/true). Never deletes. Reason for role and state changes. */
     updateUser: op((id, patch = {}, { revision } = {}) => {
       const u = requirePerm('user.manage');
       const target = db.users.find((x) => x.id === id);
       if (!target) throw notFound('User');
       checkRevision(target, revision);
-      const errors = validateUserInput(patch, db.users, { creating: false });
-      if (errors) throw validation(errors);
+      const errors = { ...(validateUserInput(patch, db.users, { creating: false, roles: db.roles, currentRoleId: target.roleId }) || {}), ...(checkAccountReason(target, patch) || {}) };
+      if (Object.keys(errors).length) throw validation(errors);
       const lock = checkAccountChange(u, target, patch, db.users);
       if (lock) throw new ApiError(409, lock, lock === 'self_lockout' ? 'You cannot change your own role or deactivate yourself' : 'At least one active administrator must remain');
+      const reason = String(patch.reason || '').trim() || undefined;
       const changed = [];
       if (patch.displayName) { const dn = { ...target.displayName, ...patch.displayName }; if (JSON.stringify(dn) !== JSON.stringify(target.displayName)) { target.displayName = dn; changed.push('name'); } }
-      if (patch.role !== undefined && patch.role !== target.role) { audit(u, 'user.role', 'user', id, `Role ${target.role} -> ${patch.role}`); target.role = patch.role; changed.push('role'); }
+      if (patch.roleId !== undefined && patch.roleId !== target.roleId) { audit(u, 'user.role', 'user', id, `Role ${target.roleId} -> ${patch.roleId}`, reason); target.roleId = patch.roleId; changed.push('role'); }
       if (patch.reviewLanguages !== undefined) {
         const langs = LANGS.filter((l) => patch.reviewLanguages.includes(l));
         if (JSON.stringify(langs) !== JSON.stringify(LANGS.filter((l) => (target.reviewLanguages || []).includes(l)))) { target.reviewLanguages = langs; changed.push('reviewLanguages'); audit(u, 'user.reviewLanguages', 'user', id, `Review languages: ${langs.join(', ') || 'none'}`); }
       }
-      if (typeof patch.active === 'boolean' && patch.active !== target.active) {
-        target.active = patch.active; changed.push('active');
-        audit(u, patch.active ? 'user.activate' : 'user.deactivate', 'user', id, patch.active ? 'Account reactivated' : 'Account deactivated; open sessions end');
+      if (typeof patch.active === 'boolean' && patch.active === isDeactivated(target)) {
+        target.status = patch.active ? reactivatedStatus(target) : 'deactivated'; changed.push('active');
+        audit(u, patch.active ? 'user.activate' : 'user.deactivate', 'user', id, patch.active ? `Account reactivated (${target.status})` : 'Account deactivated; access stops at once', reason);
       }
       if (changed.includes('name')) audit(u, 'user.update', 'user', id, 'Display name changed');
       if (changed.length) { target.revision += 1; save(db); }
       return target;
     }),
+    /** One person's direct grants, newest first, with their state now (active / expired / removed). */
+    listUserGrants: op((id) => {
+      requirePerm('user.manage');
+      if (!db.users.some((x) => x.id === id)) throw notFound('User');
+      const t = now();
+      return db.grants.filter((g) => g.userId === id).sort((a, b) => b.grantedAt.localeCompare(a.grantedAt)).map((g) => ({ ...g, state: grantState(g, t) }));
+    }),
+    /** Direct grants report for regular review: everyone with direct permissions. state=current (default: active + expired, not removed) | active | expired | removed | all. */
+    listPermissionGrants: op((q = {}) => {
+      requirePerm('user.manage');
+      const t = now();
+      const want = q.state || 'current';
+      let list = db.grants.map((g) => ({ ...g, state: grantState(g, t) }));
+      if (want === 'current') list = list.filter((g) => g.state !== 'removed');
+      else if (want !== 'all') list = list.filter((g) => g.state === want);
+      if (q.permissionCode) list = list.filter((g) => g.permissionCode === q.permissionCode);
+      if (q.userId) list = list.filter((g) => g.userId === q.userId);
+      list.sort((a, b) => b.grantedAt.localeCompare(a.grantedAt));
+      return paginate(list, { pageSize: 100, ...q });
+    }),
+    /** Direct grant on top of the role: reason required, optional expiry; never a dangerous permission. */
+    addPermissionGrant: op((id, input = {}) => {
+      const u = requirePerm('user.manage');
+      const target = db.users.find((x) => x.id === id);
+      if (!target) throw notFound('User');
+      const problem = checkGrant(target, input, { roles: db.roles, grants: db.grants, now: now() });
+      if (problem?.errors) throw validation(problem.errors);
+      if (problem) throw new ApiError(problem.status, problem.code, {
+        permission_dangerous: 'This permission belongs to the Administrator role only and is never granted directly',
+        permission_in_role: 'The role already gives this permission', permission_granted: 'An active grant for this permission exists',
+        user_deactivated: 'The account is deactivated' }[problem.code]);
+      db.counters.grant = (db.counters.grant || 0) + 1;
+      const g = {
+        id: `g-${db.counters.grant}`, userId: id, permissionCode: input.permissionCode, reason: String(input.reason).trim(),
+        grantedBy: u.id, grantedAt: now().toISOString(), expiresAt: input.expiresAt ? new Date(input.expiresAt).toISOString() : null,
+        removedBy: null, removedAt: null, removalReason: null,
+      };
+      db.grants.push(g);
+      audit(u, 'permission.grant', 'user', id, `Direct permission ${g.permissionCode} granted${g.expiresAt ? ` until ${g.expiresAt.slice(0, 10)}` : ' (no expiry)'}`, g.reason, { grantId: g.id, permissionCode: g.permissionCode, expiresAt: g.expiresAt });
+      save(db);
+      return { ...g, state: 'active' };
+    }),
+    /** Removal keeps the record (who, when, why); reason required. */
+    removePermissionGrant: op((id, grantId, { reason } = {}) => {
+      const u = requirePerm('user.manage');
+      const g = db.grants.find((x) => x.id === grantId && x.userId === id);
+      const problem = checkGrantRemoval(g, reason);
+      if (problem?.status === 404) throw notFound('Grant');
+      if (problem?.errors) throw validation(problem.errors);
+      if (problem) throw new ApiError(problem.status, problem.code, 'The grant was already removed');
+      Object.assign(g, { removedBy: u.id, removedAt: now().toISOString(), removalReason: String(reason).trim() });
+      audit(u, 'permission.revoke', 'user', id, `Direct permission ${g.permissionCode} removed`, g.removalReason, { grantId: g.id, permissionCode: g.permissionCode });
+      save(db);
+      return { ...g, state: 'removed' };
+    }),
     /** Administrator only, never offered on normal screens (no button anywhere in the panel). Reason required. */
     hardDeleteUser: op((id, { reason } = {}) => {
-      const u = requirePerm('record.hardDelete');
+      const u = requirePerm('article.delete.hard');
       if (!reason || String(reason).trim().length < 5) throw validation({ reason: 'val.reason' });
       const target = db.users.find((x) => x.id === id);
       if (!target) throw notFound('User');
@@ -277,7 +412,7 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       });
     }),
     createSection: op((input = {}) => {
-      const u = requirePerm('section.manage');
+      const u = requirePerm('category.manage');
       const parentId = input.parentId || null;
       const body = { name: input.name, slug: String(input.slug ?? '').trim() };
       const errors = validateTermInput(body, db.sections) || {};
@@ -297,7 +432,7 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       return s;
     }),
     updateSection: op((id, patch = {}, { revision } = {}) => {
-      const u = requirePerm('section.manage');
+      const u = requirePerm('category.manage');
       const s = db.sections.find((x) => x.id === id);
       if (!s) throw notFound('Section');
       checkRevision(s, revision);
@@ -331,7 +466,7 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       return s;
     }),
     reorderSections: op((body = {}) => {
-      const u = requirePerm('section.manage');
+      const u = requirePerm('category.manage');
       const parentId = body.parentId || null;
       if (!checkReorder(db.sections, parentId, body.orderedIds)) throw validation({ orderedIds: 'tax.val.order' });
       body.orderedIds.forEach((id, i) => { const s = db.sections.find((x) => x.id === id); if (s.order !== i + 1) { s.order = i + 1; s.revision += 1; } });
@@ -346,7 +481,7 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       return [...db.contentTypes].sort((a, b) => a.order - b.order).map((c) => ({ ...c, counts: { articles: db.articles.filter((a) => a.typeId === c.id).length } }));
     }),
     createContentType: op((input = {}) => {
-      const u = requirePerm('contentType.manage');
+      const u = requirePerm('contenttype.manage');
       const body = { name: input.name, slug: String(input.slug ?? '').trim() };
       const errors = validateTermInput(body, db.contentTypes);
       if (errors) throw validation(errors);
@@ -361,7 +496,7 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       return c;
     }),
     updateContentType: op((id, patch = {}, { revision } = {}) => {
-      const u = requirePerm('contentType.manage');
+      const u = requirePerm('contenttype.manage');
       const c = db.contentTypes.find((x) => x.id === id);
       if (!c) throw notFound('ContentType');
       checkRevision(c, revision);
@@ -383,7 +518,7 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       return c;
     }),
     reorderContentTypes: op((body = {}) => {
-      const u = requirePerm('contentType.manage');
+      const u = requirePerm('contenttype.manage');
       if (!checkReorder(db.contentTypes, null, body.orderedIds)) throw validation({ orderedIds: 'tax.val.order' });
       body.orderedIds.forEach((id, i) => { const c = db.contentTypes.find((x) => x.id === id); if (c.order !== i + 1) { c.order = i + 1; c.revision += 1; } });
       audit(u, 'contentType.reorder', 'contentType', 'all', `New order: ${body.orderedIds.join(', ')}`);
@@ -397,7 +532,7 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       return [...db.places].sort((a, b) => a.order - b.order).map((p) => ({ ...p, counts: { articles: db.articles.filter((a) => a.placeId === p.id).length } }));
     }),
     createPlace: op((input = {}) => {
-      const u = requirePerm('place.manage');
+      const u = requirePerm('location.manage');
       const body = { ...input, slug: String(input.slug ?? '').trim() };
       const errors = validatePlaceInput(body, db.places);
       if (errors) throw validation(errors);
@@ -410,7 +545,7 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       return p;
     }),
     updatePlace: op((id, patch = {}, { revision } = {}) => {
-      const u = requirePerm('place.manage');
+      const u = requirePerm('location.manage');
       const p = db.places.find((x) => x.id === id);
       if (!p) throw notFound('Place');
       checkRevision(p, revision);
@@ -442,7 +577,7 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       return p;
     }),
     reorderPlaces: op((body = {}) => {
-      const u = requirePerm('place.manage');
+      const u = requirePerm('location.manage');
       if (!checkReorder(db.places, null, body.orderedIds)) throw validation({ orderedIds: 'tax.val.order' });
       body.orderedIds.forEach((id, i) => { const p = db.places.find((x) => x.id === id); if (p.order !== i + 1) { p.order = i + 1; p.revision += 1; } });
       audit(u, 'place.reorder', 'place', 'all', `New order: ${body.orderedIds.join(', ')}`);
@@ -452,7 +587,7 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
 
     // ---------- articles ----------
     listArticles: op((q = {}) => {
-      const u = requirePerm(['article.view.own', 'article.view.all']);
+      const u = requireUser(); // everyone sees their own stories; article.read sees all
       const t = now().getTime();
       let list = db.articles.filter((a) => canViewArticle(u, a)); // server-side scoping: reporters see their own
       const statuses = asList(q.status).filter((s) => STATUSES.includes(s));
@@ -523,11 +658,11 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       const keys = Object.keys(patch).filter((k) => patch[k] !== undefined && k !== 'correctionNote');
       // Classification (categories, content type, location) is not story text: editors may change it at any status, no correction note.
       const onlySections = keys.length > 0 && keys.every((k) => k === 'sectionIds' || k === 'typeId' || k === 'place');
-      // Breaking flag + ticker text are not story text: no correction note, but the breaking.flag permission.
+      // Breaking flag + ticker text are not story text: no correction note; whoever may edit the story may flag it.
       const onlyBreaking = keys.length > 0 && keys.every((k) => k === 'isBreaking' || k === 'tickerLabel');
       // Moving / double-tagging a story is allowed at any status for editors ("without rewriting").
-      const allowed = onlySections && can(u, 'article.moveSection') ? true : canEditArticle(u, a);
-      if (!allowed) throw forbidden(onlySections ? 'article.moveSection' : 'article.edit');
+      const allowed = onlySections && can(u, 'article.edit.any') ? true : canEditArticle(u, a);
+      if (!allowed) throw forbidden(onlySections ? 'article.edit.any' : 'article.edit');
       const isCorrection = a.status === 'published' && !onlySections && !onlyBreaking;
       if (isCorrection && !patch.correctionNote) {
         throw new ApiError(409, 'correction_required', 'Published stories change only through a correction (correctionNote)');
@@ -559,7 +694,6 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       }
       if (patch.bylineHidden !== undefined && Boolean(patch.bylineHidden) !== a.bylineHidden) { a.bylineHidden = Boolean(patch.bylineHidden); changed.push('byline'); }
       if (patch.isBreaking !== undefined && Boolean(patch.isBreaking) !== a.isBreaking) {
-        if (!can(u, 'breaking.flag')) throw forbidden('breaking.flag');
         a.isBreaking = Boolean(patch.isBreaking);
         if (!a.isBreaking && a.breaking?.confirmedAt) throw new ApiError(409, 'use_withdraw', 'A confirmed item leaves the ticker through withdrawBreaking (reason required)');
         a.breaking = a.isBreaking ? { flaggedBy: u.id, flaggedAt: now().toISOString(), tickerLabel: a.breaking?.tickerLabel } : undefined; // confirmation resets
@@ -567,7 +701,6 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
         changed.push('breaking');
       }
       if (patch.tickerLabel !== undefined) {
-        if (!can(u, 'breaking.flag')) throw forbidden('breaking.flag');
         if (!a.isBreaking) throw new ApiError(409, 'not_breaking', 'Flag the story as breaking first');
         const err = checkTickerLabel(patch.tickerLabel);
         if (err) Object.assign(errors, err);
@@ -621,7 +754,7 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       return a;
     }),
     hardDeleteArticle: op((id, { reason } = {}) => {
-      const u = requirePerm('record.hardDelete');
+      const u = requirePerm('article.delete.hard');
       if (!reason || String(reason).trim().length < 5) throw validation({ reason: 'val.reason' });
       const a = db.articles.find((x) => x.id === id);
       if (!a) throw notFound('Article');
@@ -793,19 +926,17 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
     }),
     requestMachineTranslation: op(() => { requirePerm('translation.edit'); throw notConnected('aiTranslation'); }),
     listVersions: op((id) => {
-      requirePerm('version.view');
       const a = findArticle(id, requireUser());
       return db.versions.filter((v) => v.articleId === a.id).sort((x, y) => y.number - x.number).map(({ snapshot, ...rest }) => rest);
     }),
     getVersion: op((id, versionId) => {
-      requirePerm('version.view');
       const a = findArticle(id, requireUser());
       const v = db.versions.find((x) => x.articleId === a.id && x.id === versionId);
       if (!v) throw notFound('Version');
       return { ...v, snapshot: redact(v.snapshot, requireUser()) };
     }),
     restoreVersion: op((id, versionId, body = {}, { revision } = {}) => {
-      const u = requirePerm('version.restore');
+      const u = requirePerm('article.edit.any');
       const a = findArticle(id, u);
       checkRevision(a, revision);
       if (!canEditArticle(u, a)) throw forbidden('article.edit');
@@ -838,12 +969,12 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
 
     // ---------- media ----------
     listMedia: op((q = {}) => {
-      requirePerm('media.view');
+      requireUser();
       let list = db.media.filter((m) => (q.status ? m.status === q.status : m.status === 'active'));
       if (q.q) { const n = normalize(q.q); list = list.filter((m) => normalize(`${Object.values(m.alt).join(' ')} ${Object.values(m.caption).join(' ')} ${m.credit} ${m.fileName}`).includes(n)); }
       return paginate(list, q);
     }),
-    getMedia: op((id) => { requirePerm('media.view'); const m = db.media.find((x) => x.id === id); if (!m) throw notFound('Media'); return m; }),
+    getMedia: op((id) => { requireUser(); const m = db.media.find((x) => x.id === id); if (!m) throw notFound('Media'); return m; }),
     uploadMedia: op((input = {}) => {
       requirePerm('media.upload');
       // Same checks as the server will run, then stop: there is no file storage yet. Never pretend it was saved.
@@ -852,20 +983,20 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       throw notConnected('fileStorage');
     }),
     updateMedia: op((id, patch = {}, { revision } = {}) => {
-      const u = requirePerm(['media.upload', 'media.archive']);
+      const u = requirePerm(['media.upload', 'media.manage']);
       const m = db.media.find((x) => x.id === id);
       if (!m) throw notFound('Media');
       checkRevision(m, revision);
       const changed = [];
       if (patch.status !== undefined && patch.status !== m.status) {
-        if (!can(u, 'media.archive')) throw forbidden('media.archive');
+        if (!can(u, 'media.manage')) throw forbidden('media.manage');
         if (!['active', 'archived'].includes(patch.status)) throw validation({ status: 'val.media.status' });
         m.status = patch.status; changed.push('status');
         audit(u, patch.status === 'archived' ? 'media.archive' : 'media.restore', 'media', id, patch.status === 'archived' ? 'Archived (not deleted; stories that use it keep it)' : 'Back in the library');
       }
       const textKeys = ['alt', 'caption', 'credit'].filter((k) => patch[k] !== undefined);
       if (textKeys.length) {
-        if (!can(u, 'media.upload')) throw forbidden('media.upload');
+        if (!can(u, ['media.upload', 'media.manage'])) throw forbidden('media.upload');
         const next = {
           alt: { ...m.alt, ...(patch.alt || {}) }, caption: { ...m.caption, ...(patch.caption || {}) }, credit: patch.credit !== undefined ? String(patch.credit).trim() : m.credit,
         };
@@ -883,7 +1014,7 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
 
     // ---------- audit ----------
     listAuditLog: op((q = {}) => {
-      requirePerm('audit.view');
+      requirePerm('auditlog.view');
       let list = db.audit;
       if (q.actorId) list = list.filter((e) => e.actorId === q.actorId);
       if (q.action) list = list.filter((e) => e.action === q.action || e.action.startsWith(q.action + '.'));
@@ -898,7 +1029,7 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
     listFeatureFlags: op(() => flagList()),
     /** Publishing.Api preview (no sign-in): what the public ticker would show in one language, or null (= 204). */
     getBreaking: op((lang = 'fa') => tickerItem(db.articles, lang)),
-    updateFeatureFlag: op(() => { requirePerm('settings.manage'); throw notInMockYet('updateFeatureFlag (flags are set in admin/src/js/config/feature-flags.js in this stage)'); }),
+    updateFeatureFlag: op(() => { requirePerm('role.manage'); throw notInMockYet('updateFeatureFlag (flags are set in admin/src/js/config/feature-flags.js in this stage)'); }),
 
     // ---------- prototype-only helpers (not part of the contract) ----------
     /** Re-seed the demo data. Prototype tools only. */
@@ -906,7 +1037,10 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
     /** True when a mock session exists (used by the router before calling getMe). */
     hasSession: () => Boolean(currentUser()),
     /** Demo sign-in for the role switcher: same path as login with the demo account email. */
-    demoAccounts: () => db.users.filter((u) => u.active).map(({ id, role, displayName, email }) => ({ id, role, displayName, email })),
+    demoAccounts: () => db.users.filter((u) => u.status === 'active').map(({ id, roleId, displayName, email }) => ({
+      id, roleId, displayName, email, roleName: db.roles.find((r) => r.id === roleId)?.name || {},
+      directCount: db.grants.filter((g) => g.userId === id && grantState(g, now()) === 'active').length,
+    })),
   };
   return api;
 }
