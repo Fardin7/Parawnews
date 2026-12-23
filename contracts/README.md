@@ -1,7 +1,7 @@
 # API contracts
 
-`openapi.yaml` is the single source of truth between the admin panel front end and the future C#/.NET back ends
-(Admin.Api: authenticated writes, workflow, audit; Publishing.Api: read-only published content, tag `publishing`).
+`openapi.yaml` is the single source of truth between the admin panel front end and the C#/.NET back end in `backend/`
+(Admin.Api: authenticated writes, workflow, audit; Public.Api: read-only published content, tag `publishing`).
 
 - The admin front end implements it with a mock adapter (`admin/src/js/api/mock-adapter.js`); a test checks that every
   Admin.Api `operationId` exists there.

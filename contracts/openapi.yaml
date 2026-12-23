@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ParawNews Admin API
-  version: 0.10.0
+  version: 0.10.1
   license: { name: Proprietary (ParawNews), identifier: LicenseRef-ParawNews }
   summary: Contract between the admin panel front end and the future C#/.NET back ends.
   description: |
@@ -423,7 +423,7 @@ paths:
       tags: [articles]
       operationId: listArticles
       summary: Search and filter. Reporters only receive their own articles (server-scoped).
-            parameters:
+      parameters:
         - { name: section, in: query, description: Category id; includes its subcategories, schema: { $ref: '#/components/schemas/SectionId' } }
         - { name: type, in: query, description: Content type id, schema: { $ref: '#/components/schemas/ContentTypeId' } }
         - { name: place, in: query, description: Location id, schema: { $ref: '#/components/schemas/PlaceId' } }
@@ -460,7 +460,7 @@ paths:
       operationId: getArticle
       summary: One article with all language versions
       description: Confidential sources are removed unless the caller holds source.confidential.view or is the author (see Source.confidential).
-            responses:
+      responses:
         '200': { description: OK, headers: { ETag: { schema: { type: string } } }, content: { application/json: { schema: { $ref: '#/components/schemas/Article' } } } }
         '404': { $ref: '#/components/responses/Problem' }
     patch:
@@ -500,7 +500,7 @@ paths:
         Allowed transitions (server-enforced; mirrored in admin/src/js/domain/workflow.js):
         draft -submit-> in_review -approve-> approved -schedule-> scheduled -publish-> published
         in_review -send_back(comment)-> draft; approved -publish-> published;
-        published -unpublish(reason)-> unpublished -restore-> published (or draft).
+        published -unpublish(reason)-> unpublished -restore-> draft (goes through review again).
         Publishing requires every language that is going live to be `approved` (Persian always).
       x-permission: article.submit | article.approve | article.review | article.schedule | article.publish | article.unpublish
       parameters: [{ $ref: '#/components/parameters/ifMatch' }]
@@ -509,7 +509,7 @@ paths:
         content: { application/json: { schema: { $ref: '#/components/schemas/TransitionRequest' } } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Article' } } } }
-        '403': { description: 'Missing permission, or code own_story (four-eyes rule)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '403': { description: 'Missing permission, own_story (four-eyes rule) or not_native_reviewer (approving the Persian text needs fa in reviewLanguages)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
         '409': { description: Transition not allowed from current status, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
         '422': { description: 'Preconditions not met (e.g. unapproved language, missing key points)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
   /articles/{articleId}/breaking/confirm:
@@ -689,7 +689,7 @@ paths:
       tags: [media]
       operationId: updateMedia
       summary: Edit alt / caption / credit, or archive (status=archived). Never deletes.
-      description: Persian alt text (>= 5 characters), Persian caption and credit stay required. Archiving needs media.archive; stories that use the image keep it.
+      description: Persian alt text (>= 5 characters), Persian caption and credit stay required. Archiving and restoring need media.manage; stories that use the image keep it.
       x-permission: media.upload | media.manage
       parameters: [{ $ref: '#/components/parameters/ifMatch' }]
       requestBody:
@@ -1086,7 +1086,7 @@ components:
         active: { type: boolean }
     PlaceRef:
       type: object
-      description: Location tag for the map (a copy of the managed location's name + coordinates; must be an active location when chosen)
+      description: Location tag for the map (a copy of the managed location's name + coordinates; must be an active location when chosen). On write only placeId counts; the server fills name and coordinates from the location, so a story can never disagree with it.
       required: [placeId, lat, lon]
       properties:
         placeId: { $ref: '#/components/schemas/PlaceId' }
@@ -1236,12 +1236,12 @@ components:
         bylineHidden: { type: boolean }
         sources: { type: array, items: { $ref: '#/components/schemas/Source' } }
         images: { type: array, items: { $ref: '#/components/schemas/ArticleImage' } }
-        isBreaking: { type: boolean, description: 'Needs breaking.flag. Turning it off after confirmation is refused (409 use_withdraw).' }
+        isBreaking: { type: boolean, description: 'Whoever may edit the story may flag it. Turning it off after confirmation is refused (409 use_withdraw).' }
         tickerLabel:
           $ref: '#/components/schemas/LocalizedText'
           description: Ticker text per language (<= 90 characters). Merged per language. Changing it resets the chief editor confirmation.
         deadline: { type: string, format: date-time }
-        correctionNote: { type: string, minLength: 10, description: 'Required when the article is published, except for changes to sectionIds, typeId, isBreaking or tickerLabel only' }
+        correctionNote: { type: string, minLength: 10, description: 'Required when the article is published, except for changes to sectionIds, typeId, place (classification), isBreaking or tickerLabel only' }
     TransitionRequest:
       type: object
       required: [action]
@@ -1250,7 +1250,8 @@ components:
           type: string
           enum: [submit, approve, send_back, schedule, unschedule, publish, publish_languages, unpublish, restore]
           description: |
-            submit: draft->in_review. approve: in_review->approved (not your own story, except chief: workflow.override).
+            submit: draft->in_review. approve: in_review->approved (native Persian reviewer: `fa` in user.reviewLanguages, else 403 not_native_reviewer;
+            not your own story, except chief: workflow.override).
             send_back: in_review|approved|scheduled->draft (comment). schedule: approved->scheduled (scheduledAt, >= 5 min
             ahead, <= 1 year). unschedule: scheduled->approved. publish: approved|scheduled->published (Persian must be
             approved; languages default to all approved). publish_languages: published->published, adds approved languages

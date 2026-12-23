@@ -7,13 +7,15 @@ Read this first. It exists so a new session does not have to re-explore the repo
 
 ParawNews (brand spelling fixed, domain **paranews.com**, no tagline — "Voice of Kermanshah" is removed) is a professional multi-section news site for readers in Iran, Germany and worldwide. Sections: Politics, Economy, Culture, Sports, Tech, Local/Regional. This repo is the **first front-end release** (v0.1.x): static HTML/CSS/minimal JS in **English, German (LTR) and Persian (RTL)**, desktop/tablet/mobile, hosted locally. Signature feature: an **interactive map** where clicking a place shows its local stories. Brand owner/client: Hedi. Principles: trust first, calm, no ads shown, no autoplay, WCAG 2.2 AA, no analytics/tracking.
 
-**Admin panel (editor CMS)** lives in `admin/` (v0.10.x, all 6 phases done + image resize + categories/content types + locations + dynamic roles/permissions; mock back end): Persian-first newsroom panel for reporters, editors, chief editor (Maria) and administrators, with a mock data layer behind `contracts/openapi.yaml` so future C#/.NET back ends (Admin.Api + Publishing.Api, later in `backend/`) can replace it. Brief + phase plan: `admin/README.md`, decisions: `admin/docs/adr/`, handover: `admin/docs/{ACCEPTANCE,SECURITY,ACCESSIBILITY}.md`.
+**Admin panel (editor CMS)** lives in `admin/` (v0.10.x, all 6 phases done + image resize + categories/content types + locations + dynamic roles/permissions; mock back end): Persian-first newsroom panel for reporters, editors, chief editor (Maria) and administrators, with a mock data layer behind `contracts/openapi.yaml` so the C#/.NET back end in `backend/` can replace it. Brief + phase plan: `admin/README.md`, decisions: `admin/docs/adr/`, handover: `admin/docs/{ACCEPTANCE,SECURITY,ACCESSIBILITY}.md`.
 
-**Out of scope for now:** backend, real auth, analytics, paywall logic, AI summaries, TTS, automatic translation, live blog. **Framework choice is open** (decided in a separate expert meeting) — do not introduce one without asking.
+**Back end** lives in `backend/` (v0.1.x, phase 1 of 4 done: shared core, data model, seed, tests; no endpoints or sign-in yet): .NET 10, Admin API + Public API on one core. Read `backend/README.md`, then `backend/docs/{adr,OPEN-QUESTIONS.md}`. Every phase needs Fardin's approval of its plan first.
+
+**Out of scope for now:** real auth, analytics, paywall logic, AI summaries, TTS, automatic translation, live blog. **Framework choice is open** (decided in a separate expert meeting) — do not introduce one without asking.
 
 ## 2. Repo layout
 
-Monorepo with sibling folders (decided 2026-12-12): `parawnews/` public site, `admin/` editor panel, `shared/` tokens + fonts + sanitiser allow-list, `contracts/` OpenAPI. A future `backend/` folder will hold the .NET solution.
+Monorepo with sibling folders (decided 2026-12-12): `parawnews/` public site, `admin/` editor panel, `shared/` tokens + fonts + sanitiser allow-list, `contracts/` OpenAPI, `backend/` .NET solution.
 
 ```
 shared/css/01-tokens.css   design tokens (moved here from parawnews/src/assets/css; both builds concatenate it first)
@@ -120,6 +122,20 @@ admin/
   dist/                  BUILT OUTPUT, committed (same rule as the public site)
 ```
 
+```
+backend/                 .NET 10 solution (ParawNews.slnx); versions in Directory.Packages.props; warnings are errors
+  src/ParawNews.Core/    no web, no database: Common/ (Language, LocalizedText, Violation/DomainException), Security/ (Permissions = 27 codes,
+                         SeedRoles, Actor), Entities/, Abstractions/ (repositories, IAuditLog append + read only, IRichTextSanitizer),
+                         Rules/ (pure; C# twin of admin/src/js/domain), Services/ (load, check, change, version, audit, save)
+  src/ParawNews.Data/    ParawNewsDbContext (refuses changes to audit log and versions), Configurations/, Repositories/, Seed/;
+                         AddParawNewsDatabase is the only place that names an engine (in memory)
+  src/ParawNews.Admin.Api/   port 5080, fallback policy = closed, DenyAllHandler until sign-in exists; only /health so far
+  src/ParawNews.Public.Api/  port 5090, registers no repository and no service that writes; only /health so far
+  tests/ParawNews.Core.Tests/  Newsroom.cs = test newsroom on an in-memory database; PanelParityTests compares with fixtures/js-rules.json
+  tests/ParawNews.Data.Tests/  mapping on SQLite in memory, both hosts
+  tools/export-js-rules.mjs    panel rules -> tests/fixtures/js-rules.json
+```
+
 ## 3. What is built (v0.1.1) vs not
 
 **Built** — per language under `dist/{en,de,fa}/` (36 pages each, 109 total incl. root hub):
@@ -141,6 +157,7 @@ admin/
 **Admin panel — built (v0.8.0):** categories & content types (menu "Categories & types"): category tree up to 3 levels with FA/EN/DE names, permanent id = first slug, editable slug, move under another parent (cycle/depth checks), up/down reorder, (de)activate (inactive hides the subtree from pickers, stories keep it; last active one protected); content types seeded News/Article/Report, add/rename/reorder/(de)activate; editor "Content type" box + path-labelled category pickers, new-story type choice, list type filter/column, category filter includes subcategories; chief + admin manage (`category.manage`, `contenttype.manage`); browser data migrated schema 1 -> 2. 126 unit + 42 browser tests, axe 0 violations.
 **Admin panel — built (v0.9.0):** dynamic locations (third tab "Locations", menu "Categories, types & locations"): FA/EN/DE names, optional region per language, slug (= permanent id), latitude/longitude (Persian digits accepted) with an "inside/outside the sample map" hint, up/down reorder, (de)activate (stories keep it; last active protected); editing updates the copy on every story; pickers show active locations with region; list location filter; story location is classification (no correction note); chief + admin manage (`place.manage`); browser data migrated schema 2 -> 3. 135 unit + 43 browser tests, axe 0 violations.
 **Admin panel — built (v0.10.0):** dynamic roles and permissions (menu "Users and roles", tabs Users / Roles / Direct grants + profile page): fixed list of 27 permission codes in 7 areas (proposed list + correction.approve, workflow.override, breaking.withdraw, source.confidential.view); roles as data (seed reporter/editor/chief/admin, create with FA/EN/DE names, edit with "This changes permissions for N users" confirmation, (de)activate, no delete); one role per user + direct grants with reason and optional expiry, removal with reason, expired shown; effective permissions = role + active grants (mock computes, `GET /me/permissions`, `can(code)` in state.js); dangerous user.manage/role.manage/article.delete.hard locked to the Administrator role; invite-only users (invited → active → deactivated, reasons, last active admin protected); direct grants report; login "Sign in with Google" disabled "Not connected yet" + invite-only text + 2FA note; demo journalist Kian (+media.manage) in the role switcher; audit events for all of it; browser data migrated schema 3 -> 4. 154 unit tests pass; browser + axe tests written (43 + 6 access) but not yet run on this machine (Playwright/axe-core not installed); manual check in a browser: grant, role confirm, report, Kian vs Neda archive, FA/EN, 375 px.
+**Back end — built (phase 1, v0.1.0):** all domain rules and services behind interfaces, EF Core mapping, seed (roles, permissions, 6 categories, 3 types, 6 locations, feature flags; no accounts), both hosts with `/health`, 99 tests incl. parity with the panel's rules. Differs from the mock on purpose: approving Persian needs `fa` in the reviewer's review languages. **Not built:** Admin endpoints + sanitiser (phase 2), Public endpoints (phase 3), sign-in, uploads, SQL Server + migrations.
 **Admin panel — not built (needs the back end or people):** real API/auth/storage/email/translation, server-side enforcement, screen-reader + usability sessions (see `admin/docs/ACCEPTANCE.md`).
 
 **Not built / open:** real map library + tiles (SPEC §9; current map is a self-contained SVG), homepage A/B decision, per-section pages with pagination, real personalisation (strip fakes reader place/topic per language), newsletter double opt-in, Impressum, real social links, any backend wiring. See `docs/ASSUMPTIONS-AND-QUESTIONS.md`.
@@ -167,6 +184,7 @@ admin/
 - **Admin categories / content types:** rules only in `domain/taxonomy.js` (UI and mock); never delete, only deactivate; ids never change after creation (slug may); category pickers use `sectionOptions()` + `sectionPath()` (selectable + already-chosen) and type pickers `typeOptions()`; article `typeId`, `sectionIds` and `place` are classification (no correction note). Mock DB schema is 4 — bump it with a migration step in `api/seed.js` `migrateDb` (chained 1 -> 2 -> 3 -> 4), never a silent reseed.
 - **Admin locations:** rules only in `domain/places.js` (reuses taxonomy name/slug rules); same never-delete / permanent-id rules; pickers use `placeOptions()` + `placeLabelOf()`; a location edit refreshes `article.place` copies; `x`/`y` on the sample map come from `mapPosition()` (fitted to `parawnews/tools/make-map.mjs`; update both if the map extent changes).
 - **Admin preview:** must use the public templates (`articleView` in `parawnews/src/templates/pages.mjs`); `article()` output must stay byte-identical (unit test). Keep `helpers.mjs`'s single `load()` line or update `admin/build.mjs`. Preview reads SAVED data only; confidential sources and hidden bylines never appear.
+- **Back end:** rules only in `Core/Rules` + `Core/Services`, never in a controller or in `ParawNews.Data`; every service method takes the `Actor` first; check permission codes, not role names; refuse with `Violation` codes from the contract; every write is audited, without email addresses or confidential sources. A rule change in the panel or the back end is made in both (`node backend/tools/export-js-rules.mjs`, then `dotnet test`). No secrets in the repo; no package with a commercial licence.
 - **Editorial rules in code:** breaking ticker renders only when editor-confirmed and is hidden otherwise; Key points box labelled "Written by the journalist" (AI draft is phase 2, not built).
 
 ## 5. Run / build
@@ -190,18 +208,25 @@ npm run test:browser                    # browser tests (needs global playwright
 npm install && npm run vendor           # ONLY to change TipTap/DOMPurify versions (rebuilds src/vendor/editor-vendor.js)
 npx @redocly/cli@1 lint ../contracts/openapi.yaml --config ../contracts/redocly.yaml
 ```
+Back end (.NET 10 SDK):
+```bash
+cd backend
+dotnet test
+dotnet run --project src/ParawNews.Admin.Api    # http://localhost:5080/health   (Public.Api: 5090)
+```
 Always rebuild and commit `dist/` together with `src/` changes (a rebuild of an unchanged `src/` produces no diff).
 
 ## 6. Workflow for future changes
 
 1. Read this file, then only the files the change touches (use the map in §2).
 2. Edit `src/` (and docs if behaviour/tokens change), run `node build.mjs`, check the page in EN, DE and FA (RTL) at 360 px and desktop.
-3. Update: §3 here if built/not-built changes, `parawnews/CHANGELOG.md` or `admin/CHANGELOG.md` (detail + why, bump version in `package.json` for releases), and the Feature log below (one line).
+3. Update: §3 here if built/not-built changes, `parawnews/CHANGELOG.md`, `admin/CHANGELOG.md` or `backend/CHANGELOG.md` (detail + why, bump version in `package.json` for releases), and the Feature log below (one line).
 
 ## Feature log
 
 Newest first. One line per feature/change: `date · version · what · where`. Details go in `parawnews/CHANGELOG.md`.
 
+- 2026-12-23 · backend v0.1.0 · Back end phase 1: shared core with all domain rules, EF Core model, seed, two API hosts, 99 tests; contract 0.10.1 (was invalid YAML) · `backend/`, `contracts/openapi.yaml`
 - 2026-12-20 · admin v0.10.0 · Dynamic roles + fixed permission list, direct grants with reason/expiry, effective permissions, invite-only users, grants report, Google sign-in "Not connected yet", demo journalist · `admin/src/js/{config/permissions.js,domain/access.js,screens/users.js,api/*}`, `contracts/`
 - 2026-12-20 · admin v0.9.0 · Dynamic locations: add/edit/reorder/deactivate places with FA/EN/DE names, region and lat/long; pickers + list filter · `admin/src/js/{domain/places.js,screens/sections.js,api/*}`, `contracts/`
 - 2026-12-19 · admin v0.8.0 · Categories with nested subcategories (3 levels) + dynamic content types (News/Article/Report + own), editor type selector, list type filter · `admin/src/js/{domain/taxonomy.js,screens/sections.js,api/*}`, `contracts/`

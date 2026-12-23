@@ -2,6 +2,13 @@
 
 Every decision, newest first, with the reason. Details of the architecture: [ADR 0001](docs/adr/0001-structure-contract-flags.md).
 
+## Contract 0.10.1 – 2026-12-23 (no change to the panel)
+
+- `contracts/openapi.yaml` was invalid YAML since v0.10.0 (two wrongly indented lines); fixed, together with texts that still
+  named old permissions. The panel's tests read the file as text, so they did not notice; a back-end test now parses it.
+- The contract says that approving the Persian text needs a native Persian reviewer (`not_native_reviewer`). The back end does this;
+  the mock does not yet. Other differences: `backend/docs/OPEN-QUESTIONS.md`.
+
 ## v0.10.0 – 2026-12-20: dynamic roles, permissions and user access (addendum v4)
 
 ### Decisions
