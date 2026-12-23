@@ -43,6 +43,22 @@ export function validateTranslation(t = {}) {
 
 const labelOf = (s) => (typeof s.label === 'string' ? s.label : s.label?.fa || s.label?.en || s.label?.de || '').trim();
 
+/**
+ * The new source list of a story. Labels are merged per language: the Persian editor sends only `fa` and must not wipe
+ * the en/de labels of the same source (an empty string clears one). A plain string means the Persian label. Someone who
+ * may not see confidential sources can neither add, change nor (by leaving them out) delete them.
+ */
+export function mergeSources(article, list, { maySeeConfidential, nextId }) {
+  const next = list.filter((x) => maySeeConfidential || !x.confidential).map((x) => ({
+    id: x.id || nextId(),
+    label: { ...(article.sources.find((o) => x.id && o.id === x.id)?.label || {}), ...(typeof x.label === 'string' ? { fa: x.label } : (x.label || {})) },
+    ...(x.url ? { url: x.url } : {}), confidential: Boolean(x.confidential), ...(x.note ? { note: String(x.note).slice(0, 1000) } : {}),
+  }));
+  return maySeeConfidential ? next : [...next, ...article.sources.filter((x) => x.confidential)];
+}
+/** The first image is the lead image unless it says it is inline. */
+export const normImages = (list) => list.map((im, i) => ({ mediaId: im.mediaId, role: i === 0 && im.role !== 'inline' ? 'lead' : (im.role || 'inline') }));
+
 const FIELD_NAMES = { headline: 'headline', standfirst: 'standfirst', keyPoints: 'key points', bodyHtml: 'body' };
 /** Human-readable diff summary for version history, e.g. "fa: headline, body (+120 / -14 chars)". */
 export function diffSummary(lang, before = {}, after = {}) {

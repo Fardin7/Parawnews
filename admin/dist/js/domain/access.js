@@ -96,6 +96,7 @@ export function validateRoleInput(input = {}, roles = [], { creating = true, rol
     else if (id !== ADMIN_ROLE_ID && codes.some(isDangerous)) errors.permissionCodes = 'acc.val.dangerousRole';
     else if (id === ADMIN_ROLE_ID && DANGEROUS.some((c) => !codes.includes(c))) errors.permissionCodes = 'acc.val.adminKeepsDangerous';
   }
+  if (id === ADMIN_ROLE_ID && input.requiresTwoFactor === false) errors.requiresTwoFactor = 'acc.val.adminTwoFactor';
   return Object.keys(errors).length ? errors : null;
 }
 

@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace ParawNews.Core.Common;
 
 /// <summary>A short text in Persian, English and German. Empty string = not given.</summary>
@@ -19,6 +21,7 @@ public sealed record LocalizedText(string Fa = "", string En = "", string De = "
 
     public LocalizedText Trimmed() => new(Fa.Trim(), En.Trim(), De.Trim());
 
+    [JsonIgnore]
     public bool HasAny => Languages.All.Any(l => !string.IsNullOrWhiteSpace(this[l]));
 }
 

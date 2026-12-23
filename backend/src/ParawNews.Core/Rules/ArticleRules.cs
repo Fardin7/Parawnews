@@ -17,7 +17,7 @@ public static class ArticleRules
     public static bool CanView(Actor actor, Article article) =>
         actor.IsActive && (actor.Can(Permissions.ArticleRead) || article.AuthorId == actor.UserId);
 
-    /// <summary>Published: only as a correction. Otherwise any story, or the person's own DRAFT.</summary>
+    /// <summary>Published: only as a correction, which somebody else approves (CorrectionRules). Otherwise any story, or the person's own DRAFT.</summary>
     public static bool CanEdit(Actor actor, Article article)
     {
         if (article.Status == ArticleStatus.Published) return CanView(actor, article) && actor.Can(Permissions.ArticleCorrect);
@@ -82,7 +82,11 @@ public static class ArticleRules
     public static bool NeedsReviewBy(Actor actor, Article article) =>
         article.Status == ArticleStatus.InReview && actor.Can(Permissions.ArticleApprove) && IsNativeReviewer(actor, Languages.Source)
         || actor.Can(Permissions.TranslationApprove) && article.Translations.Any(t =>
-            t.Language != Languages.Source && t.Status == TranslationStatus.AwaitingReview && IsNativeReviewer(actor, t.Language));
+            t.Language != Languages.Source && IsNativeReviewer(actor, t.Language) && (t.Status == TranslationStatus.AwaitingReview || NeedsCheck(article, t)))
+        || article.OpenCorrection is { } correction && CorrectionRules.Blocked(actor, correction, CorrectionAction.Approve) is null;
+
+    /// <summary>Readers see this text, but the Persian text changed after it was approved.</summary>
+    public static bool NeedsCheck(Article article, ArticleTranslation t) => t.SourceChangedAt is not null && IsLive(article, t.Language);
 
     /// <summary>One line for the version list, e.g. "fa: headline, body (+120 characters)".</summary>
     public static string DescribeChange(Language language, TextSnapshot before, TextSnapshot after)

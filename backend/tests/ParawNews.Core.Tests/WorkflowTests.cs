@@ -164,38 +164,7 @@ public class WorkflowTests
     // ---- corrections
 
     [Fact]
-    public async Task Published_text_changes_only_with_a_public_note()
-    {
-        using var room = await Newsroom.OpenAsync();
-        var id = await room.Published(Newsroom.Reporter);
-        await Expect.Refused("forbidden", () => room.Save(Newsroom.Reporter, id, Language.Fa, new() { Headline = "x", CorrectionNote = Note }));
-        await Expect.Refused("correction_required", () => room.Save(Newsroom.Editor, id, Language.Fa, new() { Headline = "x" }));
-        await Expect.Refused("correction_required", () => room.Save(Newsroom.Editor, id, Language.Fa, new() { Headline = "x", CorrectionNote = Note }, autosave: true));
-        await Expect.Refused("validation", () => room.Save(Newsroom.Editor, id, Language.Fa, new() { Headline = "x", CorrectionNote = "typo" }), "correctionNote", "val.correctionNote");
-        await Expect.Refused("preconditions_failed", () => room.Save(Newsroom.Editor, id, Language.Fa, new() { Headline = " ", CorrectionNote = Note }), "headline", "val.headline");
-        room.Clock.Now += TimeSpan.FromHours(1);
-        var story = await room.Save(Newsroom.Editor, id, Language.Fa, new() { Headline = "Right", CorrectionNote = Note });
-        Assert.Equal((ArticleStatus.Published, room.Clock.Now, Newsroom.Start), (story.Status, story.CorrectedAt, story.PublishedAt));
-        Assert.Equal(Note, Assert.Single(story.Corrections).Note);
-        Assert.Equal((VersionKind.Correction, Note), (await room.Versions(id)).OrderBy(v => v.Number).Select(v => (v.Kind, v.CorrectionNote)).Last());
-        Assert.Equal(Note, Assert.Single(await room.Audit("article.correct")).Reason);
-    }
-
-    [Fact]
-    public async Task Text_and_details_saved_together_are_one_correction()
-    {
-        using var room = await Newsroom.OpenAsync();
-        var id = await room.Published(Newsroom.Reporter);
-        await Expect.Refused("correction_required", () => room.Update(Newsroom.Editor, id, new() { Tags = ["a"] }));
-        await room.Save(Newsroom.Editor, id, Language.Fa, new() { Headline = "Right", CorrectionNote = Note });
-        room.Clock.Now += TimeSpan.FromSeconds(2);
-        Assert.Single((await room.Update(Newsroom.Editor, id, new() { Tags = ["a"], CorrectionNote = Note })).Corrections);
-        room.Clock.Now += TimeSpan.FromMinutes(1);
-        Assert.Equal(2, (await room.Update(Newsroom.Editor, id, new() { Tags = ["b"], CorrectionNote = Note })).Corrections.Count);
-    }
-
-    [Fact]
-    public async Task Classification_and_languages_that_are_not_public_need_no_note()
+    public async Task Classification_and_languages_that_are_not_public_need_no_correction()
     {
         using var room = await Newsroom.OpenAsync();
         var id = await room.Published(Newsroom.Reporter);
@@ -277,23 +246,5 @@ public class WorkflowTests
         Assert.Equal(old.Id, after.MaxBy(v => v.Number)!.RestoredFromId);
         Assert.All(before, b => Assert.Equal(b.SnapshotJson, after.Single(a => a.Id == b.Id).SnapshotJson));
         Assert.Equal(Enumerable.Range(1, after.Count), after.Select(v => v.Number).Order());
-    }
-
-    [Fact]
-    public async Task Restoring_a_published_story_is_a_correction_and_approved_text_is_approved_again()
-    {
-        using var room = await Newsroom.OpenAsync();
-        var id = await room.Approved(Newsroom.Reporter);
-        await room.ApproveLanguage(id, Language.En, Newsroom.Chief, Newsroom.Editor);
-        var published = await room.Move(Newsroom.Editor, id, new(ArticleAction.Publish, Languages: [Language.Fa]));
-        var editor = await room.As(Newsroom.Editor);
-        var versions = (await room.Versions(id)).OrderBy(v => v.Number).ToList();
-        Task<Article> Restore(Guid version, string? note) => room.Ask<VersionService, Article>(s => s.RestoreAsync(editor, id, version, note));
-        await Expect.Refused("correction_required", () => Restore(versions[2].Id, null));
-        await Expect.Refused("preconditions_failed", () => Restore(versions[0].Id, Note)); // the first version was empty
-        var story = await Restore(versions[2].Id, Note); // before English was written
-        Assert.Equal((ArticleStatus.Published, TranslationStatus.Draft), (story.Status, story.Translation(Language.En).Status));
-        Assert.Single(story.Corrections);
-        Assert.Equal(published.PublishedAt, story.PublishedAt);
     }
 }

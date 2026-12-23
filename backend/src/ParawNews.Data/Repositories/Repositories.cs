@@ -14,7 +14,8 @@ internal sealed class UserRepository(ParawNewsDbContext db) : IUserRepository
 
     public async Task<bool> HasContentAsync(Guid id, CancellationToken ct) =>
         await db.Articles.AnyAsync(a => a.AuthorId == id || a.CreatedById == id, ct)
-        || await db.ArticleVersions.AnyAsync(v => v.CreatedById == id, ct)
+        || await db.ArticleVersions.AnyAsync(v => v.CreatedById == id || v.ApprovedById == id, ct)
+        || await db.Set<CorrectionProposal>().AnyAsync(p => p.ProposedById == id || p.DecidedById == id, ct)
         || await db.Media.AnyAsync(m => m.UploadedById == id, ct);
 }
 
@@ -33,7 +34,7 @@ internal sealed class TermRepository<T>(ParawNewsDbContext db) : ITermRepository
 internal sealed class ArticleRepository(ParawNewsDbContext db) : IArticleRepository
 {
     private IQueryable<Article> Whole => db.Articles
-        .Include(a => a.Translations).Include(a => a.Sections).Include(a => a.Sources).Include(a => a.Images).Include(a => a.Corrections)
+        .Include(a => a.Translations).Include(a => a.Sections).Include(a => a.Sources).Include(a => a.Images).Include(a => a.Corrections).Include(a => a.CorrectionProposals)
         .AsSplitQuery();
 
     public Task<Article?> FindAsync(Guid id, CancellationToken ct) => Whole.FirstOrDefaultAsync(a => a.Id == id, ct);
@@ -50,7 +51,7 @@ internal sealed class ArticleRepository(ParawNewsDbContext db) : IArticleReposit
 
     public async Task<IReadOnlyList<Article>> ListAsync(ArticleFilter f, CancellationToken ct)
     {
-        var q = db.Articles.AsNoTracking().Include(a => a.Translations).Include(a => a.Sections).AsSplitQuery();
+        var q = db.Articles.AsNoTracking().Include(a => a.Translations).Include(a => a.Sections).Include(a => a.CorrectionProposals).AsSplitQuery();
         if (f.VisibleToAuthorId is { } viewer) q = q.Where(a => a.AuthorId == viewer);
         if (f.Statuses.Count > 0) q = q.Where(a => f.Statuses.Contains(a.Status));
         if (f.SectionIds.Count > 0) q = q.Where(a => a.Sections.Any(s => f.SectionIds.Contains(s.SectionId)));
@@ -62,6 +63,9 @@ internal sealed class ArticleRepository(ParawNewsDbContext db) : IArticleReposit
         if (f.UpdatedTo is { } to) q = q.Where(a => a.UpdatedAt <= to);
         return await q.ToListAsync(ct);
     }
+
+    public async Task<IReadOnlyList<StoryFiling>> ListFilingAsync(CancellationToken ct) =>
+        await db.Articles.AsNoTracking().Select(a => new StoryFiling(a.Status, a.TypeId, a.PlaceId, a.Sections.Select(s => s.SectionId).ToList())).ToListAsync(ct);
 
     public void Add(Article article) => db.Articles.Add(article);
 
@@ -88,6 +92,12 @@ internal sealed class MediaRepository(ParawNewsDbContext db) : IMediaRepository
     public Task<MediaAsset?> FindAsync(Guid id, CancellationToken ct) => db.Media.FirstOrDefaultAsync(m => m.Id == id, ct);
     public async Task<IReadOnlyList<MediaAsset>> ListAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
         ids.Count == 0 ? [] : await db.Media.Where(m => ids.Contains(m.Id)).ToListAsync(ct);
+    public async Task<IReadOnlyList<MediaAsset>> ListAllAsync(MediaStatus status, CancellationToken ct) => await db.Media.AsNoTracking().Where(m => m.Status == status).ToListAsync(ct);
+}
+
+internal sealed class FeatureFlagRepository(ParawNewsDbContext db) : IFeatureFlagRepository
+{
+    public async Task<IReadOnlyList<FeatureFlag>> ListAsync(CancellationToken ct) => await db.FeatureFlags.OrderBy(f => f.Key).ToListAsync(ct);
 }
 
 internal sealed class AuditLogRepository(ParawNewsDbContext db) : IAuditLog

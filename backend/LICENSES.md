@@ -7,6 +7,9 @@ Versions are fixed in `Directory.Packages.props`. No paid licence, no telemetry 
 | .NET / ASP.NET Core | 10.0 (LTS) | MIT | everything |
 | Microsoft.EntityFrameworkCore (+ Relational, InMemory) | 10.0.16 | MIT | Data |
 | Microsoft.Extensions.DependencyInjection.Abstractions | 10.0.16 | MIT | Core |
+| HtmlSanitizer (with AngleSharp 1.11.3 and AngleSharp.Css 1.6.1, MIT) | 11.0.103 | MIT | Admin API |
+| Microsoft.AspNetCore.Authentication.OpenIdConnect (with Microsoft.IdentityModel, MIT) | 10.0.16 | MIT | Admin API |
+| Microsoft.Bcl.Cryptography | 10.0.16 | MIT | Admin API; only to replace a vulnerable version |
 | Microsoft.EntityFrameworkCore.Sqlite (with SQLite, public domain, and SQLitePCLRaw, Apache-2.0) | 10.0.16 | MIT | tests only |
 | Microsoft.AspNetCore.Mvc.Testing | 10.0.16 | MIT | tests only |
 | Microsoft.NET.Test.Sdk | 17.14.1 | MIT | tests only |

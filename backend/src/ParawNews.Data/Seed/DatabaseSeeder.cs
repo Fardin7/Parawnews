@@ -21,7 +21,7 @@ public sealed class DatabaseSeeder(ParawNewsDbContext db, TimeProvider clock)
         if (!await db.Roles.AnyAsync(ct))
             db.Roles.AddRange(SeedRoles.All.Select((r, i) => new Role
             {
-                Id = r.Id, Name = r.Name with { }, Description = r.Description with { }, Order = i + 1, CreatedAt = clock.GetUtcNow(),
+                Id = r.Id, Name = r.Name with { }, Description = r.Description with { }, Order = i + 1, RequiresTwoFactor = r.RequiresTwoFactor, CreatedAt = clock.GetUtcNow(),
                 Permissions = [.. r.PermissionCodes.Select(c => new RolePermission { RoleId = r.Id, PermissionCode = c })],
             }));
         if (!await db.Sections.AnyAsync(ct)) db.Sections.AddRange(SeedData.Sections());

@@ -125,6 +125,12 @@ test('newsroom journey: reporter writes -> editor sends back -> resubmit -> appr
   await page.fill('#corr-note', 'مدت مرمت به عنوان افزوده شد.');
   await page.evaluate(() => document.querySelector('[data-wf="unpublish"]')?.setAttribute('data-stale', ''));
   await ok(page, 'corr-dialog');
+  await waitDb(page, (d, i) => (d.articles.find((x) => x.id === i).correctionProposals || []).length > 0, id);
+  assert.equal((await dbArticle(page, id)).correctedAt, undefined, 'readers see nothing before a second person approves');
+  await switchUser(page, MARIA);
+  await openEditor(env, page, id);
+  await page.click('[data-action="corr-view"]');
+  await page.click('#corr-view-dialog button[value=approve]');
   await waitDb(page, (d, i) => (d.articles.find((x) => x.id === i).corrections || []).length > 0, id);
   a = await dbArticle(page, id);
   assert.ok(a.correctedAt);
@@ -148,7 +154,7 @@ test('newsroom journey: reporter writes -> editor sends back -> resubmit -> appr
 
   // 7. Audit log: every step is there, and the screen lists them for this story. [AC 7]
   const actions = (await db(page)).audit.filter((e) => e.entityId === id || e.entityId?.startsWith(`${id}:`)).map((e) => e.action);
-  for (const want of ['article.create', 'article.submit', 'article.sendBack', 'article.approve', 'translation.requestReview', 'translation.approve', 'article.publish', 'article.correct', 'article.unpublish', 'article.restore', 'version.restore']) {
+  for (const want of ['article.create', 'article.submit', 'article.sendBack', 'article.approve', 'translation.requestReview', 'translation.approve', 'article.publish', 'correction.propose', 'correction.approve', 'article.unpublish', 'article.restore', 'version.restore']) {
     assert.ok(actions.includes(want), `audit has ${want} (got ${[...new Set(actions)].join(', ')})`);
   }
   await page.goto(env.base + `#/settings/audit?entityId=${id}`);

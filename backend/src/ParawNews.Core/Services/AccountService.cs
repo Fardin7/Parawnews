@@ -12,10 +12,92 @@ public sealed record UpdateUser(LocalizedPatch? DisplayName = null, string? Role
 
 public sealed record NewGrant(string PermissionCode, string? Reason, DateTimeOffset? ExpiresAt = null);
 
+/// <summary>An account with what it may do right now.</summary>
+public sealed record AccountView(User User, IReadOnlyList<string> Permissions, IReadOnlyList<PermissionSource> Sources, int DirectCount);
+
+public sealed record UserQuery(string? RoleId = null, UserStatus? Status = null, bool? IsActive = null, bool? HasDirect = null, string? Search = null, int Page = 1, int PageSize = 20);
+
+public sealed record GrantView(UserPermissionGrant Grant, GrantState State);
+
+/// <param name="States">Empty = all.</param>
+public sealed record GrantQuery(IReadOnlyCollection<GrantState> States, string? PermissionCode = null, Guid? UserId = null, int Page = 1, int PageSize = 100);
+
 /// <summary>Accounts and direct permissions. Invite-only; nobody is deleted on normal screens.</summary>
 public sealed class AccountService(IUserRepository users, IRoleRepository roles, IUnitOfWork unit, AuditWriter audit, TimeProvider clock)
 {
-    public async Task<User> InviteAsync(Actor actor, InviteUser input, CancellationToken ct = default)
+    // ---------------------------------------------------------------- reading
+
+    /// <summary>Everyone, for names in bylines and history. The caller must not pass on addresses from it.</summary>
+    public async Task<IReadOnlyList<AccountView>> ListPeopleAsync(Actor actor, CancellationToken ct = default)
+    {
+        actor.RequireActive();
+        return await ViewsAsync(ct);
+    }
+
+    public async Task<PagedResult<AccountView>> ListAsync(Actor actor, UserQuery query, CancellationToken ct = default)
+    {
+        actor.Require(Permissions.UserManage);
+        var text = TextRules.NormalizeForSearch(query.Search);
+        var found = (await ViewsAsync(ct)).Where(v =>
+            (query.RoleId is null || v.User.RoleId == query.RoleId)
+            && (query.Status is null || v.User.Status == query.Status)
+            && (query.IsActive is null || v.User.Status != UserStatus.Deactivated == query.IsActive)
+            && (query.HasDirect is null || v.DirectCount > 0 == query.HasDirect)
+            && TextRules.NormalizeForSearch($"{v.User.DisplayName.Fa} {v.User.DisplayName.En} {v.User.DisplayName.De} {v.User.Email}").Contains(text, StringComparison.Ordinal));
+        return PagedResult<AccountView>.Of([.. found], query.Page, query.PageSize);
+    }
+
+    public async Task<AccountView> GetAsync(Actor actor, Guid userId, CancellationToken ct = default)
+    {
+        actor.Require(Permissions.UserManage);
+        var user = await Find(userId, ct);
+        return View(user, await FindRole(user.RoleId, ct));
+    }
+
+    /// <summary>The signed-in person's own account; needs no permission.</summary>
+    public async Task<AccountView> GetMeAsync(Actor actor, CancellationToken ct = default)
+    {
+        actor.RequireActive();
+        var user = await Find(actor.UserId, ct);
+        return View(user, await FindRole(user.RoleId, ct));
+    }
+
+    /// <summary>Newest first; expired and removed ones stay visible.</summary>
+    public async Task<IReadOnlyList<GrantView>> ListGrantsAsync(Actor actor, Guid userId, CancellationToken ct = default)
+    {
+        actor.Require(Permissions.UserManage);
+        return Newest((await Find(userId, ct)).Grants);
+    }
+
+    /// <summary>The report for a regular review: everyone's direct permissions.</summary>
+    public async Task<PagedResult<GrantView>> ReportGrantsAsync(Actor actor, GrantQuery query, CancellationToken ct = default)
+    {
+        actor.Require(Permissions.UserManage);
+        var found = Newest((await users.ListAsync(ct)).SelectMany(u => u.Grants)).Where(g =>
+            (query.States.Count == 0 || query.States.Contains(g.State))
+            && (query.PermissionCode is null || g.Grant.PermissionCode == query.PermissionCode)
+            && (query.UserId is null || g.Grant.UserId == query.UserId));
+        return PagedResult<GrantView>.Of([.. found], query.Page, query.PageSize);
+    }
+
+    private GrantView View(UserPermissionGrant grant) => new(grant, AccessRules.StateOf(grant, clock.GetUtcNow()));
+    private List<GrantView> Newest(IEnumerable<UserPermissionGrant> grants) => [.. grants.OrderByDescending(g => g.GrantedAt).Select(View)];
+
+    private async Task<List<AccountView>> ViewsAsync(CancellationToken ct)
+    {
+        var all = (await roles.ListAsync(ct)).ToDictionary(r => r.Id);
+        return [.. (await users.ListAsync(ct)).OrderBy(u => u.CreatedAt).ThenBy(u => u.Id).Select(u => View(u, all.GetValueOrDefault(u.RoleId)))];
+    }
+
+    private AccountView View(User user, Role? role)
+    {
+        var now = clock.GetUtcNow();
+        return new(user, AccessRules.EffectivePermissions(user, role, now), AccessRules.Sources(user, role, now), user.Grants.Count(g => AccessRules.StateOf(g, now) == GrantState.Active));
+    }
+
+    // ---------------------------------------------------------------- changing
+
+    public async Task<AccountView> InviteAsync(Actor actor, InviteUser input, CancellationToken ct = default)
     {
         actor.Require(Permissions.UserManage);
         var errors = new FieldErrors();
@@ -41,10 +123,10 @@ public sealed class AccountService(IUserRepository users, IRoleRepository roles,
         users.Add(user);
         audit.Write(actor, "user.invite", "user", user.Id.ToString(), $"Invited as {user.RoleId}; no invitation email sent", input.Reason);
         await unit.SaveChangesAsync(ct);
-        return user;
+        return View(user, await FindRole(user.RoleId, ct));
     }
 
-    public async Task<User> UpdateAsync(Actor actor, Guid userId, UpdateUser patch, int? expectedRevision = null, CancellationToken ct = default)
+    public async Task<AccountView> UpdateAsync(Actor actor, Guid userId, UpdateUser patch, int? expectedRevision = null, CancellationToken ct = default)
     {
         actor.Require(Permissions.UserManage);
         var user = await Find(userId, ct);
@@ -88,13 +170,15 @@ public sealed class AccountService(IUserRepository users, IRoleRepository roles,
             audit.Write(actor, patch.Active == true ? "user.activate" : "user.deactivate", "user", id,
                 patch.Active == true ? "Account reactivated" : "Account deactivated; access stops at once", patch.Reason);
         }
-        if (!changed) return user;
-        user.Revision++;
-        await unit.SaveChangesAsync(ct);
-        return user;
+        if (changed)
+        {
+            user.Revision++;
+            await unit.SaveChangesAsync(ct);
+        }
+        return View(user, await FindRole(user.RoleId, ct));
     }
 
-    public async Task<UserPermissionGrant> GrantAsync(Actor actor, Guid userId, NewGrant input, CancellationToken ct = default)
+    public async Task<GrantView> GrantAsync(Actor actor, Guid userId, NewGrant input, CancellationToken ct = default)
     {
         actor.Require(Permissions.UserManage);
         var user = await Find(userId, ct);
@@ -115,10 +199,10 @@ public sealed class AccountService(IUserRepository users, IRoleRepository roles,
         audit.Write(actor, "permission.grant", "user", user.Id.ToString(),
             $"Direct permission {grant.PermissionCode} granted{(grant.ExpiresAt is { } end ? $" until {end:yyyy-MM-dd}" : " (no expiry)")}", grant.Reason);
         await unit.SaveChangesAsync(ct);
-        return grant;
+        return View(grant);
     }
 
-    public async Task<UserPermissionGrant> RemoveGrantAsync(Actor actor, Guid userId, Guid grantId, string? reason, CancellationToken ct = default)
+    public async Task<GrantView> RemoveGrantAsync(Actor actor, Guid userId, Guid grantId, string? reason, CancellationToken ct = default)
     {
         actor.Require(Permissions.UserManage);
         var user = await Find(userId, ct);
@@ -129,7 +213,7 @@ public sealed class AccountService(IUserRepository users, IRoleRepository roles,
         grant.RemovalReason = reason!.Trim();
         audit.Write(actor, "permission.revoke", "user", user.Id.ToString(), $"Direct permission {grant.PermissionCode} removed", reason);
         await unit.SaveChangesAsync(ct);
-        return grant;
+        return View(grant);
     }
 
     /// <summary>For data-protection requests only; no screen offers it. Refused while the person's name is on any content.</summary>

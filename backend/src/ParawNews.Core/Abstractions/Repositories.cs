@@ -53,15 +53,19 @@ public sealed record ArticleFilter
     public DateTimeOffset? UpdatedTo { get; init; }
 }
 
+public sealed record StoryFiling(ArticleStatus Status, string TypeId, string? PlaceId, IReadOnlyList<string> SectionIds);
+
 public interface IArticleRepository
 {
-    /// <summary>The whole story: translations, sources, images, categories, corrections.</summary>
+    /// <summary>The whole story: translations, sources, images, categories, corrections and their proposals.</summary>
     Task<Article?> FindAsync(Guid id, CancellationToken ct = default);
     /// <summary>The same as a detached copy: safe to redact, changes are never saved.</summary>
     Task<Article?> FindReadOnlyAsync(Guid id, CancellationToken ct = default);
     Task<bool> SlugExistsAsync(string slug, CancellationToken ct = default);
-    /// <summary>Read-only, with translations and categories.</summary>
+    /// <summary>Read-only, with translations, categories and correction proposals.</summary>
     Task<IReadOnlyList<Article>> ListAsync(ArticleFilter filter, CancellationToken ct = default);
+    /// <summary>Where every story is filed, for the counts beside categories, types and locations.</summary>
+    Task<IReadOnlyList<StoryFiling>> ListFilingAsync(CancellationToken ct = default);
     void Add(Article article);
     /// <summary>Hard delete with all versions. The audit log stays.</summary>
     Task RemoveAsync(Article article, CancellationToken ct = default);
@@ -79,6 +83,12 @@ public interface IMediaRepository
 {
     Task<MediaAsset?> FindAsync(Guid id, CancellationToken ct = default);
     Task<IReadOnlyList<MediaAsset>> ListAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct = default);
+    Task<IReadOnlyList<MediaAsset>> ListAllAsync(MediaStatus status, CancellationToken ct = default);
+}
+
+public interface IFeatureFlagRepository
+{
+    Task<IReadOnlyList<FeatureFlag>> ListAsync(CancellationToken ct = default);
 }
 
 public sealed record AuditFilter
@@ -94,7 +104,16 @@ public sealed record AuditFilter
     public int PageSize { get; init; } = 20;
 }
 
-public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Page, int PageSize, int Total);
+public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Page, int PageSize, int Total)
+{
+    /// <summary>One page of a list in memory. A page past the end becomes the last one.</summary>
+    public static PagedResult<T> Of(IReadOnlyList<T> all, int page, int pageSize)
+    {
+        var size = Math.Clamp(pageSize, 1, 100);
+        var number = Math.Clamp(page, 1, Math.Max(1, (all.Count + size - 1) / size));
+        return new([.. all.Skip((number - 1) * size).Take(size)], number, size, all.Count);
+    }
+}
 
 /// <summary>Append and read. There is deliberately no update and no delete.</summary>
 public interface IAuditLog
@@ -103,7 +122,7 @@ public interface IAuditLog
     Task<PagedResult<AuditLogEntry>> QueryAsync(AuditFilter filter, CancellationToken ct = default);
 }
 
-/// <summary>Cleans rich text with the allow-list in shared/sanitize-policy.json. Implemented in Phase 2.</summary>
+/// <summary>Cleans rich text with the allow-list in shared/sanitize-policy.json. Implemented in the Admin API.</summary>
 public interface IRichTextSanitizer
 {
     string Sanitize(string html);

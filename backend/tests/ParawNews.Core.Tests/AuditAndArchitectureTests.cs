@@ -62,14 +62,14 @@ public class AuditAndArchitectureTests
         Assert.DoesNotContain(names, n => n.StartsWith("Microsoft.AspNetCore") || n.StartsWith("Microsoft.EntityFrameworkCore") || n.StartsWith("ParawNews."));
     }
 
-    /// <summary>Every public operation of every service takes the acting person first, so a permission check cannot be forgotten silently.</summary>
+    /// <summary>Every public operation of every service takes the acting person first, so a permission check cannot be forgotten silently. Signing in is the exception: it finds that person.</summary>
     [Fact]
     public void Every_service_operation_knows_who_is_asking()
     {
         var services = typeof(ArticleService).Assembly.GetTypes()
             .Where(t => t is { IsClass: true, IsAbstract: false, Namespace: "ParawNews.Core.Services" } && t.Name.EndsWith("Service") && t != typeof(AccessService)).ToList();
-        Assert.Equal(10, services.Count);
-        foreach (var method in services.SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Instance)).Where(m => m.DeclaringType != typeof(object)))
+        Assert.Equal(14, services.Count);
+        foreach (var method in services.SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Instance)).Where(m => m.DeclaringType != typeof(object) && m.Name != nameof(SessionService.SignInAsync)))
             Assert.True(method.GetParameters().FirstOrDefault()?.ParameterType == typeof(Security.Actor), $"{method.DeclaringType!.Name}.{method.Name}");
     }
 
@@ -92,6 +92,9 @@ public class AuditAndArchitectureTests
             () => room.Do<ContentTypeService>(s => s.CreateAsync(nobody, new(name, "x"))),
             () => room.Do<PlaceService>(s => s.CreateAsync(nobody, new(name, "x", 1, 1))),
             () => room.Do<MediaService>(s => s.UpdateAsync(nobody, Newsroom.Image, new(Credit: "Me"))),
+            () => room.Do<FeatureFlagService>(s => s.SetAsync(nobody, "fileStorage", true)),
+            () => room.Do<AccountService>(s => s.ListAsync(nobody, new())),
+            () => room.Do<AccountService>(s => s.ReportGrantsAsync(nobody, new([]))),
             () => room.Do<AuditService>(s => s.QueryAsync(nobody, new())),
         ];
         foreach (var write in writes) await Expect.Refused("forbidden", write);

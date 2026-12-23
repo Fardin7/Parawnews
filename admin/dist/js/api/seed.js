@@ -2,7 +2,7 @@
 // so the admin panel and the public site talk about the same stories, sections, places and authors.
 // Pure function: build.mjs ships the content as dist/js/api/seed-content.js; tests pass it directly.
 
-import { SEED_ROLES } from '../config/permissions.js';
+import { SEED_ROLES, orderCodes } from '../config/permissions.js';
 
 const LANGS = ['fa', 'en', 'de'];
 const esc = (s = '') => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -26,7 +26,7 @@ export function demoUsers(authors, nowIso) {
   return [
     u('a1', 'reporter', authors.a1, 'neda@paranews.example', ['fa']),
     u('a3', 'reporter', authors.a3, 'arash@paranews.example', ['fa']),
-    u('a2', 'editor', authors.a2, 'lena@paranews.example', ['de', 'en']),
+    u('a2', 'editor', authors.a2, 'lena@paranews.example', ['fa', 'de', 'en']),
     u('a4', 'editor', authors.a4, 'jonas@paranews.example', ['de', 'en']),
     u('u-maria', 'chief', { fa: 'ماریا (سردبیر، نمونه)', en: 'Maria (Editor-in-Chief, sample)', de: 'Maria (Chefredaktion, Beispiel)' }, 'maria@paranews.example', ['fa', 'en']),
     u('u-admin', 'admin', { fa: 'تیم فنی (نمونه)', en: 'System administrator (sample)', de: 'Systemadministration (Beispiel)' }, 'admin@paranews.example', []),
@@ -144,6 +144,19 @@ export function migrateDb(db) {
   if (db?.schemaVersion === 1) migrate1to2(db);
   if (db?.schemaVersion === 2) migrate2to3(db);
   if (db?.schemaVersion === 3) migrate3to4(db);
+  if (db?.schemaVersion === 4) migrate4to5(db);
+  return db;
+}
+
+/** Schema 4 -> 5: corrections need a second person (v0.11.0). Editors may approve them; Lena reviews Persian too. */
+export function migrate4to5(db) {
+  const editor = db.roles.find((r) => r.id === 'editor');
+  if (editor && !editor.permissionCodes.includes('correction.approve')) editor.permissionCodes = orderCodes([...editor.permissionCodes, 'correction.approve']);
+  for (const r of db.roles) r.requiresTwoFactor = r.requiresTwoFactor ?? r.id !== 'reporter';
+  const lena = db.users.find((u) => u.id === 'a2');
+  if (lena && !lena.reviewLanguages.includes('fa')) lena.reviewLanguages = ['fa', ...lena.reviewLanguages];
+  for (const a of db.articles) a.correctionProposals = a.correctionProposals || [];
+  db.schemaVersion = 5;
   return db;
 }
 
@@ -266,7 +279,7 @@ export function buildSeed(content, now = new Date()) {
   audit.sort((x, y) => y.at.localeCompare(x.at));
 
   return {
-    schemaVersion: 4,
+    schemaVersion: 5,
     seededAt: nowIso,
     users,
     roles: seedRoles(),

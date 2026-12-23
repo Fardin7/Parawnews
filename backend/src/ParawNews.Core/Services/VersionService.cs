@@ -6,12 +6,12 @@ using ParawNews.Core.Security;
 
 namespace ParawNews.Core.Services;
 
-public sealed record VersionSummary(Guid Id, int Number, DateTimeOffset CreatedAt, Guid CreatedById, VersionKind Kind, string Summary, string? CorrectionNote, Guid? RestoredFromId)
+public sealed record VersionSummary(Guid Id, int Number, DateTimeOffset CreatedAt, Guid CreatedById, VersionKind Kind, string Summary, string? CorrectionNote, Guid? RestoredFromId, Guid? ApprovedById)
 {
-    public static VersionSummary Of(ArticleVersion v) => new(v.Id, v.Number, v.CreatedAt, v.CreatedById, v.Kind, v.Summary, v.CorrectionNote, v.RestoredFromId);
+    public static VersionSummary Of(ArticleVersion v) => new(v.Id, v.Number, v.CreatedAt, v.CreatedById, v.Kind, v.Summary, v.CorrectionNote, v.RestoredFromId, v.ApprovedById);
 }
 
-public sealed class VersionService(ArticleService articles, IArticleVersionRepository versions, IUnitOfWork unit, ArticleHistory history, AuditWriter audit)
+public sealed class VersionService(ArticleService articles, CorrectionService corrections, IArticleVersionRepository versions, IUnitOfWork unit, ArticleHistory history, AuditWriter audit)
 {
     public async Task<IReadOnlyList<VersionSummary>> ListAsync(Actor actor, Guid articleId, CancellationToken ct = default)
     {
@@ -31,7 +31,7 @@ public sealed class VersionService(ArticleService articles, IArticleVersionRepos
 
     /// <summary>
     /// Copies the content of an old version into a NEW version; history is never rewritten and the status is kept, except
-    /// that approved text that changes needs a new approval. On a published story it is a correction.
+    /// that approved text that changes needs a new approval. On a published story it only writes a correction for approval.
     /// </summary>
     public async Task<Article> RestoreAsync(Actor actor, Guid articleId, Guid versionId, string? correctionNote = null, int? expectedRevision = null, CancellationToken ct = default)
     {
@@ -39,10 +39,9 @@ public sealed class VersionService(ArticleService articles, IArticleVersionRepos
         if (!actor.Can(Permissions.ArticleEditAny) || !ArticleRules.CanEdit(actor, article)) throw new DomainException(Violation.Forbidden());
         Guard.Revision(article.Revision, expectedRevision);
         var version = await versions.FindAsync(articleId, versionId, ct) ?? throw new DomainException(Violation.NotFound());
-        var isCorrection = article.Status == ArticleStatus.Published;
-        if (isCorrection) ArticleHistory.RequireNote(correctionNote);
-
         var old = ArticleSnapshot.FromJson(version.SnapshotJson);
+        if (article.Status == ArticleStatus.Published) return await corrections.ProposeRestoreAsync(actor, article, version, old, correctionNote, ct);
+
         history.Touch(article);
         foreach (var t in article.Translations)
         {
@@ -50,8 +49,8 @@ public sealed class VersionService(ArticleService articles, IArticleVersionRepos
             (t.Headline, t.Standfirst, t.KeyPoints, t.BodyHtml) = (text.Headline, text.Standfirst, [.. text.KeyPoints], text.BodyHtml);
             (t.UpdatedAt, t.UpdatedById) = (article.UpdatedAt, actor.UserId);
             if (t.Status == TranslationStatus.NotStarted) t.Status = TranslationStatus.Draft;
-            if (ArticleRules.IsLive(article, t.Language)) ArticleService.RequireCompleteText(t);
-            else articles.ReopenApproval(actor, article, t); // approved but not live yet: must be approved again
+            articles.ReopenApproval(actor, article, t);
+            if (t.Language == Languages.Source) articles.SourceTextChanged(actor, article);
         }
         article.TypeId = old.TypeId;
         article.IsBylineHidden = old.IsBylineHidden;
@@ -66,10 +65,9 @@ public sealed class VersionService(ArticleService articles, IArticleVersionRepos
         ArticleService.ReplaceSources(article, [.. old.Sources.Select(s => new SourceInput(s.Id, s.Label, s.Url, s.IsConfidential, s.Note))], ArticleRules.CanSeeConfidentialSources(actor, article));
         ArticleService.ReplaceImages(article, old.Images);
 
-        if (isCorrection) history.AddCorrection(actor, article, correctionNote!);
         var summary = $"Restored version {version.Number}";
-        await history.AddVersionAsync(actor, article, VersionKind.Restore, summary, isCorrection ? correctionNote : null, version.Id, ct);
-        audit.Write(actor, "version.restore", "article", articleId.ToString(), summary, isCorrection ? correctionNote : null);
+        await history.AddVersionAsync(actor, article, VersionKind.Restore, summary, restoredFrom: version.Id, ct: ct);
+        audit.Write(actor, "version.restore", "article", articleId.ToString(), summary);
         await unit.SaveChangesAsync(ct);
         return await articles.GetAsync(actor, articleId, ct);
     }

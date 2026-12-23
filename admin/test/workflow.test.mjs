@@ -6,7 +6,7 @@ import { createMockAdapter } from '../src/js/api/mock-adapter.js';
 import { MemoryStorage, seedContent } from './helpers.mjs';
 import { seedPermissionsFor } from '../src/js/config/permissions.js';
 
-const user = (role, id = role) => ({ id, roleId: role, status: 'active', active: true, permissions: seedPermissionsFor(role) });
+const user = (role, id = role) => ({ id, roleId: role, status: 'active', active: true, permissions: seedPermissionsFor(role), reviewLanguages: ['fa'] });
 const R = user('reporter', 'a1'), E = user('editor', 'a2'), C = user('chief', 'u-maria'), A = user('admin', 'u-admin');
 const ready = (over = {}) => ({
   id: 'x', status: 'draft', authorId: 'a1', createdBy: 'a1', sectionIds: ['local'], place: { lat: 1, lon: 2 }, sources: [{ label: { fa: 'منبع' } }], images: [],
@@ -38,6 +38,7 @@ test('four-eyes rule: an editor cannot approve their own story; the chief can (w
   const own = ready({ status: 'in_review', authorId: 'a2', createdBy: 'a2' });
   assert.ok(!availableActions(E, own).includes('approve'));
   assert.deepEqual(checkTransition(E, own, { action: 'approve' }), { status: 403, code: 'own_story' });
+  assert.deepEqual(checkTransition({ ...E, reviewLanguages: ['de', 'en'] }, ready({ status: 'in_review' }), { action: 'approve' }), { status: 403, code: 'not_native_reviewer' }, 'the Persian text needs a native reviewer');
   assert.ok(availableActions(C, { ...own, authorId: 'u-maria', createdBy: 'u-maria' }).includes('approve'));
 });
 
@@ -127,27 +128,7 @@ test('server refuses: wrong status (409), reporter approving (403), own story (4
   assert.equal(ok.status, 'approved');
 });
 
-test('corrections: published text changes need a note, show "corrected on", no autosave; one entry per save', async () => {
-  await as('lena');
-  const a = await api.getArticle('c1');
-  await assert.rejects(api.saveTranslation('c1', 'fa', { headline: 'x' }, { revision: a.revision }), (e) => e.problem.code === 'correction_required');
-  await assert.rejects(api.saveTranslation('c1', 'fa', { headline: 'x' }, { revision: a.revision, autosave: true }), (e) => e.problem.code === 'correction_required');
-  await assert.rejects(api.saveTranslation('c1', 'fa', { headline: 'x', correctionNote: 'کوتاه' }, { revision: a.revision }), (e) => e.status === 400);
-  const note = 'تعداد بازدیدکنندگان اصلاح شد.';
-  const fa = a.translations.find((t) => t.language === 'fa');
-  const t = await api.saveTranslation('c1', 'fa', { headline: fa.headline + ' (اصلاح)', correctionNote: note }, { revision: a.revision });
-  assert.equal(t.status, 'approved', 'a correction stays live: no new approval round');
-  const b = await api.updateArticle('c1', { bylineHidden: true, correctionNote: note }, { revision: t.revision });
-  assert.equal(b.status, 'published');
-  assert.equal(b.corrections.length, 1, 'text + metadata in one save = one public correction');
-  assert.equal(b.corrections[0].note, note);
-  assert.equal(b.correctedAt, NOW.toISOString());
-  const vs = await api.listVersions('c1');
-  assert.equal(vs[0].kind, 'correction');
-  assert.equal(vs[0].correctionNote, note);
-});
-
-test('version restore: creates a new version, keeps status, needs a note on published stories, approved -> back to review', async () => {
+test('version restore: creates a new version, keeps status, approved -> back to review', async () => {
   await as('jonas');
   let a = await api.getArticle('d7');
   const v1 = (await api.listVersions('d7')).at(-1);
@@ -160,13 +141,6 @@ test('version restore: creates a new version, keeps status, needs a note on publ
   assert.equal(vs[0].kind, 'restore');
   assert.equal(vs[0].restoredFrom, v1.id);
   assert.ok(vs.length >= 3, 'history is never rewritten');
-  await as('lena');
-  const c = await api.getArticle('c1');
-  const cv = (await api.listVersions('c1')).at(-1);
-  await assert.rejects(api.restoreVersion('c1', cv.id, {}, { revision: c.revision }), (e) => e.status === 400);
-  const rc = await api.restoreVersion('c1', cv.id, { correctionNote: 'بازگشت به متن اولیه به دلیل خطا.' }, { revision: c.revision });
-  assert.equal(rc.status, 'published');
-  assert.equal(rc.corrections.length, 1);
   await as('neda');
   await assert.rejects(api.restoreVersion('d1', 'd1-v1', {}, { revision: 1 }), (e) => e.status === 403);
 });

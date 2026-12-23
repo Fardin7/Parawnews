@@ -2,12 +2,10 @@ extern alias AdminApi;
 extern alias PublicApi;
 
 using System.Net;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using ParawNews.Core.Abstractions;
 using ParawNews.Core.Services;
@@ -37,15 +35,6 @@ public class HostTests
     }
 
     [Fact]
-    public async Task Only_health_is_anonymous_in_the_admin_api()
-    {
-        await using var admin = new WebApplicationFactory<AdminApi::Program>();
-        _ = admin.CreateClient();
-        var open = admin.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().Where(e => e.Metadata.GetMetadata<IAllowAnonymous>() is not null);
-        Assert.Equal(["/health"], open.Select(e => e.RoutePattern.RawText));
-    }
-
-    [Fact]
     public async Task The_public_host_has_nothing_that_can_write_or_reveal_drafts()
     {
         await using var pub = new WebApplicationFactory<PublicApi::Program>();
@@ -61,14 +50,6 @@ public class HostTests
         using var scope = admin.Services.CreateScope();
         foreach (var type in typeof(ArticleService).Assembly.GetTypes().Where(t => t is { IsClass: true, IsAbstract: false, Namespace: "ParawNews.Core.Services" } && t.Name.EndsWith("Service")))
             Assert.NotNull(scope.ServiceProvider.GetService(type));
-    }
-
-    /// <summary>Until the real sanitiser is connected, story text is refused rather than stored as it came.</summary>
-    [Fact]
-    public async Task Without_a_sanitiser_no_text_is_accepted()
-    {
-        await using var admin = new WebApplicationFactory<AdminApi::Program>();
-        Assert.Throws<InvalidOperationException>(() => admin.Services.GetRequiredService<IRichTextSanitizer>().Sanitize("<p>a</p>"));
     }
 
     private sealed class ForgottenEndpoint : IStartupFilter

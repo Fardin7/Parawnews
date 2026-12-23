@@ -27,5 +27,6 @@ public static class DataServiceCollectionExtensions
         .AddScoped<IArticleRepository, ArticleRepository>()
         .AddScoped<IArticleVersionRepository, ArticleVersionRepository>()
         .AddScoped<IMediaRepository, MediaRepository>()
+        .AddScoped<IFeatureFlagRepository, FeatureFlagRepository>()
         .AddScoped<IAuditLog, AuditLogRepository>();
 }

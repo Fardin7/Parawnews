@@ -1,6 +1,11 @@
 # Admin panel: security notes (for Elena's review)
 
-Status: v0.6.0, front end with a mock back end. **Nothing in the browser is a security boundary.** Anyone can change
+Status: v0.11.0. **The Admin API (`backend/`) now does on the server what is marked 🔶 or ⛔ below for sign-in rules, permissions, ownership,
+confidential sources, corrections, sanitising, sessions, anti-CSRF, rate limits, headers, audit log and versions.** It also ends unused sessions after 40
+minutes. Still open there: connecting Microsoft, file storage (EXIF, virus scan), encryption at rest and everything about hosting. See
+[ADR 0004 of the back end](../../backend/docs/adr/0004-identity-and-sessions.md).
+
+First written for v0.6.0, front end with a mock back end. **Nothing in the browser is a security boundary.** Anyone can change
 browser code and storage, so every check below must be repeated by the C# / .NET Admin.Api. This document lists what
 the front end does now, what the server must do, and what is still open.
 
@@ -21,7 +26,7 @@ Legend: ✅ built in the front end · 🔶 simulated by the mock (must move to t
 | Control | State |
 |---|---|
 | Mock sign-in only: the password is not checked, nothing is sent anywhere; random opaque token in `sessionStorage` (closes with the tab) | 🔶 |
-| Real sign-in via an identity provider (decision open: Google or a dedicated identity, Hedi + Elena); "Sign in with Google" shown disabled; two-factor authentication required for editors, chief and administrators (display-only note) | ⛔ `externalSignIn`, `twoFactorAuth`, `realAuth` |
+| Real sign-in via an identity provider (Microsoft, chosen 2026-12-23); "Sign in with Microsoft" shown disabled; two-factor authentication required for editors, chief and administrators (display-only note) | ⛔ `externalSignIn`, `twoFactorAuth`, `realAuth` |
 | **Invite-only**: only emails the administrator registered can sign in (stored lowercase, unique); unknown and deactivated emails get the same 401; no self-registration endpoint | 🔶 mock · ⛔ server + IdP must also refuse unknown accounts |
 | Token handling for the real API: prefer an **HttpOnly, Secure, SameSite=Strict cookie** + anti-CSRF header (`X-CSRF-Token`, sent by `http-adapter.js` on every non-GET); if bearer tokens are used, keep them **in memory only**, never in `localStorage` | ✅ client side ready · ⛔ server |
 | Session lifetime and revocation (logout, deactivated account, role change ends sessions) | 🔶 mock (480 min; a deactivated user's open session gets 401 on the next call) · ⛔ |

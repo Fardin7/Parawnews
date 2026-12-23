@@ -19,4 +19,4 @@ The Public API registers neither repositories nor editorial services; a test pro
 ## Consequences
 - Two deployments, one code base; each can be placed on its own network and scaled alone.
 - Both share a database schema: a schema change has to suit both.
-- In-memory data is not shared between the two processes (open question 7).
+- In-memory data is not shared between the two processes (open question 4).

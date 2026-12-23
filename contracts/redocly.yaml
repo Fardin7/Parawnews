@@ -2,5 +2,6 @@
 extends: [recommended]
 rules:
   operation-4xx-response: off   # common 401/403 problems are documented once in info.description
+  operation-2xx-response: off   # startSignIn only redirects (302) or answers 501
   tag-description: off
   no-server-example.com: off

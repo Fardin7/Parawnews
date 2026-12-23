@@ -1,6 +1,7 @@
 // Home / task board. One primary action ("New article"); role-specific lists.
 import { html, icon, render } from '../ui/dom.js';
 import { t, getLang, fmtDateTime, nameOf } from '../i18n/index.js';
+import { correctionActions, openCorrection } from '../domain/corrections.js';
 import { canApproveTranslation } from '../config/permissions.js';
 import { statusBadge, langChip, emptyState, hint } from '../ui/components.js';
 import { can, state, person, sectionName, placeName } from '../state.js';
@@ -61,19 +62,28 @@ ${canWrite ? hint('dashboard', t('hint.dash.title'), t('hint.dash.body')) : ''}`
   let cols;
   if (can('article.read') && can('article.approve')) {
     // Editor + chief editor: the four lists from the brief.
-    const [review, overdue, scheduled, breaking] = await Promise.all([
+    const [review, overdue, scheduled, breaking, live] = await Promise.all([
       api.listArticles({ reviewableBy: me.id, sort: 'deadline', pageSize: 6 }),
       api.listArticles({ overdue: true, sort: 'deadline', pageSize: 6 }),
       api.listArticles({ status: 'scheduled', sort: 'scheduledAt', pageSize: 6 }),
       api.listArticles({ breaking: true, status: ['draft', 'in_review', 'approved', 'scheduled', 'published'], pageSize: 6 }),
+      api.listArticles({ status: 'published', pageSize: 100 }),
     ]);
+    const sentBack = live.items.filter((a) => a.pendingCorrection?.status === 'sent_back' && a.pendingCorrection.proposedBy === me.id);
+    const correctionComment = (a) => html`<p class="task__comment" dir="auto">${t('dash.comment', { name: nameOf(person(a.pendingCorrection.decidedBy)), text: a.pendingCorrection.decisionComment || '' })}</p>`;
     const awaitingLangs = (a) => {
       // Each language waiting for this reviewer links straight to its side-by-side review screen.
       const langs = Object.entries(a.languageStatus).filter(([l, s]) => s === 'awaiting_review' && canApproveTranslation(me, l)).map(([l]) => l);
-      return langs.length ? html`<p class="task__when">${icon('check')}<span>${t('dash.translationReviewLead')} ${langs.map((l, i) => html`${i ? '، ' : ''}<a href="#/articles/${a.id}${l === 'fa' ? '' : `/lang/${l}`}">${t(`lang.${l}`)}</a>`)}</span></p>` : deadlineLine(a);
+      const check = (a.needsCheck || []).filter((l) => canApproveTranslation(me, l));
+      const open = openCorrection(a);
+      const correction = open && correctionActions(me, open).includes('approve');
+      const links = (key, ls) => html`<p class="task__when">${icon('check')}<span>${t(key)} ${ls.map((l, i) => html`${i ? '، ' : ''}<a href="#/articles/${a.id}${l === 'fa' ? '' : `/lang/${l}`}">${t(`lang.${l}`)}</a>`)}</span></p>`;
+      if (correction || check.length) return html`${correction ? html`<p class="task__when">${icon('edit')}<span>${t('dash.correctionWaiting')} <a href="#/articles/${a.id}">${t('corr.compare')}</a></span></p>` : ''}${check.length ? links('dash.needsCheck', check) : ''}${langs.length ? links('dash.translationReviewLead', langs) : ''}`;
+      return langs.length ? links('dash.translationReviewLead', langs) : deadlineLine(a);
     };
     cols = [
       list('review', 'dash.review', 'inbox', review.items, 'dash.empty.review', { total: review.total, renderExtra: awaitingLangs }),
+      sentBack.length ? list('corrback', 'dash.correctionsBack', 'edit', sentBack, 'dash.empty.sentBack', { renderExtra: correctionComment, tone: 'late' }) : '',
       list('overdue', 'dash.overdue', 'clock', overdue.items, 'dash.empty.overdue', { total: overdue.total, renderExtra: deadlineLine, tone: 'late' }),
       list('scheduled', 'dash.scheduled', 'calendar', scheduled.items, 'dash.empty.scheduled', { total: scheduled.total, renderExtra: scheduleLine }),
       list('breaking', 'dash.breaking', 'bolt', breaking.items, 'dash.empty.breaking', { total: breaking.total, renderExtra: breakingLine, tone: 'breaking' }),

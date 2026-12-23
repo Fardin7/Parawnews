@@ -7,7 +7,7 @@ import { notConnectedNote, toast, announce } from '../ui/components.js';
 import { can, state, person } from '../state.js';
 import { removeRecovery } from '../editor/recovery.js';
 import { api } from '../api/index.js';
-import { getEditorCtx, save, submitForReview, showErrors } from './article-edit.js';
+import { getEditorCtx, save, proposeCorrection, submitForReview, showErrors } from './article-edit.js';
 
 // action -> button label + style. "submit" keeps the editor's own readiness flow.
 const BUTTONS = {
@@ -42,11 +42,11 @@ export function statusNotices(me, article, editable) {
   if (article.status === 'unpublished') {
     out.push(html`<p class="notice notice--warn" dir="auto">${icon('alert')}<span>${t('wf.note.unpublished', { name: who(article.unpublishedBy) || '—', time: fmtDateTime(article.unpublishedAt), reason: article.unpublishReason || '' })}</span></p>`);
   }
-  if (isCorrectionMode(me, article)) {
+  if (editable && isCorrectionMode(me, article)) {
     out.push(html`<div class="notice notice--warn">${icon('edit')}<span><strong>${t('wf.correction.title')}</strong> ${t('wf.correction.body')}</span></div>`);
   }
   if (article.corrections?.length) {
-    out.push(html`<details class="corrections"><summary>${t('wf.corrections', { n: fmtNum(article.corrections.length) })}</summary><ul>${article.corrections.slice().reverse().map((c) => html`<li><time datetime="${c.at}">${fmtDateTime(c.at)}</time> · ${who(c.by)}<br><span dir="auto">${c.note}</span></li>`)}</ul></details>`);
+    out.push(html`<details class="corrections"><summary>${t('wf.corrections', { n: fmtNum(article.corrections.length) })}</summary><ul>${article.corrections.slice().reverse().map((c) => html`<li><time datetime="${c.at}">${fmtDateTime(c.at)}</time> · ${who(c.by)}${c.approvedBy ? html` · ${t('corr.approvedBy', { name: who(c.approvedBy) })}` : ''}<br><span dir="auto">${c.note}</span></li>`)}</ul></details>`);
   }
   return html`${out}`;
 }
@@ -195,7 +195,7 @@ export async function submitCorrection(form, submitter) {
   const note = form.note.value.trim();
   if (note.length < WF_LIMITS.correctionMin) { $('#corr-err').hidden = false; form.note.setAttribute('aria-invalid', 'true'); form.note.focus(); return; }
   d.close();
-  if (await save({ correctionNote: note })) { toast(t('wf.done.correction'), 'success'); window.dispatchEvent(new HashChangeEvent('hashchange')); }
+  await proposeCorrection(note);
 }
 
 // ---------------------------------------------------------------- version history
@@ -204,7 +204,7 @@ export function historyList(versions) {
   if (!versions.length) return html`<p class="muted">${t('side.historyEmpty')}</p>`;
   return html`<ol class="history">${versions.slice(0, 20).map((v, i) => html`<li>
     <span class="history__head"><strong>${t('ver.number', { n: fmtNum(v.number) })}</strong> · ${t(KIND[v.kind] || 'ver.kind.edit')}${i === 0 ? html` · <em>${t('ver.current')}</em>` : ''}</span>
-    <time datetime="${v.createdAt}">${fmtDateTime(v.createdAt)}</time> · ${nameOf(person(v.createdBy))}
+    <time datetime="${v.createdAt}">${fmtDateTime(v.createdAt)}</time> · ${nameOf(person(v.createdBy))}${v.approvedBy ? html` · ${t('corr.approvedBy', { name: nameOf(person(v.approvedBy)) })}` : ''}
     ${v.correctionNote ? html`<br><span dir="auto">${t('ver.note')}: ${v.correctionNote}</span>` : ''}
     <br><span class="muted" dir="ltr" lang="en">${v.summary}</span>
     <br><button type="button" class="btn btn--ghost btn--sm" data-action="ver-view" data-id="${v.id}" aria-haspopup="dialog" aria-label="${t('ver.viewN', { n: fmtNum(v.number) })}">${t('ver.view')}</button>
@@ -234,7 +234,7 @@ export async function viewVersion(versionId) {
     ${canRestore && needNote ? html`<div class="field"><label class="field__label" for="ver-note">${t('wf.correction.note')}</label>
       <textarea class="textarea" id="ver-note" name="note" rows="2" dir="auto" aria-describedby="ver-err"></textarea>
       <p class="field__error" id="ver-err" hidden>${icon('alert')}<span>${t('val.correctionNote')}</span></p></div>` : ''}
-    ${canRestore ? html`<p class="field__hint">${t('ver.restoreHelp')}</p>` : ''}
+    ${canRestore ? html`<p class="field__hint">${t(needNote ? 'ver.restoreCorrection' : 'ver.restoreHelp')}</p>` : ''}
     <div class="dialog__actions">${canRestore ? html`<button class="btn btn--primary" type="submit" value="restore">${t('ver.restore')}</button>` : ''}
       <button class="btn btn--ghost" type="submit" value="close">${t('ver.close')}</button></div>`);
   dlg.showModal();
@@ -259,7 +259,8 @@ export async function submitVersion(form, submitter) {
   dlg.close();
   c.dirty = false;
   removeRecovery(localStorage, state.me?.id, c.id);
-  toast(t('ver.restored', { n: fmtNum(viewing.number) }), 'success');
-  announce(t('ver.restored', { n: fmtNum(viewing.number) }));
+  const done = body.correctionNote ? t('wf.done.correction') : t('ver.restored', { n: fmtNum(viewing.number) });
+  toast(done, 'success');
+  announce(done);
   window.dispatchEvent(new HashChangeEvent('hashchange'));
 }

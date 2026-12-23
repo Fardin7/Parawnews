@@ -442,6 +442,8 @@ export function openRole(id = null) {
     <fieldset class="fieldset"><legend>${t('acc.description')}</legend>
       ${LANGS.map((l) => field(`rl-d-${l}`, t(`lang.${l}`), html`<input class="input" id="rl-d-${l}" name="desc-${l}" lang="${l}" dir="${l === 'fa' ? 'rtl' : 'ltr'}" maxlength="${ACCESS_LIMITS.descriptionMax}" value="${r?.description?.[l] || ''}" aria-describedby="rl-d-${l}-err">`, `description.${l}`))}
     </fieldset>
+    <div class="field" data-ufield="requiresTwoFactor"><label class="check"><input type="checkbox" name="twoFactor" ${r?.requiresTwoFactor === false ? '' : html`checked`} ${isAdmin ? html`disabled` : ''} aria-describedby="rl-2fa-hint"><span>${t('acc.twoFactor')}</span></label>
+      <p class="field__hint" id="rl-2fa-hint">${t('acc.twoFactorHint')}</p></div>
     <div data-ufield="permissionCodes"><h3 class="perm-h">${t('acc.col.permissions')}</h3>
       <p class="field__hint" id="role-danger-why">${icon('lock')}${isAdmin ? t('acc.adminKeeps') : t('acc.dangerWhy')}</p>
       <p class="field__error" id="rl-perm-err" hidden></p>
@@ -463,7 +465,8 @@ function readRoleForm(form, r) {
   const name = Object.fromEntries(LANGS.map((l) => [l, form[`name-${l}`].value.trim()]));
   const description = Object.fromEntries(LANGS.map((l) => [l, form[`desc-${l}`].value.trim()]));
   const permissionCodes = orderCodes(isAdmin ? [...picked, ...PERMISSION_LIST.filter((p) => p.dangerous).map((p) => p.code)] : picked);
-  return r ? { name, description, permissionCodes } : { id: form.id.value.trim() || slugify(name.en), name, description, permissionCodes };
+  const requiresTwoFactor = form.twoFactor.checked;
+  return r ? { name, description, permissionCodes, requiresTwoFactor } : { id: form.id.value.trim() || slugify(name.en), name, description, permissionCodes, requiresTwoFactor };
 }
 
 export async function submitRoleDialog(form, submitter) {
@@ -476,7 +479,8 @@ export async function submitRoleDialog(form, submitter) {
   if (errors) return showErrors(form, errors);
   if (r) {
     const change = roleChange(r, input.permissionCodes, users);
-    if (change.added.length || change.removed.length) { pending = { kind: 'role-confirm', id: r.id, input, change }; dlg.close(); return openRoleConfirm(); }
+    change.twoFactor = input.requiresTwoFactor !== r.requiresTwoFactor;
+    if (change.added.length || change.removed.length || change.twoFactor) { pending = { kind: 'role-confirm', id: r.id, input, change }; dlg.close(); return openRoleConfirm(); }
     try { await api.updateRole(r.id, { name: input.name, description: input.description }, { revision: r.revision }); } catch (e) { if (!showProblem(form, e)) toast(errText(e), 'info'); return; }
     dlg.close(); pending = null;
     toast(t('acc.done.roleSaved', { name: input.name[getLang()] }), 'success');
@@ -498,6 +502,7 @@ function openRoleConfirm() {
     <p class="notice notice--info">${icon('users')}<span>${t('acc.confirmUsers', { n: fmtNum(change.users) })}</span></p>
     ${change.added.length ? html`<h3 class="perm-h">${t('acc.added')}</h3>${list(change.added)}` : ''}
     ${change.removed.length ? html`<h3 class="perm-h">${t('acc.removed')}</h3>${list(change.removed)}` : ''}
+    ${change.twoFactor ? html`<p>${t(input.requiresTwoFactor ? 'acc.twoFactorOn' : 'acc.twoFactorOff')}</p>` : ''}
     ${reasonField('rc-reason')}
     ${actions(t('acc.confirmSave'))}`);
   $('#role-confirm').showModal();

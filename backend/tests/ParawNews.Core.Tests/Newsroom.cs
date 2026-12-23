@@ -158,10 +158,24 @@ public sealed class Newsroom : IDisposable
         return await Ask<WorkflowService, Article>(s => s.TransitionTranslationAsync(actor, id, language, action, comment));
     }
 
+    public async Task<Article> Propose(Guid who, Guid id, ProposeCorrection correction)
+    {
+        var actor = await As(who);
+        return await Ask<CorrectionService, Article>(s => s.ProposeAsync(actor, id, correction));
+    }
+
+    /// <summary>Decides about the correction that is open now.</summary>
+    public async Task<Article> Decide(Guid who, Guid id, Rules.CorrectionAction action, string? comment = null)
+    {
+        var actor = await As(who);
+        var last = (await Read(id)).CorrectionProposals.MaxBy(p => p.ProposedAt)!;
+        return await Ask<CorrectionService, Article>(s => s.TransitionAsync(actor, id, last.Id, action, comment));
+    }
+
     public async Task<UserPermissionGrant> Grant(Guid user, string code, DateTimeOffset? expires = null)
     {
         var admin = await As(Admin);
-        return await Ask<AccountService, UserPermissionGrant>(s => s.GrantAsync(admin, user, new NewGrant(code, "Needed for the weekend", expires)));
+        return (await Ask<AccountService, GrantView>(s => s.GrantAsync(admin, user, new NewGrant(code, "Needed for the weekend", expires)))).Grant;
     }
 
     public void Dispose() => _services.Dispose();

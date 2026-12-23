@@ -6,7 +6,8 @@ namespace ParawNews.Core.Rules;
 
 public enum ArticleAction { Submit, Approve, SendBack, Schedule, Unschedule, Publish, PublishLanguages, Unpublish, Restore }
 
-public enum TranslationAction { RequestReview, Approve, SendBack }
+/// <summary>Confirm: a live text is still right although the Persian text changed.</summary>
+public enum TranslationAction { RequestReview, Approve, SendBack, Confirm }
 
 public sealed record Transition(IReadOnlyList<ArticleStatus> From, ArticleStatus To, string Permission);
 
@@ -16,7 +17,7 @@ public sealed record TransitionRequest(
 
 /// <summary>
 /// The status machine of a story and of each language. Mirrors admin/src/js/domain/workflow.js; a test compares both
-/// tables. One deliberate difference: approving the Persian text needs a native Persian reviewer (approved 2026-12-23).
+/// tables.
 /// </summary>
 public static class WorkflowRules
 {
@@ -106,6 +107,7 @@ public static class WorkflowRules
             [TranslationAction.RequestReview] = ([TranslationStatus.Draft], TranslationStatus.AwaitingReview),
             [TranslationAction.Approve] = ([TranslationStatus.AwaitingReview], TranslationStatus.Approved),
             [TranslationAction.SendBack] = ([TranslationStatus.AwaitingReview, TranslationStatus.Approved], TranslationStatus.Draft),
+            [TranslationAction.Confirm] = ([TranslationStatus.Approved], TranslationStatus.Approved),
         };
 
     public static Violation? Blocked(Actor actor, Article article, Language language, TranslationAction action)
@@ -113,6 +115,7 @@ public static class WorkflowRules
         if (language == Languages.Source) return Violation.Conflict("source_language"); // Persian follows the article workflow
         var t = article.Translation(language);
         if (!TranslationTransitions[action].From.Contains(t.Status)) return Violation.Conflict("transition_not_allowed");
+        if (action == TranslationAction.Confirm && t.SourceChangedAt is null) return Violation.Conflict("transition_not_allowed");
         if (action == TranslationAction.RequestReview)
             return actor.Can(Permissions.TranslationEdit) && ArticleRules.CanEdit(actor, article) ? null : Violation.Forbidden();
         if (!actor.Can(Permissions.TranslationApprove) || !ArticleRules.IsNativeReviewer(actor, language)) return Violation.Forbidden("not_native_reviewer");

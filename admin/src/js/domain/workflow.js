@@ -40,6 +40,7 @@ export function blockReason(user, article, action) {
   if (!can(user, tr.perm)) return 'forbidden';
   if (action === 'submit' && !canEditArticle(user, article)) return 'forbidden';
   if (action === 'approve' && isOwnStory(user, article) && !can(user, 'workflow.override')) return 'own_story';
+  if (action === 'approve' && !(user.reviewLanguages || []).includes('fa')) return 'not_native_reviewer'; // the Persian text needs a native reviewer too
   if (action === 'publish_languages' && !unpublishedApproved(article).length) return 'transition_not_allowed';
   return null;
 }
@@ -65,7 +66,7 @@ export function checkTransition(user, article, req = {}, { now = Date.now(), med
   if (block === 'unknown_action') return { status: 400, code: 'validation', errors: { action: 'val.action' } };
   if (block === 'transition_not_allowed') return { status: 409, code: 'transition_not_allowed' };
   if (block === 'forbidden') return { status: 403, code: 'forbidden' };
-  if (block === 'own_story') return { status: 403, code: 'own_story' };
+  if (block) return { status: 403, code: block }; // own_story, not_native_reviewer
 
   const errors = {};
   if (action === 'submit' || action === 'approve') Object.assign(errors, validateForReview(article, { mediaById }));
@@ -101,7 +102,7 @@ export function checkTransition(user, article, req = {}, { now = Date.now(), med
   return null;
 }
 
-/** Correction note for edits to a published story ("corrected on" is shown publicly). */
+/** Public note of a correction ("corrected on"). Who may write and approve one: corrections.js. */
 export function checkCorrectionNote(note) {
   const n = String(note || '').trim();
   if (n.length < WF_LIMITS.correctionMin) return 'val.correctionNote';
@@ -117,8 +118,12 @@ export const TR_TRANSITIONS = Object.freeze({
   request_review: { from: ['draft'], to: 'awaiting_review' },
   approve:        { from: ['awaiting_review'], to: 'approved' },
   send_back:      { from: ['awaiting_review', 'approved'], to: 'draft' },
+  // Live text is still right although the Persian text changed (removes the "needs checking" mark).
+  confirm:        { from: ['approved'], to: 'approved' },
 });
 export const TR_ACTIONS = Object.freeze(Object.keys(TR_TRANSITIONS));
+/** Readers see this text, but the Persian text changed after it was approved. */
+export const needsCheck = (article, lang) => isLive(article, lang) && Boolean((article.translations || []).find((t) => t.language === lang)?.sourceChangedAt);
 
 /** Why a language action is blocked (null = available). */
 export function translationBlockReason(user, article, lang, action) {
@@ -127,6 +132,7 @@ export function translationBlockReason(user, article, lang, action) {
   if (lang === 'fa') return 'source_language'; // use the article workflow
   const t = (article.translations || []).find((x) => x.language === lang);
   if (!t || !tr.from.includes(t.status)) return 'transition_not_allowed';
+  if (action === 'confirm' && !t.sourceChangedAt) return 'transition_not_allowed';
   if (action === 'request_review') return canEditArticle(user, article) ? null : 'forbidden';
   if (!canApproveTranslation(user, lang)) return 'not_native_reviewer';
   if (action === 'send_back' && isLive(article, lang)) return 'language_live'; // live text changes only by correction

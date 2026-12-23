@@ -1,8 +1,12 @@
-// Which data adapter the screens use. 'mock' = localStorage (this stage); 'http' = future .NET Admin.Api.
-// Switching adapters must not require any screen change (both implement contracts/openapi.yaml).
+// The address of the Admin API (backend/). Empty = the built-in mock with sample data in this browser.
+// "npm run build:api" fills it in; no screen changes with it (both follow contracts/openapi.yaml).
+const API_BASE_URL = '';
+
 export const APP_CONFIG = Object.freeze({
-  apiMode: 'mock',
-  apiBaseUrl: 'http://localhost:5080/api/v1', // used only when apiMode = 'http'
+  apiBaseUrl: API_BASE_URL,
+  apiMode: API_BASE_URL ? 'http' : 'mock',
+  // On this computer the API can run with sample accounts and without an identity provider (never in production).
+  devSignIn: /^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(API_BASE_URL),
   mockLatencyMs: 120,                          // simulates network so loading states are visible
   sessionMinutes: 480,                         // mock session lifetime (the real one is set by the server)
   idleMinutes: 30,                             // front-end idle sign-out on shared computers (open editors save first)

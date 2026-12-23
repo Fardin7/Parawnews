@@ -164,11 +164,11 @@ public class StoryTests
         Assert.Empty(await List(new() { OnlyOverdue = true }));
         room.Clock.Now += TimeSpan.FromHours(2);
         Assert.Equal([second], await List(new() { OnlyOverdue = true }));
-        Assert.Empty(await List(new() { OnlyMyReviews = true }));
+        Assert.Empty(await List(new() { ReviewableBy = editor }));
         var waiting = await room.InReview(Newsroom.Reporter);
-        Assert.Equal([waiting], await List(new() { OnlyMyReviews = true }));
+        Assert.Equal([waiting], await List(new() { ReviewableBy = editor }));
         editor = await room.As(Newsroom.GermanEditor); // cannot approve Persian, so nothing waits here
-        Assert.Empty(await List(new() { OnlyMyReviews = true }));
+        Assert.Empty(await List(new() { ReviewableBy = editor }));
     }
 
     [Fact]

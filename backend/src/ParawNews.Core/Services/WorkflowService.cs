@@ -69,6 +69,13 @@ public sealed class WorkflowService(ArticleService articles, IMediaRepository me
             case ArticleAction.Unpublish:
                 reason = request.Reason!.Trim();
                 (article.UnpublishedAt, article.UnpublishedById, article.UnpublishReason) = (now, actor.UserId, reason);
+                // Nothing marked "needs checking" may go live again unchecked, and an open correction has lost its text.
+                foreach (var t in article.Translations.Where(t => t.SourceChangedAt is not null && t.Status == TranslationStatus.Approved)) ArticleService.SendToReview(t);
+                if (article.OpenCorrection is { } open)
+                {
+                    (open.Status, open.DecidedById, open.DecidedAt) = (CorrectionStatus.Withdrawn, actor.UserId, now);
+                    audit.Write(actor, "correction.withdraw", "article", id.ToString(), "Open correction closed: the story was unpublished");
+                }
                 summary = "Unpublished";
                 break;
             case ArticleAction.Restore:
@@ -93,12 +100,12 @@ public sealed class WorkflowService(ArticleService articles, IMediaRepository me
 
         var t = article.Translation(language);
         var (from, now) = (t.Status, clock.GetUtcNow());
-        if (action == TranslationAction.Approve) Approve(t, actor, now);
+        if (action is TranslationAction.Approve or TranslationAction.Confirm) Approve(t, actor, now);
         else SetStatus(t, WorkflowRules.TranslationTransitions[action].To);
         if (action == TranslationAction.SendBack) t.LastReview = new ReviewComment { ById = actor.UserId, At = now, Text = comment!.Trim() };
 
         history.Touch(article);
-        var summary = $"{language.Code()}: {from} -> {t.Status}";
+        var summary = action == TranslationAction.Confirm ? $"{language.Code()}: still right after the Persian change" : $"{language.Code()}: {from} -> {t.Status}";
         await history.AddVersionAsync(actor, article, VersionKind.Transition, summary, ct: ct);
         audit.Write(actor, $"translation.{CamelCase(action)}", "translation", $"{id}:{language.Code()}", summary, action == TranslationAction.SendBack ? comment : null);
         await unit.SaveChangesAsync(ct);
@@ -133,7 +140,7 @@ public sealed class WorkflowService(ArticleService articles, IMediaRepository me
     private static void Approve(ArticleTranslation t, Actor actor, DateTimeOffset now)
     {
         t.Status = TranslationStatus.Approved;
-        (t.ReviewerId, t.ReviewedAt) = (actor.UserId, now);
+        (t.ReviewerId, t.ReviewedAt, t.SourceChangedAt) = (actor.UserId, now, null);
         t.LastReview = new ReviewComment();
     }
 

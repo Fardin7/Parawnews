@@ -38,15 +38,15 @@ internal static class SeedData
         new() { Id = "shiraz", Name = new("شیراز", "Shiraz", "Schiras"), Region = new("ایران", "Iran", "Iran"), Latitude = 29.59m, Longitude = 52.58m },
     ]);
 
-    /// <summary>Keys of the contract's FeatureFlagKey. Everything starts switched off.</summary>
+    /// <summary>Keys of the contract's FeatureFlagKey. A switch only counts once the integration is connected (ConnectedFeatures), so what a host connects is on from the start.</summary>
     public static IEnumerable<FeatureFlag> FeatureFlags() =>
     [
         new() { Key = "aiTranslation", PlannedFor = "Provider decision open (cost, privacy) — Hedi, Elena" },
-        new() { Key = "realAuth", PlannedFor = "C# back end + identity provider (architecture sync)" },
+        new() { Key = "realAuth", IsEnabled = true, PlannedFor = "C# back end + identity provider (architecture sync)" },
         new() { Key = "passwordReset", PlannedFor = "C# back end + email" },
-        new() { Key = "serverPermissions", PlannedFor = "C# Admin.Api" },
-        new() { Key = "externalSignIn", PlannedFor = "Identity provider decision open (Google or own identity) — Hedi, Elena" },
-        new() { Key = "twoFactorAuth", PlannedFor = "Identity provider; required for editors, chief editor, administrators" },
+        new() { Key = "serverPermissions", IsEnabled = true, PlannedFor = "C# Admin.Api" },
+        new() { Key = "externalSignIn", IsEnabled = true, PlannedFor = "Microsoft chosen (2026-12-23); the connection to Microsoft is not set up yet" },
+        new() { Key = "twoFactorAuth", IsEnabled = true, PlannedFor = "Identity provider; required for editors, chief editor, administrators" },
         new() { Key = "fileStorage", PlannedFor = "C# back end + storage" },
         new() { Key = "scheduledPublishing", PlannedFor = "C# back end job runner" },
         new() { Key = "emailNotifications", PlannedFor = "C# back end + email provider" },

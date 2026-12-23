@@ -39,8 +39,8 @@ public class PanelParityTests
 
     [Fact]
     public void Seed_roles_are_the_same() =>
-        Assert.Equal(Rows("roles").Select(r => $"{Text(r, "id")}: {string.Join(' ', r.GetProperty("permissionCodes").EnumerateArray())}"),
-            SeedRoles.All.Select(r => $"{r.Id}: {string.Join(' ', r.PermissionCodes)}"));
+        Assert.Equal(Rows("roles").Select(r => $"{Text(r, "id")}, {Flag(r, "requiresTwoFactor")}: {string.Join(' ', r.GetProperty("permissionCodes").EnumerateArray())}"),
+            SeedRoles.All.Select(r => $"{r.Id}, {r.RequiresTwoFactor}: {string.Join(' ', r.PermissionCodes)}"));
 
     [Fact]
     public void Transition_table_is_the_same()
@@ -57,26 +57,45 @@ public class PanelParityTests
     }
 
     [Fact]
+    public void Language_transition_table_is_the_same()
+    {
+        var rows = Rows("translationTransitions").ToList();
+        Assert.Equal(Enum.GetValues<TranslationAction>().Length, rows.Count);
+        foreach (var row in rows)
+        {
+            var (from, to) = WorkflowRules.TranslationTransitions[Parse<TranslationAction>(Text(row, "action"))];
+            Assert.Equal(row.GetProperty("from").EnumerateArray().Select(s => Parse<TranslationStatus>(s.GetString()!)), from);
+            Assert.Equal(Parse<TranslationStatus>(Text(row, "to")), to);
+        }
+    }
+
+    [Fact]
     public void Every_story_action_gets_the_same_answer()
     {
         var rows = Rows("stories").ToList();
-        Assert.Equal(9 * 6 * 4 * 2, rows.Count);
+        Assert.Equal(9 * 6 * 4 * 2 * 2, rows.Count);
         foreach (var row in rows)
         {
             var story = Story(Parse<ArticleStatus>(Text(row, "status")), Flag(row, "own") ? Me : Other, TranslationStatus.Draft, TranslationStatus.Approved, Language.Fa);
-            var blocked = WorkflowRules.Blocked(Person(Text(row, "role"), Language.Fa), story, Parse<ArticleAction>(Text(row, "action")));
+            var blocked = WorkflowRules.Blocked(Person(Text(row, "role"), Flag(row, "native") ? [Language.Fa] : [Language.En, Language.De]), story, Parse<ArticleAction>(Text(row, "action")));
             Assert.True(row.GetProperty("blocked").GetString() == blocked?.Code, $"{row} but C# says {blocked?.Code ?? "allowed"}");
         }
     }
 
     [Fact]
-    public void The_only_difference_is_the_native_Persian_reviewer()
+    public void Every_correction_decision_gets_the_same_answer()
     {
-        foreach (var row in Rows("stories"))
+        var rows = Rows("corrections").ToList();
+        Assert.Equal(4 * 4 * 2 * 3 * 3, rows.Count);
+        foreach (var row in rows)
         {
-            var story = Story(Parse<ArticleStatus>(Text(row, "status")), Flag(row, "own") ? Me : Other, TranslationStatus.Draft, TranslationStatus.Approved, Language.Fa);
-            var expected = row.GetProperty("blocked").GetString() ?? (Text(row, "action") == "approve" ? "not_native_reviewer" : null);
-            Assert.Equal(expected, WorkflowRules.Blocked(Person(Text(row, "role"), Language.En, Language.De), story, Parse<ArticleAction>(Text(row, "action")))?.Code);
+            var correction = new CorrectionProposal
+            {
+                Status = Parse<CorrectionStatus>(Text(row, "status")), ProposedById = Flag(row, "own") ? Me : Other,
+                Languages = [.. row.GetProperty("languages").EnumerateArray().Select(l => Parse<Language>(l.GetString()!))],
+            };
+            var blocked = CorrectionRules.Blocked(Person(Text(row, "role"), Language.Fa, Language.De), correction, Parse<CorrectionAction>(Text(row, "action")));
+            Assert.True(row.GetProperty("blocked").GetString() == blocked?.Code, $"{row} but C# says {blocked?.Code ?? "allowed"}");
         }
     }
 
@@ -88,6 +107,7 @@ public class PanelParityTests
             var live = Flag(row, "live");
             var story = Story(live ? ArticleStatus.Published : ArticleStatus.Draft, Me, Parse<TranslationStatus>(Text(row, "status")), TranslationStatus.NotStarted, live ? [Language.Fa, Language.En] : []);
             story.Translation(Language.En).UpdatedById = Flag(row, "ownText") ? Me : Other;
+            story.Translation(Language.En).SourceChangedAt = Flag(row, "sourceChanged") ? DateTimeOffset.UnixEpoch : null;
             var blocked = WorkflowRules.Blocked(Person(Text(row, "role"), Flag(row, "native") ? Language.En : Language.De), story, Language.En, Parse<TranslationAction>(Text(row, "action")));
             Assert.True(row.GetProperty("blocked").GetString() == blocked?.Code, $"{row} but C# says {blocked?.Code ?? "allowed"}");
         }

@@ -1,0 +1,3551 @@
+{
+ "exportedAt": "2026-12-12T12:00:00.000Z",
+ "users": [
+  {
+   "id": "30a5242b-9e6d-8a57-83f8-b5796db23508",
+   "displayName": {
+    "fa": "ندا کریمی",
+    "en": "Neda Karimi",
+    "de": "Neda Karimi"
+   },
+   "email": "neda@paranews.example",
+   "roleId": "reporter",
+   "status": "active",
+   "reviewLanguages": [
+    "fa"
+   ],
+   "createdAt": "2026-11-01T08:00:00Z",
+   "firstSignInAt": "2026-11-01T09:00:00Z",
+   "lastSeenAt": "2026-12-12T12:00:00.000Z"
+  },
+  {
+   "id": "eab39934-164c-8107-86dc-a4ef67431dc3",
+   "displayName": {
+    "fa": "آرش رستمی",
+    "en": "Arash Rostami",
+    "de": "Arash Rostami"
+   },
+   "email": "arash@paranews.example",
+   "roleId": "reporter",
+   "status": "active",
+   "reviewLanguages": [
+    "fa"
+   ],
+   "createdAt": "2026-11-01T08:00:00Z",
+   "firstSignInAt": "2026-11-01T09:00:00Z",
+   "lastSeenAt": "2026-12-12T12:00:00.000Z"
+  },
+  {
+   "id": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "displayName": {
+    "fa": "لنا هوفمان",
+    "en": "Lena Hoffmann",
+    "de": "Lena Hoffmann"
+   },
+   "email": "lena@paranews.example",
+   "roleId": "editor",
+   "status": "active",
+   "reviewLanguages": [
+    "fa",
+    "de",
+    "en"
+   ],
+   "createdAt": "2026-11-01T08:00:00Z",
+   "firstSignInAt": "2026-11-01T09:00:00Z",
+   "lastSeenAt": "2026-12-12T12:00:00.000Z"
+  },
+  {
+   "id": "e90a9601-29aa-889b-8d29-376314c0101f",
+   "displayName": {
+    "fa": "یوناس وبر",
+    "en": "Jonas Weber",
+    "de": "Jonas Weber"
+   },
+   "email": "jonas@paranews.example",
+   "roleId": "editor",
+   "status": "active",
+   "reviewLanguages": [
+    "de",
+    "en"
+   ],
+   "createdAt": "2026-11-01T08:00:00Z",
+   "firstSignInAt": "2026-11-01T09:00:00Z",
+   "lastSeenAt": "2026-12-12T12:00:00.000Z"
+  },
+  {
+   "id": "7cf59583-dc37-8218-8db9-1764b5ac6347",
+   "displayName": {
+    "fa": "ماریا (سردبیر، نمونه)",
+    "en": "Maria (Editor-in-Chief, sample)",
+    "de": "Maria (Chefredaktion, Beispiel)"
+   },
+   "email": "maria@paranews.example",
+   "roleId": "chief",
+   "status": "active",
+   "reviewLanguages": [
+    "fa",
+    "en"
+   ],
+   "createdAt": "2026-11-01T08:00:00Z",
+   "firstSignInAt": "2026-11-01T09:00:00Z",
+   "lastSeenAt": "2026-12-12T12:00:00.000Z"
+  },
+  {
+   "id": "c5244986-5545-812d-86fb-ecce49dbad56",
+   "displayName": {
+    "fa": "تیم فنی (نمونه)",
+    "en": "System administrator (sample)",
+    "de": "Systemadministration (Beispiel)"
+   },
+   "email": "admin@paranews.example",
+   "roleId": "admin",
+   "status": "active",
+   "reviewLanguages": [],
+   "createdAt": "2026-11-01T08:00:00Z",
+   "firstSignInAt": "2026-11-01T09:00:00Z",
+   "lastSeenAt": "2026-12-12T12:00:00.000Z"
+  },
+  {
+   "id": "934ce079-c080-8ffd-8346-c1cfdc4a3d95",
+   "displayName": {
+    "fa": "کیان (خبرنگار + میز عکس، نمونه)",
+    "en": "Kian (reporter + photo desk, sample)",
+    "de": "Kian (Reporter + Bildredaktion, Beispiel)"
+   },
+   "email": "kian@paranews.example",
+   "roleId": "reporter",
+   "status": "active",
+   "reviewLanguages": [
+    "fa"
+   ],
+   "createdAt": "2026-11-01T08:00:00Z",
+   "firstSignInAt": "2026-11-01T09:00:00Z",
+   "lastSeenAt": "2026-12-12T12:00:00.000Z"
+  }
+ ],
+ "grants": [
+  {
+   "id": "c7c1a903-e020-81ce-8cfc-4e4a1669d5cc",
+   "userId": "934ce079-c080-8ffd-8346-c1cfdc4a3d95",
+   "permissionCode": "media.manage",
+   "reason": "Covers the photo desk during the holidays (sample)",
+   "grantedById": "c5244986-5545-812d-86fb-ecce49dbad56",
+   "grantedAt": "2026-12-10T12:00:00.000Z",
+   "expiresAt": "2027-01-11T12:00:00.000Z"
+  },
+  {
+   "id": "c698b341-1222-88c2-8d9e-abbb9996024f",
+   "userId": "eab39934-164c-8107-86dc-a4ef67431dc3",
+   "permissionCode": "auditlog.view",
+   "reason": "Fact-check of the November corrections (sample)",
+   "grantedById": "c5244986-5545-812d-86fb-ecce49dbad56",
+   "grantedAt": "2026-11-02T12:00:00.000Z",
+   "expiresAt": "2026-12-02T12:00:00.000Z"
+  }
+ ],
+ "sections": [
+  {
+   "id": "politics-iran",
+   "slug": "politics-iran",
+   "parentId": "politics",
+   "name": {
+    "fa": "ایران",
+    "en": "Iran",
+    "de": "Iran"
+   },
+   "order": 1
+  },
+  {
+   "id": "politics-germany",
+   "slug": "politics-germany",
+   "parentId": "politics",
+   "name": {
+    "fa": "آلمان",
+    "en": "Germany",
+    "de": "Deutschland"
+   },
+   "order": 2
+  }
+ ],
+ "media": [
+  {
+   "id": "f56fe8e3-39e3-8426-8917-197af1063b84",
+   "url": "assets/samples/c1.svg",
+   "fileName": "c1.svg",
+   "mimeType": "image/svg+xml",
+   "width": 1200,
+   "height": 675,
+   "alt": {
+    "fa": "حیاط داخلی پس از مرمت (تصویر نمونه).",
+    "en": "The inner courtyard after restoration (sample illustration).",
+    "de": "Der Innenhof nach der Restaurierung (Beispielillustration)."
+   },
+   "caption": {
+    "fa": "حیاط داخلی پس از مرمت (تصویر نمونه).",
+    "en": "The inner courtyard after restoration (sample illustration).",
+    "de": "Der Innenhof nach der Restaurierung (Beispielillustration)."
+   },
+   "credit": "ParawNews sample illustration",
+   "uploadedById": "30a5242b-9e6d-8a57-83f8-b5796db23508",
+   "createdAt": "2026-11-12T07:30:00Z"
+  },
+  {
+   "id": "d18b6a2b-7229-8a82-8613-0c14dce4e83c",
+   "url": "assets/samples/c2.svg",
+   "fileName": "c2.svg",
+   "mimeType": "image/svg+xml",
+   "width": 1200,
+   "height": 675,
+   "alt": {
+    "fa": "صندلی‌های سالن کنسرت (تصویر نمونه).",
+    "en": "Concert hall seating (sample illustration).",
+    "de": "Sitzreihen im Konzertsaal (Beispielillustration)."
+   },
+   "caption": {
+    "fa": "صندلی‌های سالن کنسرت (تصویر نمونه).",
+    "en": "Concert hall seating (sample illustration).",
+    "de": "Sitzreihen im Konzertsaal (Beispielillustration)."
+   },
+   "credit": "ParawNews sample illustration",
+   "uploadedById": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "createdAt": "2026-11-11T16:10:00Z"
+  },
+  {
+   "id": "d2e8ff72-0c4a-8af7-8475-a84b1ee671e3",
+   "url": "assets/samples/c3.svg",
+   "fileName": "c3.svg",
+   "mimeType": "image/svg+xml",
+   "width": 1200,
+   "height": 675,
+   "alt": {
+    "fa": "صحنهٔ شعرخوانی در فضای باز (تصویر نمونه).",
+    "en": "An open-air reading stage (sample illustration).",
+    "de": "Eine Lesebühne im Freien (Beispielillustration)."
+   },
+   "caption": {
+    "fa": "صحنهٔ شعرخوانی در فضای باز (تصویر نمونه).",
+    "en": "An open-air reading stage (sample illustration).",
+    "de": "Eine Lesebühne im Freien (Beispielillustration)."
+   },
+   "credit": "ParawNews sample illustration",
+   "uploadedById": "eab39934-164c-8107-86dc-a4ef67431dc3",
+   "createdAt": "2026-11-10T09:00:00Z"
+  },
+  {
+   "id": "df91546e-e427-8d19-8bed-7d64c40b23e7",
+   "url": "assets/samples/p1.svg",
+   "fileName": "p1.svg",
+   "mimeType": "image/svg+xml",
+   "width": 1200,
+   "height": 675,
+   "alt": {
+    "fa": "اتاق جلسات کمیته (تصویر نمونه).",
+    "en": "A committee meeting room (sample illustration).",
+    "de": "Ein Sitzungssaal (Beispielillustration)."
+   },
+   "caption": {
+    "fa": "اتاق جلسات کمیته (تصویر نمونه).",
+    "en": "A committee meeting room (sample illustration).",
+    "de": "Ein Sitzungssaal (Beispielillustration)."
+   },
+   "credit": "ParawNews sample illustration",
+   "uploadedById": "e90a9601-29aa-889b-8d29-376314c0101f",
+   "createdAt": "2026-11-12T06:45:00Z"
+  },
+  {
+   "id": "d74e7706-0532-8c39-83ab-d60f362f7cee",
+   "url": "assets/samples/p2.svg",
+   "fileName": "p2.svg",
+   "mimeType": "image/svg+xml",
+   "width": 1200,
+   "height": 675,
+   "alt": {
+    "fa": "اسناد شورا روی میز (تصویر نمونه).",
+    "en": "Council documents on a table (sample illustration).",
+    "de": "Ratsunterlagen auf einem Tisch (Beispielillustration)."
+   },
+   "caption": {
+    "fa": "اسناد شورا روی میز (تصویر نمونه).",
+    "en": "Council documents on a table (sample illustration).",
+    "de": "Ratsunterlagen auf einem Tisch (Beispielillustration)."
+   },
+   "credit": "ParawNews sample illustration",
+   "uploadedById": "30a5242b-9e6d-8a57-83f8-b5796db23508",
+   "createdAt": "2026-11-11T11:20:00Z"
+  },
+  {
+   "id": "d44f5084-a403-8525-8311-2ace1685fefa",
+   "url": "assets/samples/p3.svg",
+   "fileName": "p3.svg",
+   "mimeType": "image/svg+xml",
+   "width": 1200,
+   "height": 675,
+   "alt": {
+    "fa": "سطح شیب‌دار در یک ساختمان عمومی (تصویر نمونه).",
+    "en": "A ramp at a public building (sample illustration).",
+    "de": "Eine Rampe an einem öffentlichen Gebäude (Beispielillustration)."
+   },
+   "caption": {
+    "fa": "سطح شیب‌دار در یک ساختمان عمومی (تصویر نمونه).",
+    "en": "A ramp at a public building (sample illustration).",
+    "de": "Eine Rampe an einem öffentlichen Gebäude (Beispielillustration)."
+   },
+   "credit": "ParawNews sample illustration",
+   "uploadedById": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "createdAt": "2026-11-09T14:00:00Z"
+  },
+  {
+   "id": "a1cc8e3f-0b83-8cdf-8e18-3d212fb31fc7",
+   "url": "assets/samples/e1.svg",
+   "fileName": "e1.svg",
+   "mimeType": "image/svg+xml",
+   "width": 1200,
+   "height": 675,
+   "alt": {
+    "fa": "واگن‌های باری در پایانه (تصویر نمونه).",
+    "en": "Freight wagons at a terminal (sample illustration).",
+    "de": "Güterwagen an einem Terminal (Beispielillustration)."
+   },
+   "caption": {
+    "fa": "واگن‌های باری در پایانه (تصویر نمونه).",
+    "en": "Freight wagons at a terminal (sample illustration).",
+    "de": "Güterwagen an einem Terminal (Beispielillustration)."
+   },
+   "credit": "ParawNews sample illustration",
+   "uploadedById": "e90a9601-29aa-889b-8d29-376314c0101f",
+   "createdAt": "2026-11-12T05:50:00Z"
+  },
+  {
+   "id": "2746876d-bf5f-89ad-8528-25032791800f",
+   "url": "assets/samples/e2.svg",
+   "fileName": "e2.svg",
+   "mimeType": "image/svg+xml",
+   "width": 1200,
+   "height": 675,
+   "alt": {
+    "fa": "ردیف درختان میوه (تصویر نمونه).",
+    "en": "Rows of fruit trees (sample illustration).",
+    "de": "Reihen von Obstbäumen (Beispielillustration)."
+   },
+   "caption": {
+    "fa": "ردیف درختان میوه (تصویر نمونه).",
+    "en": "Rows of fruit trees (sample illustration).",
+    "de": "Reihen von Obstbäumen (Beispielillustration)."
+   },
+   "credit": "ParawNews sample illustration",
+   "uploadedById": "eab39934-164c-8107-86dc-a4ef67431dc3",
+   "createdAt": "2026-11-11T07:40:00Z"
+  },
+  {
+   "id": "769e14e9-04f6-8341-8422-6ca1df51f95e",
+   "url": "assets/samples/e3.svg",
+   "fileName": "e3.svg",
+   "mimeType": "image/svg+xml",
+   "width": 1200,
+   "height": 675,
+   "alt": {
+    "fa": "یک فضای کار اشتراکی (تصویر نمونه).",
+    "en": "A shared office space (sample illustration).",
+    "de": "Ein Gemeinschaftsbüro (Beispielillustration)."
+   },
+   "caption": {
+    "fa": "یک فضای کار اشتراکی (تصویر نمونه).",
+    "en": "A shared office space (sample illustration).",
+    "de": "Ein Gemeinschaftsbüro (Beispielillustration)."
+   },
+   "credit": "ParawNews sample illustration",
+   "uploadedById": "e90a9601-29aa-889b-8d29-376314c0101f",
+   "createdAt": "2026-11-10T12:30:00Z"
+  },
+  {
+   "id": "044f4a79-93b6-8878-8350-e53697d6fb73",
+   "url": "assets/samples/s1.svg",
+   "fileName": "s1.svg",
+   "mimeType": "image/svg+xml",
+   "width": 1200,
+   "height": 675,
+   "alt": {
+    "fa": "سالن ورزشی سرپوشیده (تصویر نمونه).",
+    "en": "An indoor sports hall (sample illustration).",
+    "de": "Eine Sporthalle (Beispielillustration)."
+   },
+   "caption": {
+    "fa": "سالن ورزشی سرپوشیده (تصویر نمونه).",
+    "en": "An indoor sports hall (sample illustration).",
+    "de": "Eine Sporthalle (Beispielillustration)."
+   },
+   "credit": "ParawNews sample illustration",
+   "uploadedById": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "createdAt": "2026-11-12T08:15:00Z"
+  },
+  {
+   "id": "6f0c4eee-7fe9-8451-8583-5786c3198e6f",
+   "url": "assets/samples/s2.svg",
+   "fileName": "s2.svg",
+   "mimeType": "image/svg+xml",
+   "width": 1200,
+   "height": 675,
+   "alt": {
+    "fa": "دوندگان در مسیر پارک (تصویر نمونه).",
+    "en": "Runners on a park path (sample illustration).",
+    "de": "Läufer auf einem Parkweg (Beispielillustration)."
+   },
+   "caption": {
+    "fa": "دوندگان در مسیر پارک (تصویر نمونه).",
+    "en": "Runners on a park path (sample illustration).",
+    "de": "Läufer auf einem Parkweg (Beispielillustration)."
+   },
+   "credit": "ParawNews sample illustration",
+   "uploadedById": "30a5242b-9e6d-8a57-83f8-b5796db23508",
+   "createdAt": "2026-11-11T13:00:00Z"
+  },
+  {
+   "id": "60ec6165-1b61-8ca3-807c-0a319d26ef11",
+   "url": "assets/samples/s3.svg",
+   "fileName": "s3.svg",
+   "mimeType": "image/svg+xml",
+   "width": 1200,
+   "height": 675,
+   "alt": {
+    "fa": "تشک تمرین در سالن (تصویر نمونه).",
+    "en": "A training mat in a gym (sample illustration).",
+    "de": "Eine Trainingsmatte in einer Halle (Beispielillustration)."
+   },
+   "caption": {
+    "fa": "تشک تمرین در سالن (تصویر نمونه).",
+    "en": "A training mat in a gym (sample illustration).",
+    "de": "Eine Trainingsmatte in einer Halle (Beispielillustration)."
+   },
+   "credit": "ParawNews sample illustration",
+   "uploadedById": "eab39934-164c-8107-86dc-a4ef67431dc3",
+   "createdAt": "2026-11-09T17:30:00Z"
+  },
+  {
+   "id": "c62ce6d8-e8b0-8ad7-88b3-b5ed7eff2598",
+   "url": "assets/samples/t1.svg",
+   "fileName": "t1.svg",
+   "mimeType": "image/svg+xml",
+   "width": 1200,
+   "height": 675,
+   "alt": {
+    "fa": "گوشی با اپلیکیشن مطالعه (تصویر نمونه).",
+    "en": "A phone showing a reading app (sample illustration).",
+    "de": "Ein Smartphone mit Lese-App (Beispielillustration)."
+   },
+   "caption": {
+    "fa": "گوشی با اپلیکیشن مطالعه (تصویر نمونه).",
+    "en": "A phone showing a reading app (sample illustration).",
+    "de": "Ein Smartphone mit Lese-App (Beispielillustration)."
+   },
+   "credit": "ParawNews sample illustration",
+   "uploadedById": "e90a9601-29aa-889b-8d29-376314c0101f",
+   "createdAt": "2026-11-12T04:30:00Z"
+  },
+  {
+   "id": "0595e90e-2593-8e78-86d7-13b9bcc5256e",
+   "url": "assets/samples/t2.svg",
+   "fileName": "t2.svg",
+   "mimeType": "image/svg+xml",
+   "width": 1200,
+   "height": 675,
+   "alt": {
+    "fa": "جعبهٔ کوچک حسگر روی دیوار (تصویر نمونه).",
+    "en": "A small sensor box on a wall (sample illustration).",
+    "de": "Ein kleines Sensorgehäuse an einer Wand (Beispielillustration)."
+   },
+   "caption": {
+    "fa": "جعبهٔ کوچک حسگر روی دیوار (تصویر نمونه).",
+    "en": "A small sensor box on a wall (sample illustration).",
+    "de": "Ein kleines Sensorgehäuse an einer Wand (Beispielillustration)."
+   },
+   "credit": "ParawNews sample illustration",
+   "uploadedById": "30a5242b-9e6d-8a57-83f8-b5796db23508",
+   "createdAt": "2026-11-10T10:10:00Z"
+  },
+  {
+   "id": "70acd4c2-c9fd-8814-8d2d-a79c478ee7b8",
+   "url": "assets/samples/t3.svg",
+   "fileName": "t3.svg",
+   "mimeType": "image/svg+xml",
+   "width": 1200,
+   "height": 675,
+   "alt": {
+    "fa": "مسیر دوچرخه در باران (تصویر نمونه).",
+    "en": "A cycle lane in the rain (sample illustration).",
+    "de": "Ein Radweg im Regen (Beispielillustration)."
+   },
+   "caption": {
+    "fa": "مسیر دوچرخه در باران (تصویر نمونه).",
+    "en": "A cycle lane in the rain (sample illustration).",
+    "de": "Ein Radweg im Regen (Beispielillustration)."
+   },
+   "credit": "ParawNews sample illustration",
+   "uploadedById": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "createdAt": "2026-11-09T09:45:00Z"
+  },
+  {
+   "id": "417c4433-4e5e-8785-8fb5-eef955788b34",
+   "url": "assets/samples/l1.svg",
+   "fileName": "l1.svg",
+   "mimeType": "image/svg+xml",
+   "width": 1200,
+   "height": 675,
+   "alt": {
+    "fa": "اتوبوس شهری در ایستگاه (تصویر نمونه).",
+    "en": "A city bus at a stop (sample illustration).",
+    "de": "Ein Stadtbus an einer Haltestelle (Beispielillustration)."
+   },
+   "caption": {
+    "fa": "اتوبوس شهری در ایستگاه (تصویر نمونه).",
+    "en": "A city bus at a stop (sample illustration).",
+    "de": "Ein Stadtbus an einer Haltestelle (Beispielillustration)."
+   },
+   "credit": "ParawNews sample illustration",
+   "uploadedById": "eab39934-164c-8107-86dc-a4ef67431dc3",
+   "createdAt": "2026-11-12T06:00:00Z"
+  },
+  {
+   "id": "1f5ed120-40ae-86ec-8af4-58b241e40553",
+   "url": "assets/samples/l2.svg",
+   "fileName": "l2.svg",
+   "mimeType": "image/svg+xml",
+   "width": 1200,
+   "height": 675,
+   "alt": {
+    "fa": "درختان جوان در کنار رودخانه (تصویر نمونه).",
+    "en": "Young trees along a riverbank (sample illustration).",
+    "de": "Junge Bäume am Flussufer (Beispielillustration)."
+   },
+   "caption": {
+    "fa": "درختان جوان در کنار رودخانه (تصویر نمونه).",
+    "en": "Young trees along a riverbank (sample illustration).",
+    "de": "Junge Bäume am Flussufer (Beispielillustration)."
+   },
+   "credit": "ParawNews sample illustration",
+   "uploadedById": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "createdAt": "2026-11-11T09:30:00Z"
+  },
+  {
+   "id": "88af5ea2-7b48-86b3-8484-2af5e83f98b7",
+   "url": "assets/samples/l3.svg",
+   "fileName": "l3.svg",
+   "mimeType": "image/svg+xml",
+   "width": 1200,
+   "height": 675,
+   "alt": {
+    "fa": "مسیر باغ با درختان سرو (تصویر نمونه).",
+    "en": "A garden path with cypress trees (sample illustration).",
+    "de": "Ein Gartenweg mit Zypressen (Beispielillustration)."
+   },
+   "caption": {
+    "fa": "مسیر باغ با درختان سرو (تصویر نمونه).",
+    "en": "A garden path with cypress trees (sample illustration).",
+    "de": "Ein Gartenweg mit Zypressen (Beispielillustration)."
+   },
+   "credit": "ParawNews sample illustration",
+   "uploadedById": "eab39934-164c-8107-86dc-a4ef67431dc3",
+   "createdAt": "2026-11-10T15:20:00Z"
+  },
+  {
+   "id": "aa5dce92-4312-8953-8c29-ae70369605b8",
+   "url": "assets/samples/b1.svg",
+   "fileName": "b1.svg",
+   "mimeType": "image/svg+xml",
+   "width": 1200,
+   "height": 675,
+   "alt": {
+    "fa": "تصویر نمونه برای خبری در حال تکمیل.",
+    "en": "Sample illustration for a developing story.",
+    "de": "Beispielillustration für eine laufende Meldung."
+   },
+   "caption": {
+    "fa": "تصویر نمونه برای خبری در حال تکمیل.",
+    "en": "Sample illustration for a developing story.",
+    "de": "Beispielillustration für eine laufende Meldung."
+   },
+   "credit": "ParawNews sample illustration",
+   "uploadedById": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "createdAt": "2026-11-12T10:42:00Z"
+  }
+ ],
+ "articles": [
+  {
+   "id": "b77d415e-b7cd-804f-8076-05e36006bed9",
+   "slug": "article-c1",
+   "status": "published",
+   "typeId": "article",
+   "placeId": "kermanshah",
+   "authorId": "30a5242b-9e6d-8a57-83f8-b5796db23508",
+   "isBylineHidden": false,
+   "sections": [
+    {
+     "sectionId": "culture",
+     "position": 0
+    }
+   ],
+   "translations": [
+    {
+     "language": "fa",
+     "status": "approved",
+     "headline": "کاروانسرای مرمت‌شده به‌عنوان کتابخانهٔ عمومی و مرکز فرهنگی بازگشایی شد",
+     "standfirst": "این بنای قرن نوزدهمی پس از چهار سال مرمت دقیق، اکنون سالن مطالعه، گوشهٔ کودک و برنامه‌های شبانهٔ رایگان دارد.",
+     "keyPoints": [
+      "کاروانسرای مرمت‌شده این هفته به‌عنوان کتابخانه و مرکز فرهنگی به روی مردم باز می‌شود.",
+      "ورود و عضویت رایگان است و طبقهٔ همکف بدون پله است.",
+      "مرمت‌گران آجرکاری اصلی و طرح حیاط را حفظ کرده‌اند."
+     ],
+     "bodyHtml": "<p>این بنای قرن نوزدهمی پس از چهار سال مرمت دقیق، اکنون سالن مطالعه، گوشهٔ کودک و برنامه‌های شبانهٔ رایگان دارد.</p><p>این متن نمونه است و جای متن کامل خبر را می‌گیرد.</p>",
+     "origin": "human",
+     "reviewerId": "7cf59583-dc37-8218-8db9-1764b5ac6347",
+     "reviewedAt": "2026-11-12T07:30:00Z",
+     "updatedAt": "2026-11-12T07:30:00Z",
+     "updatedById": "30a5242b-9e6d-8a57-83f8-b5796db23508"
+    },
+    {
+     "language": "en",
+     "status": "approved",
+     "headline": "Restored caravanserai reopens as a public library and cultural centre",
+     "standfirst": "After four years of careful restoration, the 19th-century building now offers reading rooms, a children's corner and evening events, free of charge.",
+     "keyPoints": [
+      "The restored caravanserai opens to the public this week as a library and cultural centre.",
+      "Entry and membership are free; the building is step-free on the ground floor.",
+      "Restorers kept the original brickwork and courtyard layout."
+     ],
+     "bodyHtml": "<p>After four years of careful restoration, the 19th-century building now offers reading rooms, a children&#39;s corner and evening events, free of charge.</p><p>This is sample text that stands in for the full article.</p>",
+     "origin": "human",
+     "reviewerId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+     "reviewedAt": "2026-11-12T07:30:00Z",
+     "updatedAt": "2026-11-12T07:30:00Z",
+     "updatedById": "30a5242b-9e6d-8a57-83f8-b5796db23508"
+    },
+    {
+     "language": "de",
+     "status": "approved",
+     "headline": "Restaurierte Karawanserei öffnet als Bibliothek und Kulturzentrum",
+     "standfirst": "Nach vier Jahren sorgfältiger Restaurierung bietet das Gebäude aus dem 19. Jahrhundert Lesesäle, eine Kinderecke und Abendveranstaltungen – kostenlos.",
+     "keyPoints": [
+      "Die restaurierte Karawanserei öffnet diese Woche als Bibliothek und Kulturzentrum.",
+      "Eintritt und Mitgliedschaft sind kostenlos; das Erdgeschoss ist barrierefrei.",
+      "Das ursprüngliche Mauerwerk und der Innenhof blieben erhalten."
+     ],
+     "bodyHtml": "<p>Nach vier Jahren sorgfältiger Restaurierung bietet das Gebäude aus dem 19. Jahrhundert Lesesäle, eine Kinderecke und Abendveranstaltungen – kostenlos.</p><p>Dies ist ein Beispieltext, der den vollständigen Artikel ersetzt.</p>",
+     "origin": "human",
+     "reviewerId": "e90a9601-29aa-889b-8d29-376314c0101f",
+     "reviewedAt": "2026-11-12T07:30:00Z",
+     "updatedAt": "2026-11-12T07:30:00Z",
+     "updatedById": "30a5242b-9e6d-8a57-83f8-b5796db23508"
+    }
+   ],
+   "sources": [
+    {
+     "id": "bb1b10a2-1235-82a6-897a-b1773200c6a8",
+     "position": 0,
+     "label": {
+      "fa": "اطلاعیهٔ رسمی (نمونه)",
+      "en": "Official statement (sample)",
+      "de": "Offizielle Mitteilung (Beispiel)"
+     },
+     "isConfidential": false
+    }
+   ],
+   "images": [
+    {
+     "position": 0,
+     "mediaId": "f56fe8e3-39e3-8426-8917-197af1063b84",
+     "role": "lead"
+    }
+   ],
+   "corrections": [],
+   "isBreaking": false,
+   "breaking": {},
+   "lastReview": {},
+   "publishedAt": "2026-11-12T07:30:00Z",
+   "lastPublishedAt": "2026-11-12T07:30:00Z",
+   "publishedLanguages": [
+    "fa",
+    "en",
+    "de"
+   ],
+   "createdAt": "2026-11-12T07:30:00Z",
+   "createdById": "30a5242b-9e6d-8a57-83f8-b5796db23508",
+   "updatedAt": "2026-11-12T07:30:00Z",
+   "revision": 2
+  },
+  {
+   "id": "03e0abc3-49cf-8b8f-805d-04c4f2684e87",
+   "slug": "article-c2",
+   "status": "published",
+   "typeId": "news",
+   "placeId": "cologne",
+   "authorId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "isBylineHidden": false,
+   "sections": [
+    {
+     "sectionId": "culture",
+     "position": 0
+    }
+   ],
+   "translations": [
+    {
+     "language": "fa",
+     "status": "approved",
+     "headline": "گروه کر کلیسای جامع مجموعه کنسرت‌های رایگان زمستانی را اعلام کرد",
+     "standfirst": "شش کنسرت شبانه از دسامبر تا فوریه برای همه آزاد است و نیازی به بلیت نیست.",
+     "keyPoints": [
+      "شش کنسرت رایگان از دسامبر تا فوریه برگزار می‌شود.",
+      "بلیت لازم نیست و صندلی‌ها به ترتیب ورود واگذار می‌شود.",
+      "دو کنسرت با ترجمهٔ زبان اشاره همراه است."
+     ],
+     "bodyHtml": "<p>شش کنسرت شبانه از دسامبر تا فوریه برای همه آزاد است و نیازی به بلیت نیست.</p><p>این متن نمونه است و جای متن کامل خبر را می‌گیرد.</p>",
+     "origin": "human",
+     "reviewerId": "7cf59583-dc37-8218-8db9-1764b5ac6347",
+     "reviewedAt": "2026-11-11T16:10:00Z",
+     "updatedAt": "2026-11-11T16:10:00Z",
+     "updatedById": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d"
+    },
+    {
+     "language": "en",
+     "status": "approved",
+     "headline": "Cathedral choir announces free winter concert series",
+     "standfirst": "Six evening concerts between December and February will be open to everyone, with no tickets required.",
+     "keyPoints": [
+      "Six free concerts run from December to February.",
+      "No tickets are needed; seats are first come, first served.",
+      "Two concerts will include sign-language interpretation."
+     ],
+     "bodyHtml": "<p>Six evening concerts between December and February will be open to everyone, with no tickets required.</p><p>This is sample text that stands in for the full article.</p>",
+     "origin": "human",
+     "reviewerId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+     "reviewedAt": "2026-11-11T16:10:00Z",
+     "updatedAt": "2026-11-11T16:10:00Z",
+     "updatedById": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d"
+    },
+    {
+     "language": "de",
+     "status": "approved",
+     "headline": "Domchor kündigt kostenlose Winterkonzertreihe an",
+     "standfirst": "Sechs Abendkonzerte zwischen Dezember und Februar sind für alle offen – Tickets sind nicht nötig.",
+     "keyPoints": [
+      "Sechs kostenlose Konzerte finden von Dezember bis Februar statt.",
+      "Tickets sind nicht nötig; Plätze werden nach Ankunft vergeben.",
+      "Zwei Konzerte werden in Gebärdensprache gedolmetscht."
+     ],
+     "bodyHtml": "<p>Sechs Abendkonzerte zwischen Dezember und Februar sind für alle offen – Tickets sind nicht nötig.</p><p>Dies ist ein Beispieltext, der den vollständigen Artikel ersetzt.</p>",
+     "origin": "human",
+     "reviewerId": "e90a9601-29aa-889b-8d29-376314c0101f",
+     "reviewedAt": "2026-11-11T16:10:00Z",
+     "updatedAt": "2026-11-11T16:10:00Z",
+     "updatedById": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d"
+    }
+   ],
+   "sources": [
+    {
+     "id": "cfb9f201-c4e3-80fd-8363-525dd860068f",
+     "position": 0,
+     "label": {
+      "fa": "اطلاعیهٔ رسمی (نمونه)",
+      "en": "Official statement (sample)",
+      "de": "Offizielle Mitteilung (Beispiel)"
+     },
+     "isConfidential": false
+    }
+   ],
+   "images": [
+    {
+     "position": 0,
+     "mediaId": "d18b6a2b-7229-8a82-8613-0c14dce4e83c",
+     "role": "lead"
+    }
+   ],
+   "corrections": [],
+   "isBreaking": false,
+   "breaking": {},
+   "lastReview": {},
+   "publishedAt": "2026-11-11T16:10:00Z",
+   "lastPublishedAt": "2026-11-11T16:10:00Z",
+   "publishedLanguages": [
+    "fa",
+    "en",
+    "de"
+   ],
+   "createdAt": "2026-11-11T16:10:00Z",
+   "createdById": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "updatedAt": "2026-11-11T16:10:00Z",
+   "revision": 2
+  },
+  {
+   "id": "e3fbd47e-8237-8f17-86fc-277b9742e8f1",
+   "slug": "article-c3",
+   "status": "published",
+   "typeId": "news",
+   "placeId": "shiraz",
+   "authorId": "eab39934-164c-8107-86dc-a4ef67431dc3",
+   "isBylineHidden": false,
+   "sections": [
+    {
+     "sectionId": "culture",
+     "position": 0
+    }
+   ],
+   "translations": [
+    {
+     "language": "fa",
+     "status": "approved",
+     "headline": "جشنوارهٔ شعر با شعرخوانی به سه زبان بازمی‌گردد",
+     "standfirst": "برگزارکنندگان امسال انتظار حضور بیش از ۴۰ شاعر و مترجم را در باغ‌های عمومی شهر دارند.",
+     "keyPoints": [
+      "بیش از ۴۰ شاعر و مترجم شرکت می‌کنند.",
+      "شعرخوانی به فارسی، انگلیسی و آلمانی است.",
+      "همهٔ برنامه‌های باغ‌ها رایگان و در فضای باز است."
+     ],
+     "bodyHtml": "<p>برگزارکنندگان امسال انتظار حضور بیش از ۴۰ شاعر و مترجم را در باغ‌های عمومی شهر دارند.</p><p>این متن نمونه است و جای متن کامل خبر را می‌گیرد.</p>",
+     "origin": "human",
+     "reviewerId": "7cf59583-dc37-8218-8db9-1764b5ac6347",
+     "reviewedAt": "2026-11-10T09:00:00Z",
+     "updatedAt": "2026-11-10T09:00:00Z",
+     "updatedById": "eab39934-164c-8107-86dc-a4ef67431dc3"
+    },
+    {
+     "language": "en",
+     "status": "approved",
+     "headline": "Poetry festival returns with readings in three languages",
+     "standfirst": "Organisers expect more than 40 poets and translators at this year's edition, held in public gardens across the city.",
+     "keyPoints": [
+      "More than 40 poets and translators are taking part.",
+      "Readings take place in Persian, English and German.",
+      "All garden events are free and open-air."
+     ],
+     "bodyHtml": "<p>Organisers expect more than 40 poets and translators at this year&#39;s edition, held in public gardens across the city.</p><p>This is sample text that stands in for the full article.</p>",
+     "origin": "human",
+     "reviewerId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+     "reviewedAt": "2026-11-10T09:00:00Z",
+     "updatedAt": "2026-11-10T09:00:00Z",
+     "updatedById": "eab39934-164c-8107-86dc-a4ef67431dc3"
+    },
+    {
+     "language": "de",
+     "status": "approved",
+     "headline": "Lyrikfestival kehrt mit Lesungen in drei Sprachen zurück",
+     "standfirst": "Die Veranstalter erwarten mehr als 40 Dichterinnen, Dichter und Übersetzer in öffentlichen Gärten der Stadt.",
+     "keyPoints": [
+      "Mehr als 40 Dichter und Übersetzer nehmen teil.",
+      "Gelesen wird auf Persisch, Englisch und Deutsch.",
+      "Alle Veranstaltungen in den Gärten sind kostenlos und unter freiem Himmel."
+     ],
+     "bodyHtml": "<p>Die Veranstalter erwarten mehr als 40 Dichterinnen, Dichter und Übersetzer in öffentlichen Gärten der Stadt.</p><p>Dies ist ein Beispieltext, der den vollständigen Artikel ersetzt.</p>",
+     "origin": "human",
+     "reviewerId": "e90a9601-29aa-889b-8d29-376314c0101f",
+     "reviewedAt": "2026-11-10T09:00:00Z",
+     "updatedAt": "2026-11-10T09:00:00Z",
+     "updatedById": "eab39934-164c-8107-86dc-a4ef67431dc3"
+    }
+   ],
+   "sources": [
+    {
+     "id": "eceae518-0091-83cf-8001-ee3709ce7936",
+     "position": 0,
+     "label": {
+      "fa": "اطلاعیهٔ رسمی (نمونه)",
+      "en": "Official statement (sample)",
+      "de": "Offizielle Mitteilung (Beispiel)"
+     },
+     "isConfidential": false
+    }
+   ],
+   "images": [
+    {
+     "position": 0,
+     "mediaId": "d2e8ff72-0c4a-8af7-8475-a84b1ee671e3",
+     "role": "lead"
+    }
+   ],
+   "corrections": [],
+   "isBreaking": false,
+   "breaking": {},
+   "lastReview": {},
+   "publishedAt": "2026-11-10T09:00:00Z",
+   "lastPublishedAt": "2026-11-10T09:00:00Z",
+   "publishedLanguages": [
+    "fa",
+    "en",
+    "de"
+   ],
+   "createdAt": "2026-11-10T09:00:00Z",
+   "createdById": "eab39934-164c-8107-86dc-a4ef67431dc3",
+   "updatedAt": "2026-11-10T09:00:00Z",
+   "revision": 2
+  },
+  {
+   "id": "4056887f-fd21-85e6-802d-bba377406d07",
+   "slug": "article-p1",
+   "status": "published",
+   "typeId": "news",
+   "placeId": "berlin",
+   "authorId": "e90a9601-29aa-889b-8d29-376314c0101f",
+   "isBylineHidden": false,
+   "sections": [
+    {
+     "sectionId": "politics",
+     "position": 0
+    }
+   ],
+   "translations": [
+    {
+     "language": "fa",
+     "status": "approved",
+     "headline": "کمیتهٔ پارلمانی نظرخواهی عمومی دربارهٔ پیش‌نویس قوانین خدمات دیجیتال را آغاز کرد",
+     "standfirst": "شهروندان، شرکت‌ها و انجمن‌ها شش هفته فرصت دارند نظرات خود را به‌صورت آنلاین ارسال کنند.",
+     "keyPoints": [
+      "نظرخواهی عمومی شش هفته ادامه دارد.",
+      "هر کسی می‌تواند از طریق فرم آنلاین نظر بدهد.",
+      "همهٔ نظرها منتشر می‌شود، مگر اینکه فرستنده مخالفت کند."
+     ],
+     "bodyHtml": "<p>شهروندان، شرکت‌ها و انجمن‌ها شش هفته فرصت دارند نظرات خود را به‌صورت آنلاین ارسال کنند.</p><p>این متن نمونه است و جای متن کامل خبر را می‌گیرد.</p>",
+     "origin": "human",
+     "reviewerId": "7cf59583-dc37-8218-8db9-1764b5ac6347",
+     "reviewedAt": "2026-11-12T06:45:00Z",
+     "updatedAt": "2026-11-12T06:45:00Z",
+     "updatedById": "e90a9601-29aa-889b-8d29-376314c0101f"
+    },
+    {
+     "language": "en",
+     "status": "approved",
+     "headline": "Parliamentary committee opens public consultation on draft digital-services rules",
+     "standfirst": "Citizens, companies and associations can submit comments online for six weeks before the committee's next hearing.",
+     "keyPoints": [
+      "The public consultation runs for six weeks.",
+      "Anyone can submit comments through an online form.",
+      "All submissions will be published unless the sender objects."
+     ],
+     "bodyHtml": "<p>Citizens, companies and associations can submit comments online for six weeks before the committee&#39;s next hearing.</p><p>This is sample text that stands in for the full article.</p>",
+     "origin": "human",
+     "reviewerId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+     "reviewedAt": "2026-11-12T06:45:00Z",
+     "updatedAt": "2026-11-12T06:45:00Z",
+     "updatedById": "e90a9601-29aa-889b-8d29-376314c0101f"
+    },
+    {
+     "language": "de",
+     "status": "approved",
+     "headline": "Ausschuss startet öffentliche Konsultation zu Entwurf für Digitaldienste-Regeln",
+     "standfirst": "Bürgerinnen und Bürger, Unternehmen und Verbände können sechs Wochen lang online Stellung nehmen.",
+     "keyPoints": [
+      "Die öffentliche Konsultation läuft sechs Wochen.",
+      "Stellungnahmen sind über ein Online-Formular möglich.",
+      "Alle Beiträge werden veröffentlicht, sofern niemand widerspricht."
+     ],
+     "bodyHtml": "<p>Bürgerinnen und Bürger, Unternehmen und Verbände können sechs Wochen lang online Stellung nehmen.</p><p>Dies ist ein Beispieltext, der den vollständigen Artikel ersetzt.</p>",
+     "origin": "human",
+     "reviewerId": "e90a9601-29aa-889b-8d29-376314c0101f",
+     "reviewedAt": "2026-11-12T06:45:00Z",
+     "updatedAt": "2026-11-12T06:45:00Z",
+     "updatedById": "e90a9601-29aa-889b-8d29-376314c0101f"
+    }
+   ],
+   "sources": [
+    {
+     "id": "1592597d-3d8a-8772-8a4c-b56bb537c478",
+     "position": 0,
+     "label": {
+      "fa": "اطلاعیهٔ رسمی (نمونه)",
+      "en": "Official statement (sample)",
+      "de": "Offizielle Mitteilung (Beispiel)"
+     },
+     "isConfidential": false
+    }
+   ],
+   "images": [
+    {
+     "position": 0,
+     "mediaId": "df91546e-e427-8d19-8bed-7d64c40b23e7",
+     "role": "lead"
+    }
+   ],
+   "corrections": [],
+   "isBreaking": false,
+   "breaking": {},
+   "lastReview": {},
+   "publishedAt": "2026-11-12T06:45:00Z",
+   "lastPublishedAt": "2026-11-12T06:45:00Z",
+   "publishedLanguages": [
+    "fa",
+    "en",
+    "de"
+   ],
+   "createdAt": "2026-11-12T06:45:00Z",
+   "createdById": "e90a9601-29aa-889b-8d29-376314c0101f",
+   "updatedAt": "2026-11-12T06:45:00Z",
+   "revision": 2
+  },
+  {
+   "id": "6aba549e-297b-8683-85cc-7014e83223df",
+   "slug": "article-p2",
+   "status": "published",
+   "typeId": "news",
+   "placeId": "tehran",
+   "authorId": "30a5242b-9e6d-8a57-83f8-b5796db23508",
+   "isBylineHidden": false,
+   "sections": [
+    {
+     "sectionId": "politics",
+     "position": 0
+    }
+   ],
+   "translations": [
+    {
+     "language": "fa",
+     "status": "approved",
+     "headline": "شورای شهر پیش‌نویس بودجه را منتشر کرد و از نظر شهروندان استقبال می‌کند",
+     "standfirst": "این پیش‌نویس هزینه‌های حمل‌ونقل عمومی، پارک‌ها و جمع‌آوری پسماند را برای سال آینده مشخص می‌کند.",
+     "keyPoints": [
+      "پیش‌نویس بودجه به‌صورت آنلاین در دسترس است.",
+      "شهروندان تا پایان ماه می‌توانند نظر بدهند.",
+      "حمل‌ونقل و پارک‌ها بزرگ‌ترین اقلام هزینه‌اند."
+     ],
+     "bodyHtml": "<p>این پیش‌نویس هزینه‌های حمل‌ونقل عمومی، پارک‌ها و جمع‌آوری پسماند را برای سال آینده مشخص می‌کند.</p><p>این متن نمونه است و جای متن کامل خبر را می‌گیرد.</p>",
+     "origin": "human",
+     "reviewerId": "7cf59583-dc37-8218-8db9-1764b5ac6347",
+     "reviewedAt": "2026-11-11T11:20:00Z",
+     "updatedAt": "2026-11-11T11:20:00Z",
+     "updatedById": "30a5242b-9e6d-8a57-83f8-b5796db23508"
+    },
+    {
+     "language": "en",
+     "status": "approved",
+     "headline": "City council publishes draft budget and invites residents' comments",
+     "standfirst": "The draft sets out spending on public transport, parks and waste collection for the coming year.",
+     "keyPoints": [
+      "The draft budget is now available to read online.",
+      "Residents can comment until the end of the month.",
+      "Transport and parks are the largest spending items."
+     ],
+     "bodyHtml": "<p>The draft sets out spending on public transport, parks and waste collection for the coming year.</p><p>This is sample text that stands in for the full article.</p>",
+     "origin": "human",
+     "reviewerId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+     "reviewedAt": "2026-11-11T11:20:00Z",
+     "updatedAt": "2026-11-11T11:20:00Z",
+     "updatedById": "30a5242b-9e6d-8a57-83f8-b5796db23508"
+    },
+    {
+     "language": "de",
+     "status": "approved",
+     "headline": "Stadtrat veröffentlicht Haushaltsentwurf und bittet um Rückmeldungen",
+     "standfirst": "Der Entwurf legt die Ausgaben für Nahverkehr, Parks und Müllabfuhr im kommenden Jahr fest.",
+     "keyPoints": [
+      "Der Haushaltsentwurf ist online einsehbar.",
+      "Rückmeldungen sind bis Monatsende möglich.",
+      "Verkehr und Parks sind die größten Ausgabenposten."
+     ],
+     "bodyHtml": "<p>Der Entwurf legt die Ausgaben für Nahverkehr, Parks und Müllabfuhr im kommenden Jahr fest.</p><p>Dies ist ein Beispieltext, der den vollständigen Artikel ersetzt.</p>",
+     "origin": "human",
+     "reviewerId": "e90a9601-29aa-889b-8d29-376314c0101f",
+     "reviewedAt": "2026-11-11T11:20:00Z",
+     "updatedAt": "2026-11-11T11:20:00Z",
+     "updatedById": "30a5242b-9e6d-8a57-83f8-b5796db23508"
+    }
+   ],
+   "sources": [
+    {
+     "id": "c6967fee-a279-81dc-81e8-0ed2ca826089",
+     "position": 0,
+     "label": {
+      "fa": "اطلاعیهٔ رسمی (نمونه)",
+      "en": "Official statement (sample)",
+      "de": "Offizielle Mitteilung (Beispiel)"
+     },
+     "isConfidential": false
+    }
+   ],
+   "images": [
+    {
+     "position": 0,
+     "mediaId": "d74e7706-0532-8c39-83ab-d60f362f7cee",
+     "role": "lead"
+    }
+   ],
+   "corrections": [],
+   "isBreaking": false,
+   "breaking": {},
+   "lastReview": {},
+   "publishedAt": "2026-11-11T11:20:00Z",
+   "lastPublishedAt": "2026-11-11T11:20:00Z",
+   "publishedLanguages": [
+    "fa",
+    "en",
+    "de"
+   ],
+   "createdAt": "2026-11-11T11:20:00Z",
+   "createdById": "30a5242b-9e6d-8a57-83f8-b5796db23508",
+   "updatedAt": "2026-11-11T11:20:00Z",
+   "revision": 2
+  },
+  {
+   "id": "6e95d0f7-e025-8080-8b65-ae7a5c97be31",
+   "slug": "article-p3",
+   "status": "published",
+   "typeId": "news",
+   "placeId": "munich",
+   "authorId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "isBylineHidden": false,
+   "sections": [
+    {
+     "sectionId": "politics",
+     "position": 0
+    }
+   ],
+   "translations": [
+    {
+     "language": "fa",
+     "status": "approved",
+     "headline": "ادارهٔ انتخابات حوزه‌های رأی‌گیری بدون پله را معرفی کرد",
+     "standfirst": "به گفتهٔ مسئولان، تا انتخابات محلی بعدی همهٔ حوزه‌های رأی‌گیری شهر بدون پله قابل دسترس خواهند بود.",
+     "keyPoints": [
+      "همهٔ حوزه‌ها تا انتخابات محلی بعدی بدون پله می‌شوند.",
+      "نقشهٔ حوزه‌های رأی‌گیری به‌صورت آنلاین منتشر می‌شود.",
+      "رأی‌دهندگان می‌توانند بدون هماهنگی قبلی کمک بگیرند."
+     ],
+     "bodyHtml": "<p>به گفتهٔ مسئولان، تا انتخابات محلی بعدی همهٔ حوزه‌های رأی‌گیری شهر بدون پله قابل دسترس خواهند بود.</p><p>این متن نمونه است و جای متن کامل خبر را می‌گیرد.</p>",
+     "origin": "human",
+     "reviewerId": "7cf59583-dc37-8218-8db9-1764b5ac6347",
+     "reviewedAt": "2026-11-09T14:00:00Z",
+     "updatedAt": "2026-11-09T14:00:00Z",
+     "updatedById": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d"
+    },
+    {
+     "language": "en",
+     "status": "approved",
+     "headline": "Election office explains new step-free polling stations",
+     "standfirst": "Every polling station in the city will be accessible without steps by the next local election, officials say.",
+     "keyPoints": [
+      "All polling stations will be step-free by the next local election.",
+      "A map of polling stations will be published online.",
+      "Voters can request help at the station without notice."
+     ],
+     "bodyHtml": "<p>Every polling station in the city will be accessible without steps by the next local election, officials say.</p><p>This is sample text that stands in for the full article.</p>",
+     "origin": "human",
+     "reviewerId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+     "reviewedAt": "2026-11-09T14:00:00Z",
+     "updatedAt": "2026-11-09T14:00:00Z",
+     "updatedById": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d"
+    },
+    {
+     "language": "de",
+     "status": "approved",
+     "headline": "Wahlamt erklärt neue barrierefreie Wahllokale",
+     "standfirst": "Bis zur nächsten Kommunalwahl sollen alle Wahllokale der Stadt stufenlos erreichbar sein.",
+     "keyPoints": [
+      "Alle Wahllokale sollen bis zur nächsten Kommunalwahl barrierefrei sein.",
+      "Eine Karte der Wahllokale wird online veröffentlicht.",
+      "Wählende können vor Ort ohne Voranmeldung Hilfe erhalten."
+     ],
+     "bodyHtml": "<p>Bis zur nächsten Kommunalwahl sollen alle Wahllokale der Stadt stufenlos erreichbar sein.</p><p>Dies ist ein Beispieltext, der den vollständigen Artikel ersetzt.</p>",
+     "origin": "human",
+     "reviewerId": "e90a9601-29aa-889b-8d29-376314c0101f",
+     "reviewedAt": "2026-11-09T14:00:00Z",
+     "updatedAt": "2026-11-09T14:00:00Z",
+     "updatedById": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d"
+    }
+   ],
+   "sources": [
+    {
+     "id": "1b41e16c-0da6-855d-843b-c5fa06669aaa",
+     "position": 0,
+     "label": {
+      "fa": "اطلاعیهٔ رسمی (نمونه)",
+      "en": "Official statement (sample)",
+      "de": "Offizielle Mitteilung (Beispiel)"
+     },
+     "isConfidential": false
+    }
+   ],
+   "images": [
+    {
+     "position": 0,
+     "mediaId": "d44f5084-a403-8525-8311-2ace1685fefa",
+     "role": "lead"
+    }
+   ],
+   "corrections": [],
+   "isBreaking": false,
+   "breaking": {},
+   "lastReview": {},
+   "publishedAt": "2026-11-09T14:00:00Z",
+   "lastPublishedAt": "2026-11-09T14:00:00Z",
+   "publishedLanguages": [
+    "fa",
+    "en",
+    "de"
+   ],
+   "createdAt": "2026-11-09T14:00:00Z",
+   "createdById": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "updatedAt": "2026-11-09T14:00:00Z",
+   "revision": 2
+  },
+  {
+   "id": "80291c96-743d-8126-8eb1-ab0e1786253f",
+   "slug": "article-e1",
+   "status": "published",
+   "typeId": "report",
+   "placeId": "cologne",
+   "authorId": "e90a9601-29aa-889b-8d29-376314c0101f",
+   "isBylineHidden": false,
+   "sections": [
+    {
+     "sectionId": "economy",
+     "position": 0
+    }
+   ],
+   "translations": [
+    {
+     "language": "fa",
+     "status": "approved",
+     "headline": "حجم حمل بار ریلی منطقه برای سومین فصل پیاپی افزایش یافت",
+     "standfirst": "شرکت‌های لجستیک ظرفیت پایانهٔ جدید و ثبات قیمت انرژی را دلایل اصلی می‌دانند.",
+     "keyPoints": [
+      "حمل بار ریلی برای سومین فصل پیاپی افزایش یافت.",
+      "پایانهٔ جدید از اوایل امسال ظرفیت را بالا برد.",
+      "شرکت‌ها رشد کندتری را در زمستان پیش‌بینی می‌کنند."
+     ],
+     "bodyHtml": "<p>شرکت‌های لجستیک ظرفیت پایانهٔ جدید و ثبات قیمت انرژی را دلایل اصلی می‌دانند.</p><p>این متن نمونه است و جای متن کامل خبر را می‌گیرد.</p>",
+     "origin": "human",
+     "reviewerId": "7cf59583-dc37-8218-8db9-1764b5ac6347",
+     "reviewedAt": "2026-11-12T05:50:00Z",
+     "updatedAt": "2026-11-12T05:50:00Z",
+     "updatedById": "e90a9601-29aa-889b-8d29-376314c0101f"
+    },
+    {
+     "language": "en",
+     "status": "approved",
+     "headline": "Regional rail freight volumes rise for third consecutive quarter",
+     "standfirst": "Logistics firms point to new terminal capacity and stable energy prices as the main reasons.",
+     "keyPoints": [
+      "Rail freight volumes rose for the third quarter in a row.",
+      "A new terminal added capacity earlier this year.",
+      "Firms expect slower growth over the winter."
+     ],
+     "bodyHtml": "<p>Logistics firms point to new terminal capacity and stable energy prices as the main reasons.</p><p>This is sample text that stands in for the full article.</p>",
+     "origin": "human",
+     "reviewerId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+     "reviewedAt": "2026-11-12T05:50:00Z",
+     "updatedAt": "2026-11-12T05:50:00Z",
+     "updatedById": "e90a9601-29aa-889b-8d29-376314c0101f"
+    },
+    {
+     "language": "de",
+     "status": "approved",
+     "headline": "Schienengüterverkehr in der Region wächst das dritte Quartal in Folge",
+     "standfirst": "Logistikunternehmen nennen neue Terminalkapazitäten und stabile Energiepreise als Hauptgründe.",
+     "keyPoints": [
+      "Der Schienengüterverkehr wuchs das dritte Quartal in Folge.",
+      "Ein neues Terminal schuf Anfang des Jahres zusätzliche Kapazität.",
+      "Unternehmen erwarten im Winter ein langsameres Wachstum."
+     ],
+     "bodyHtml": "<p>Logistikunternehmen nennen neue Terminalkapazitäten und stabile Energiepreise als Hauptgründe.</p><p>Dies ist ein Beispieltext, der den vollständigen Artikel ersetzt.</p>",
+     "origin": "human",
+     "reviewerId": "e90a9601-29aa-889b-8d29-376314c0101f",
+     "reviewedAt": "2026-11-12T05:50:00Z",
+     "updatedAt": "2026-11-12T05:50:00Z",
+     "updatedById": "e90a9601-29aa-889b-8d29-376314c0101f"
+    }
+   ],
+   "sources": [
+    {
+     "id": "ed0b72ea-c57c-81f9-8308-c5218f6557ff",
+     "position": 0,
+     "label": {
+      "fa": "اطلاعیهٔ رسمی (نمونه)",
+      "en": "Official statement (sample)",
+      "de": "Offizielle Mitteilung (Beispiel)"
+     },
+     "isConfidential": false
+    }
+   ],
+   "images": [
+    {
+     "position": 0,
+     "mediaId": "a1cc8e3f-0b83-8cdf-8e18-3d212fb31fc7",
+     "role": "lead"
+    }
+   ],
+   "corrections": [
+    {
+     "id": "fc24338f-9df3-807e-858e-28cda911ebdc",
+     "at": "2026-11-12T09:15:00Z",
+     "byId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+     "approvedById": "7cf59583-dc37-8218-8db9-1764b5ac6347",
+     "note": "An earlier version of this article gave the wrong quarter for the terminal opening."
+    }
+   ],
+   "isBreaking": false,
+   "breaking": {},
+   "lastReview": {},
+   "publishedAt": "2026-11-12T05:50:00Z",
+   "lastPublishedAt": "2026-11-12T09:15:00Z",
+   "publishedLanguages": [
+    "fa",
+    "en",
+    "de"
+   ],
+   "correctedAt": "2026-11-12T09:15:00Z",
+   "createdAt": "2026-11-12T05:50:00Z",
+   "createdById": "e90a9601-29aa-889b-8d29-376314c0101f",
+   "updatedAt": "2026-11-12T09:15:00Z",
+   "revision": 3
+  },
+  {
+   "id": "fd21f1ad-adb6-8a97-8486-cc16997ca30e",
+   "slug": "article-e2",
+   "status": "published",
+   "typeId": "news",
+   "placeId": "shiraz",
+   "authorId": "eab39934-164c-8107-86dc-a4ef67431dc3",
+   "isBylineHidden": false,
+   "sections": [
+    {
+     "sectionId": "economy",
+     "position": 0
+    }
+   ],
+   "translations": [
+    {
+     "language": "fa",
+     "status": "approved",
+     "headline": "کشاورزان از آغاز زودهنگام برداشت مرکبات پس از پاییزی معتدل خبر می‌دهند",
+     "standfirst": "به گفتهٔ باغداران کیفیت محصول خوب است، اما هزینهٔ حمل‌ونقل همچنان بزرگ‌ترین نگرانی باغ‌های کوچک است.",
+     "keyPoints": [
+      "برداشت مرکبات حدود دو هفته زودتر آغاز شد.",
+      "باغداران کیفیت محصول را خوب توصیف می‌کنند.",
+      "هزینهٔ حمل‌ونقل نگرانی اصلی باغ‌های کوچک است."
+     ],
+     "bodyHtml": "<p>به گفتهٔ باغداران کیفیت محصول خوب است، اما هزینهٔ حمل‌ونقل همچنان بزرگ‌ترین نگرانی باغ‌های کوچک است.</p><p>این متن نمونه است و جای متن کامل خبر را می‌گیرد.</p>",
+     "origin": "human",
+     "reviewerId": "7cf59583-dc37-8218-8db9-1764b5ac6347",
+     "reviewedAt": "2026-11-11T07:40:00Z",
+     "updatedAt": "2026-11-11T07:40:00Z",
+     "updatedById": "eab39934-164c-8107-86dc-a4ef67431dc3"
+    },
+    {
+     "language": "en",
+     "status": "approved",
+     "headline": "Farmers report early start to the citrus harvest after a mild autumn",
+     "standfirst": "Growers say quality is good, but transport costs remain the biggest concern for small farms.",
+     "keyPoints": [
+      "The citrus harvest started about two weeks early.",
+      "Growers describe fruit quality as good.",
+      "Transport costs are the main worry for small farms."
+     ],
+     "bodyHtml": "<p>Growers say quality is good, but transport costs remain the biggest concern for small farms.</p><p>This is sample text that stands in for the full article.</p>",
+     "origin": "human",
+     "reviewerId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+     "reviewedAt": "2026-11-11T07:40:00Z",
+     "updatedAt": "2026-11-11T07:40:00Z",
+     "updatedById": "eab39934-164c-8107-86dc-a4ef67431dc3"
+    },
+    {
+     "language": "de",
+     "status": "approved",
+     "headline": "Landwirte melden frühen Beginn der Zitrusernte nach mildem Herbst",
+     "standfirst": "Die Qualität sei gut, sagen Erzeuger – die Transportkosten bleiben für kleine Betriebe aber die größte Sorge.",
+     "keyPoints": [
+      "Die Zitrusernte begann etwa zwei Wochen früher.",
+      "Erzeuger bezeichnen die Qualität als gut.",
+      "Transportkosten sind die größte Sorge kleiner Betriebe."
+     ],
+     "bodyHtml": "<p>Die Qualität sei gut, sagen Erzeuger – die Transportkosten bleiben für kleine Betriebe aber die größte Sorge.</p><p>Dies ist ein Beispieltext, der den vollständigen Artikel ersetzt.</p>",
+     "origin": "human",
+     "reviewerId": "e90a9601-29aa-889b-8d29-376314c0101f",
+     "reviewedAt": "2026-11-11T07:40:00Z",
+     "updatedAt": "2026-11-11T07:40:00Z",
+     "updatedById": "eab39934-164c-8107-86dc-a4ef67431dc3"
+    }
+   ],
+   "sources": [
+    {
+     "id": "5a864f97-a69b-8f2b-8e43-b6dbe4d188d9",
+     "position": 0,
+     "label": {
+      "fa": "اطلاعیهٔ رسمی (نمونه)",
+      "en": "Official statement (sample)",
+      "de": "Offizielle Mitteilung (Beispiel)"
+     },
+     "isConfidential": false
+    }
+   ],
+   "images": [
+    {
+     "position": 0,
+     "mediaId": "2746876d-bf5f-89ad-8528-25032791800f",
+     "role": "lead"
+    }
+   ],
+   "corrections": [],
+   "isBreaking": false,
+   "breaking": {},
+   "lastReview": {},
+   "publishedAt": "2026-11-11T07:40:00Z",
+   "lastPublishedAt": "2026-11-11T07:40:00Z",
+   "publishedLanguages": [
+    "fa",
+    "en",
+    "de"
+   ],
+   "createdAt": "2026-11-11T07:40:00Z",
+   "createdById": "eab39934-164c-8107-86dc-a4ef67431dc3",
+   "updatedAt": "2026-11-11T07:40:00Z",
+   "revision": 2
+  },
+  {
+   "id": "1f5d1eba-33cb-8dc1-8c40-8035d91faa19",
+   "slug": "article-e3",
+   "status": "published",
+   "typeId": "news",
+   "placeId": "berlin",
+   "authorId": "e90a9601-29aa-889b-8d29-376314c0101f",
+   "isBylineHidden": false,
+   "sections": [
+    {
+     "sectionId": "economy",
+     "position": 0
+    }
+   ],
+   "translations": [
+    {
+     "language": "fa",
+     "status": "approved",
+     "headline": "نظرسنجی استارتاپ‌ها: نیمی از بنیان‌گذاران تازه قصد استخدام در یک سال آینده را دارند",
+     "standfirst": "نظرسنجی سالانه از ۸۰۰ شرکت نوپا همچنین نشان می‌دهد یافتن نیروی متخصص از یافتن سرمایه دشوارتر است.",
+     "keyPoints": [
+      "حدود نیمی از بنیان‌گذاران قصد استخدام در دوازده ماه آینده را دارند.",
+      "کمبود نیروی متخصص پرتکرارترین چالش است.",
+      "۸۰۰ شرکت در این نظرسنجی شرکت کردند."
+     ],
+     "bodyHtml": "<p>نظرسنجی سالانه از ۸۰۰ شرکت نوپا همچنین نشان می‌دهد یافتن نیروی متخصص از یافتن سرمایه دشوارتر است.</p><p>این متن نمونه است و جای متن کامل خبر را می‌گیرد.</p>",
+     "origin": "human",
+     "reviewerId": "7cf59583-dc37-8218-8db9-1764b5ac6347",
+     "reviewedAt": "2026-11-10T12:30:00Z",
+     "updatedAt": "2026-11-10T12:30:00Z",
+     "updatedById": "e90a9601-29aa-889b-8d29-376314c0101f"
+    },
+    {
+     "language": "en",
+     "status": "approved",
+     "headline": "Start-up survey: half of new founders plan to hire within a year",
+     "standfirst": "The annual survey of 800 young companies also finds that finding skilled staff is harder than finding funding.",
+     "keyPoints": [
+      "About half of new founders plan to hire within twelve months.",
+      "Finding skilled staff is the most-cited challenge.",
+      "800 companies took part in the survey."
+     ],
+     "bodyHtml": "<p>The annual survey of 800 young companies also finds that finding skilled staff is harder than finding funding.</p><p>This is sample text that stands in for the full article.</p>",
+     "origin": "human",
+     "reviewerId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+     "reviewedAt": "2026-11-10T12:30:00Z",
+     "updatedAt": "2026-11-10T12:30:00Z",
+     "updatedById": "e90a9601-29aa-889b-8d29-376314c0101f"
+    },
+    {
+     "language": "de",
+     "status": "approved",
+     "headline": "Start-up-Umfrage: Die Hälfte der Gründer will binnen eines Jahres einstellen",
+     "standfirst": "Die jährliche Umfrage unter 800 jungen Firmen zeigt auch: Fachkräfte zu finden ist schwerer als Kapital.",
+     "keyPoints": [
+      "Etwa die Hälfte der Gründer will innerhalb eines Jahres einstellen.",
+      "Fachkräftemangel ist die meistgenannte Herausforderung.",
+      "800 Unternehmen nahmen an der Umfrage teil."
+     ],
+     "bodyHtml": "<p>Die jährliche Umfrage unter 800 jungen Firmen zeigt auch: Fachkräfte zu finden ist schwerer als Kapital.</p><p>Dies ist ein Beispieltext, der den vollständigen Artikel ersetzt.</p>",
+     "origin": "human",
+     "reviewerId": "e90a9601-29aa-889b-8d29-376314c0101f",
+     "reviewedAt": "2026-11-10T12:30:00Z",
+     "updatedAt": "2026-11-10T12:30:00Z",
+     "updatedById": "e90a9601-29aa-889b-8d29-376314c0101f"
+    }
+   ],
+   "sources": [
+    {
+     "id": "fbafaa3e-7e28-829f-81f3-4c06d3af6200",
+     "position": 0,
+     "label": {
+      "fa": "اطلاعیهٔ رسمی (نمونه)",
+      "en": "Official statement (sample)",
+      "de": "Offizielle Mitteilung (Beispiel)"
+     },
+     "isConfidential": false
+    }
+   ],
+   "images": [
+    {
+     "position": 0,
+     "mediaId": "769e14e9-04f6-8341-8422-6ca1df51f95e",
+     "role": "lead"
+    }
+   ],
+   "corrections": [],
+   "isBreaking": false,
+   "breaking": {},
+   "lastReview": {},
+   "publishedAt": "2026-11-10T12:30:00Z",
+   "lastPublishedAt": "2026-11-10T12:30:00Z",
+   "publishedLanguages": [
+    "fa",
+    "en",
+    "de"
+   ],
+   "createdAt": "2026-11-10T12:30:00Z",
+   "createdById": "e90a9601-29aa-889b-8d29-376314c0101f",
+   "updatedAt": "2026-11-10T12:30:00Z",
+   "revision": 2
+  },
+  {
+   "id": "708bc115-8c33-8a42-83b4-b87439ac6092",
+   "slug": "article-s1",
+   "status": "published",
+   "typeId": "news",
+   "placeId": "munich",
+   "authorId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "isBylineHidden": false,
+   "sections": [
+    {
+     "sectionId": "sports",
+     "position": 0
+    }
+   ],
+   "translations": [
+    {
+     "language": "fa",
+     "status": "approved",
+     "headline": "تیم هندبال بانوان با بازگشتی دیرهنگام به نیمه‌نهایی جام رسید",
+     "standfirst": "تیم ده دقیقه مانده به پایان چهار گل عقب بود، اما با شش گل پیاپی ۲۷ بر ۲۵ پیروز شد.",
+     "keyPoints": [
+      "تیم پس از چهار گل عقب‌ماندگی ۲۷ بر ۲۵ برد.",
+      "در ده دقیقهٔ پایانی شش گل پیاپی به ثمر رسید.",
+      "نیمه‌نهایی برای اوایل دسامبر برنامه‌ریزی شده است."
+     ],
+     "bodyHtml": "<p>تیم ده دقیقه مانده به پایان چهار گل عقب بود، اما با شش گل پیاپی ۲۷ بر ۲۵ پیروز شد.</p><p>این متن نمونه است و جای متن کامل خبر را می‌گیرد.</p>",
+     "origin": "human",
+     "reviewerId": "7cf59583-dc37-8218-8db9-1764b5ac6347",
+     "reviewedAt": "2026-11-12T08:15:00Z",
+     "updatedAt": "2026-11-12T08:15:00Z",
+     "updatedById": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d"
+    },
+    {
+     "language": "en",
+     "status": "approved",
+     "headline": "Women's handball side reaches cup semi-final after late comeback",
+     "standfirst": "Trailing by four goals with ten minutes left, the team scored six in a row to win 27–25.",
+     "keyPoints": [
+      "The team won 27–25 after trailing by four goals.",
+      "They scored six goals in a row in the last ten minutes.",
+      "The semi-final is scheduled for early December."
+     ],
+     "bodyHtml": "<p>Trailing by four goals with ten minutes left, the team scored six in a row to win 27–25.</p><p>This is sample text that stands in for the full article.</p>",
+     "origin": "human",
+     "reviewerId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+     "reviewedAt": "2026-11-12T08:15:00Z",
+     "updatedAt": "2026-11-12T08:15:00Z",
+     "updatedById": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d"
+    },
+    {
+     "language": "de",
+     "status": "approved",
+     "headline": "Handballerinnen erreichen nach später Aufholjagd das Pokal-Halbfinale",
+     "standfirst": "Zehn Minuten vor Schluss lag das Team mit vier Toren zurück – dann folgten sechs Treffer in Serie zum 27:25.",
+     "keyPoints": [
+      "Das Team gewann 27:25 nach einem Vier-Tore-Rückstand.",
+      "In den letzten zehn Minuten fielen sechs Tore in Folge.",
+      "Das Halbfinale ist für Anfang Dezember angesetzt."
+     ],
+     "bodyHtml": "<p>Zehn Minuten vor Schluss lag das Team mit vier Toren zurück – dann folgten sechs Treffer in Serie zum 27:25.</p><p>Dies ist ein Beispieltext, der den vollständigen Artikel ersetzt.</p>",
+     "origin": "human",
+     "reviewerId": "e90a9601-29aa-889b-8d29-376314c0101f",
+     "reviewedAt": "2026-11-12T08:15:00Z",
+     "updatedAt": "2026-11-12T08:15:00Z",
+     "updatedById": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d"
+    }
+   ],
+   "sources": [
+    {
+     "id": "9838ddd0-d8f0-8721-88ad-d241b0931383",
+     "position": 0,
+     "label": {
+      "fa": "اطلاعیهٔ رسمی (نمونه)",
+      "en": "Official statement (sample)",
+      "de": "Offizielle Mitteilung (Beispiel)"
+     },
+     "isConfidential": false
+    }
+   ],
+   "images": [
+    {
+     "position": 0,
+     "mediaId": "044f4a79-93b6-8878-8350-e53697d6fb73",
+     "role": "lead"
+    }
+   ],
+   "corrections": [],
+   "isBreaking": false,
+   "breaking": {},
+   "lastReview": {},
+   "publishedAt": "2026-11-12T08:15:00Z",
+   "lastPublishedAt": "2026-11-12T08:15:00Z",
+   "publishedLanguages": [
+    "fa",
+    "en",
+    "de"
+   ],
+   "createdAt": "2026-11-12T08:15:00Z",
+   "createdById": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "updatedAt": "2026-11-12T08:15:00Z",
+   "revision": 2
+  },
+  {
+   "id": "9894217b-188b-8c09-8537-926ab689462b",
+   "slug": "article-s2",
+   "status": "published",
+   "typeId": "news",
+   "placeId": "tehran",
+   "authorId": "30a5242b-9e6d-8a57-83f8-b5796db23508",
+   "isBylineHidden": false,
+   "sections": [
+    {
+     "sectionId": "sports",
+     "position": 0
+    }
+   ],
+   "translations": [
+    {
+     "language": "fa",
+     "status": "approved",
+     "headline": "ثبت‌نام ماراتن شهر با مسیر جدید خانوادگی آغاز شد",
+     "standfirst": "در کنار ماراتن کامل و نیمه‌ماراتن، مسیری پنج‌کیلومتری از میان دو پارک برای همهٔ سنین در نظر گرفته شده است.",
+     "keyPoints": [
+      "ثبت‌نام ماراتن شهر آغاز شده است.",
+      "مسیر خانوادگی پنج‌کیلومتری از دو پارک می‌گذرد.",
+      "شرکت کودکان زیر ۱۲ سال رایگان است."
+     ],
+     "bodyHtml": "<p>در کنار ماراتن کامل و نیمه‌ماراتن، مسیری پنج‌کیلومتری از میان دو پارک برای همهٔ سنین در نظر گرفته شده است.</p><p>این متن نمونه است و جای متن کامل خبر را می‌گیرد.</p>",
+     "origin": "human",
+     "reviewerId": "7cf59583-dc37-8218-8db9-1764b5ac6347",
+     "reviewedAt": "2026-11-11T13:00:00Z",
+     "updatedAt": "2026-11-11T13:00:00Z",
+     "updatedById": "30a5242b-9e6d-8a57-83f8-b5796db23508"
+    },
+    {
+     "language": "en",
+     "status": "approved",
+     "headline": "City marathon opens registration with a new family route",
+     "standfirst": "Alongside the full and half marathon, a five-kilometre route through two parks is open to all ages.",
+     "keyPoints": [
+      "Registration for the city marathon is now open.",
+      "A new five-kilometre family route goes through two parks.",
+      "Entry for children under 12 is free."
+     ],
+     "bodyHtml": "<p>Alongside the full and half marathon, a five-kilometre route through two parks is open to all ages.</p><p>This is sample text that stands in for the full article.</p>",
+     "origin": "human",
+     "reviewerId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+     "reviewedAt": "2026-11-11T13:00:00Z",
+     "updatedAt": "2026-11-11T13:00:00Z",
+     "updatedById": "30a5242b-9e6d-8a57-83f8-b5796db23508"
+    },
+    {
+     "language": "de",
+     "status": "approved",
+     "headline": "Stadtmarathon öffnet Anmeldung – mit neuer Familienstrecke",
+     "standfirst": "Neben Marathon und Halbmarathon gibt es eine Fünf-Kilometer-Strecke durch zwei Parks für alle Altersgruppen.",
+     "keyPoints": [
+      "Die Anmeldung zum Stadtmarathon ist geöffnet.",
+      "Eine neue Fünf-Kilometer-Familienstrecke führt durch zwei Parks.",
+      "Kinder unter zwölf Jahren starten kostenlos."
+     ],
+     "bodyHtml": "<p>Neben Marathon und Halbmarathon gibt es eine Fünf-Kilometer-Strecke durch zwei Parks für alle Altersgruppen.</p><p>Dies ist ein Beispieltext, der den vollständigen Artikel ersetzt.</p>",
+     "origin": "human",
+     "reviewerId": "e90a9601-29aa-889b-8d29-376314c0101f",
+     "reviewedAt": "2026-11-11T13:00:00Z",
+     "updatedAt": "2026-11-11T13:00:00Z",
+     "updatedById": "30a5242b-9e6d-8a57-83f8-b5796db23508"
+    }
+   ],
+   "sources": [
+    {
+     "id": "4372de25-2f72-8fe7-8b52-68a95f90f4b1",
+     "position": 0,
+     "label": {
+      "fa": "اطلاعیهٔ رسمی (نمونه)",
+      "en": "Official statement (sample)",
+      "de": "Offizielle Mitteilung (Beispiel)"
+     },
+     "isConfidential": false
+    }
+   ],
+   "images": [
+    {
+     "position": 0,
+     "mediaId": "6f0c4eee-7fe9-8451-8583-5786c3198e6f",
+     "role": "lead"
+    }
+   ],
+   "corrections": [],
+   "isBreaking": false,
+   "breaking": {},
+   "lastReview": {},
+   "publishedAt": "2026-11-11T13:00:00Z",
+   "lastPublishedAt": "2026-11-11T13:00:00Z",
+   "publishedLanguages": [
+    "fa",
+    "en",
+    "de"
+   ],
+   "createdAt": "2026-11-11T13:00:00Z",
+   "createdById": "30a5242b-9e6d-8a57-83f8-b5796db23508",
+   "updatedAt": "2026-11-11T13:00:00Z",
+   "revision": 2
+  },
+  {
+   "id": "fda933b2-60a8-8c2d-83a1-f569580f7bf0",
+   "slug": "article-s3",
+   "status": "published",
+   "typeId": "news",
+   "placeId": "kermanshah",
+   "authorId": "eab39934-164c-8107-86dc-a4ef67431dc3",
+   "isBylineHidden": false,
+   "sections": [
+    {
+     "sectionId": "sports",
+     "position": 0
+    }
+   ],
+   "translations": [
+    {
+     "language": "fa",
+     "status": "approved",
+     "headline": "آکادمی کشتی محلی چهلمین سال آموزش نوجوانان را جشن گرفت",
+     "standfirst": "شاگردان سابق، مربیان و خانواده‌ها در روز درهای باز با نمایش و نمایشگاه عکس گرد هم آمدند.",
+     "keyPoints": [
+      "این آکادمی ۴۰ سال است که کشتی‌گیران جوان را آموزش می‌دهد.",
+      "روز درهای باز شامل نمایش و نمایشگاه عکس بود.",
+      "آکادمی برای بهار آینده کلاس‌های جدید دختران را برنامه‌ریزی کرده است."
+     ],
+     "bodyHtml": "<p>شاگردان سابق، مربیان و خانواده‌ها در روز درهای باز با نمایش و نمایشگاه عکس گرد هم آمدند.</p><p>این متن نمونه است و جای متن کامل خبر را می‌گیرد.</p>",
+     "origin": "human",
+     "reviewerId": "7cf59583-dc37-8218-8db9-1764b5ac6347",
+     "reviewedAt": "2026-11-09T17:30:00Z",
+     "updatedAt": "2026-11-09T17:30:00Z",
+     "updatedById": "eab39934-164c-8107-86dc-a4ef67431dc3"
+    },
+    {
+     "language": "en",
+     "status": "approved",
+     "headline": "Local wrestling academy celebrates 40 years of youth training",
+     "standfirst": "Former students, coaches and families gathered for an open day with demonstrations and a photo exhibition.",
+     "keyPoints": [
+      "The academy has trained young wrestlers for 40 years.",
+      "An open day included demonstrations and a photo exhibition.",
+      "The academy plans new classes for girls next spring."
+     ],
+     "bodyHtml": "<p>Former students, coaches and families gathered for an open day with demonstrations and a photo exhibition.</p><p>This is sample text that stands in for the full article.</p>",
+     "origin": "human",
+     "reviewerId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+     "reviewedAt": "2026-11-09T17:30:00Z",
+     "updatedAt": "2026-11-09T17:30:00Z",
+     "updatedById": "eab39934-164c-8107-86dc-a4ef67431dc3"
+    },
+    {
+     "language": "de",
+     "status": "approved",
+     "headline": "Ringerakademie feiert 40 Jahre Nachwuchstraining",
+     "standfirst": "Ehemalige Schüler, Trainer und Familien kamen zu einem Tag der offenen Tür mit Vorführungen und Fotoausstellung.",
+     "keyPoints": [
+      "Die Akademie bildet seit 40 Jahren junge Ringer aus.",
+      "Der Tag der offenen Tür bot Vorführungen und eine Fotoausstellung.",
+      "Ab dem Frühjahr sind neue Kurse für Mädchen geplant."
+     ],
+     "bodyHtml": "<p>Ehemalige Schüler, Trainer und Familien kamen zu einem Tag der offenen Tür mit Vorführungen und Fotoausstellung.</p><p>Dies ist ein Beispieltext, der den vollständigen Artikel ersetzt.</p>",
+     "origin": "human",
+     "reviewerId": "e90a9601-29aa-889b-8d29-376314c0101f",
+     "reviewedAt": "2026-11-09T17:30:00Z",
+     "updatedAt": "2026-11-09T17:30:00Z",
+     "updatedById": "eab39934-164c-8107-86dc-a4ef67431dc3"
+    }
+   ],
+   "sources": [
+    {
+     "id": "31b8b1fb-a935-8450-832c-d83e4e2b9cfb",
+     "position": 0,
+     "label": {
+      "fa": "اطلاعیهٔ رسمی (نمونه)",
+      "en": "Official statement (sample)",
+      "de": "Offizielle Mitteilung (Beispiel)"
+     },
+     "isConfidential": false
+    }
+   ],
+   "images": [
+    {
+     "position": 0,
+     "mediaId": "60ec6165-1b61-8ca3-807c-0a319d26ef11",
+     "role": "lead"
+    }
+   ],
+   "corrections": [],
+   "isBreaking": false,
+   "breaking": {},
+   "lastReview": {},
+   "publishedAt": "2026-11-09T17:30:00Z",
+   "lastPublishedAt": "2026-11-09T17:30:00Z",
+   "publishedLanguages": [
+    "fa",
+    "en",
+    "de"
+   ],
+   "createdAt": "2026-11-09T17:30:00Z",
+   "createdById": "eab39934-164c-8107-86dc-a4ef67431dc3",
+   "updatedAt": "2026-11-09T17:30:00Z",
+   "revision": 2
+  },
+  {
+   "id": "5763362f-1452-8b02-8247-7f93423ec4a6",
+   "slug": "article-t1",
+   "status": "published",
+   "typeId": "news",
+   "placeId": "berlin",
+   "authorId": "e90a9601-29aa-889b-8d29-376314c0101f",
+   "isBylineHidden": false,
+   "sections": [
+    {
+     "sectionId": "tech",
+     "position": 0
+    }
+   ],
+   "translations": [
+    {
+     "language": "fa",
+     "status": "approved",
+     "headline": "کتابخانه‌های عمومی یک اپلیکیشن متن‌باز برای امانت کتاب الکترونیکی را آزمایش می‌کنند",
+     "standfirst": "در این طرح آزمایشی، خوانندگان بدون ساخت حساب در پلتفرم‌های تجاری کتاب الکترونیکی امانت می‌گیرند.",
+     "keyPoints": [
+      "دوازده کتابخانه یک اپلیکیشن متن‌باز امانت را آزمایش می‌کنند.",
+      "نیازی به حساب در پلتفرم تجاری نیست.",
+      "طرح آزمایشی تا پایان مارس ادامه دارد."
+     ],
+     "bodyHtml": "<p>در این طرح آزمایشی، خوانندگان بدون ساخت حساب در پلتفرم‌های تجاری کتاب الکترونیکی امانت می‌گیرند.</p><p>این متن نمونه است و جای متن کامل خبر را می‌گیرد.</p>",
+     "origin": "human",
+     "reviewerId": "7cf59583-dc37-8218-8db9-1764b5ac6347",
+     "reviewedAt": "2026-11-12T04:30:00Z",
+     "updatedAt": "2026-11-12T04:30:00Z",
+     "updatedById": "e90a9601-29aa-889b-8d29-376314c0101f"
+    },
+    {
+     "language": "en",
+     "status": "approved",
+     "headline": "Public libraries test an open-source app for borrowing e-books",
+     "standfirst": "The pilot lets readers borrow e-books without creating an account with a commercial platform.",
+     "keyPoints": [
+      "Twelve libraries are testing an open-source lending app.",
+      "Readers do not need an account with a commercial platform.",
+      "The pilot runs until the end of March."
+     ],
+     "bodyHtml": "<p>The pilot lets readers borrow e-books without creating an account with a commercial platform.</p><p>This is sample text that stands in for the full article.</p>",
+     "origin": "human",
+     "reviewerId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+     "reviewedAt": "2026-11-12T04:30:00Z",
+     "updatedAt": "2026-11-12T04:30:00Z",
+     "updatedById": "e90a9601-29aa-889b-8d29-376314c0101f"
+    },
+    {
+     "language": "de",
+     "status": "approved",
+     "headline": "Öffentliche Bibliotheken testen Open-Source-App für E-Book-Ausleihe",
+     "standfirst": "Im Pilotprojekt können Lesende E-Books ausleihen, ohne ein Konto bei einer kommerziellen Plattform anzulegen.",
+     "keyPoints": [
+      "Zwölf Bibliotheken testen eine Open-Source-Ausleih-App.",
+      "Ein Konto bei einer kommerziellen Plattform ist nicht nötig.",
+      "Der Test läuft bis Ende März."
+     ],
+     "bodyHtml": "<p>Im Pilotprojekt können Lesende E-Books ausleihen, ohne ein Konto bei einer kommerziellen Plattform anzulegen.</p><p>Dies ist ein Beispieltext, der den vollständigen Artikel ersetzt.</p>",
+     "origin": "human",
+     "reviewerId": "e90a9601-29aa-889b-8d29-376314c0101f",
+     "reviewedAt": "2026-11-12T04:30:00Z",
+     "updatedAt": "2026-11-12T04:30:00Z",
+     "updatedById": "e90a9601-29aa-889b-8d29-376314c0101f"
+    }
+   ],
+   "sources": [
+    {
+     "id": "9ce0d12b-6bbd-84aa-83b8-7f1aac7a9d93",
+     "position": 0,
+     "label": {
+      "fa": "اطلاعیهٔ رسمی (نمونه)",
+      "en": "Official statement (sample)",
+      "de": "Offizielle Mitteilung (Beispiel)"
+     },
+     "isConfidential": false
+    }
+   ],
+   "images": [
+    {
+     "position": 0,
+     "mediaId": "c62ce6d8-e8b0-8ad7-88b3-b5ed7eff2598",
+     "role": "lead"
+    }
+   ],
+   "corrections": [],
+   "isBreaking": false,
+   "breaking": {},
+   "lastReview": {},
+   "publishedAt": "2026-11-12T04:30:00Z",
+   "lastPublishedAt": "2026-11-12T04:30:00Z",
+   "publishedLanguages": [
+    "fa",
+    "en",
+    "de"
+   ],
+   "createdAt": "2026-11-12T04:30:00Z",
+   "createdById": "e90a9601-29aa-889b-8d29-376314c0101f",
+   "updatedAt": "2026-11-12T04:30:00Z",
+   "revision": 2
+  },
+  {
+   "id": "6bbfb212-ab02-8247-8b93-095d8f4a29aa",
+   "slug": "article-t2",
+   "status": "published",
+   "typeId": "news",
+   "placeId": "tehran",
+   "authorId": "30a5242b-9e6d-8a57-83f8-b5796db23508",
+   "isBylineHidden": false,
+   "sections": [
+    {
+     "sectionId": "tech",
+     "position": 0
+    }
+   ],
+   "translations": [
+    {
+     "language": "fa",
+     "status": "approved",
+     "headline": "تیم دانشگاهی حسگرهای ارزان کیفیت هوا برای مدارس ساخت",
+     "standfirst": "این حسگرها کسری از قیمت دستگاه‌های تجاری را دارند و داده‌ها را در داشبوردی باز منتشر می‌کنند.",
+     "keyPoints": [
+      "تیم دانشجویی حسگرها را با کمتر از یک‌دهم هزینهٔ معمول ساخت.",
+      "بیست مدرسه این زمستان حسگر دریافت می‌کنند.",
+      "داده‌ها در داشبوردی باز منتشر می‌شود."
+     ],
+     "bodyHtml": "<p>این حسگرها کسری از قیمت دستگاه‌های تجاری را دارند و داده‌ها را در داشبوردی باز منتشر می‌کنند.</p><p>این متن نمونه است و جای متن کامل خبر را می‌گیرد.</p>",
+     "origin": "human",
+     "reviewerId": "7cf59583-dc37-8218-8db9-1764b5ac6347",
+     "reviewedAt": "2026-11-10T10:10:00Z",
+     "updatedAt": "2026-11-10T10:10:00Z",
+     "updatedById": "30a5242b-9e6d-8a57-83f8-b5796db23508"
+    },
+    {
+     "language": "en",
+     "status": "approved",
+     "headline": "University team builds low-cost air-quality sensors for schools",
+     "standfirst": "The sensors cost a fraction of commercial devices and publish readings on an open dashboard.",
+     "keyPoints": [
+      "A student team built air-quality sensors for under a tenth of the usual cost.",
+      "Twenty schools will receive sensors this winter.",
+      "Readings will be published on an open dashboard."
+     ],
+     "bodyHtml": "<p>The sensors cost a fraction of commercial devices and publish readings on an open dashboard.</p><p>This is sample text that stands in for the full article.</p>",
+     "origin": "human",
+     "reviewerId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+     "reviewedAt": "2026-11-10T10:10:00Z",
+     "updatedAt": "2026-11-10T10:10:00Z",
+     "updatedById": "30a5242b-9e6d-8a57-83f8-b5796db23508"
+    },
+    {
+     "language": "de",
+     "status": "approved",
+     "headline": "Uni-Team baut günstige Luftqualitätssensoren für Schulen",
+     "standfirst": "Die Sensoren kosten nur einen Bruchteil kommerzieller Geräte und veröffentlichen Messwerte auf einem offenen Dashboard.",
+     "keyPoints": [
+      "Ein Studierendenteam baute Sensoren für weniger als ein Zehntel der üblichen Kosten.",
+      "Zwanzig Schulen erhalten diesen Winter Sensoren.",
+      "Die Messwerte erscheinen auf einem offenen Dashboard."
+     ],
+     "bodyHtml": "<p>Die Sensoren kosten nur einen Bruchteil kommerzieller Geräte und veröffentlichen Messwerte auf einem offenen Dashboard.</p><p>Dies ist ein Beispieltext, der den vollständigen Artikel ersetzt.</p>",
+     "origin": "human",
+     "reviewerId": "e90a9601-29aa-889b-8d29-376314c0101f",
+     "reviewedAt": "2026-11-10T10:10:00Z",
+     "updatedAt": "2026-11-10T10:10:00Z",
+     "updatedById": "30a5242b-9e6d-8a57-83f8-b5796db23508"
+    }
+   ],
+   "sources": [
+    {
+     "id": "d0e4434c-68d8-83a8-8ca7-5e8b8b5cc698",
+     "position": 0,
+     "label": {
+      "fa": "اطلاعیهٔ رسمی (نمونه)",
+      "en": "Official statement (sample)",
+      "de": "Offizielle Mitteilung (Beispiel)"
+     },
+     "isConfidential": false
+    }
+   ],
+   "images": [
+    {
+     "position": 0,
+     "mediaId": "0595e90e-2593-8e78-86d7-13b9bcc5256e",
+     "role": "lead"
+    }
+   ],
+   "corrections": [],
+   "isBreaking": false,
+   "breaking": {},
+   "lastReview": {},
+   "publishedAt": "2026-11-10T10:10:00Z",
+   "lastPublishedAt": "2026-11-10T10:10:00Z",
+   "publishedLanguages": [
+    "fa",
+    "en",
+    "de"
+   ],
+   "createdAt": "2026-11-10T10:10:00Z",
+   "createdById": "30a5242b-9e6d-8a57-83f8-b5796db23508",
+   "updatedAt": "2026-11-10T10:10:00Z",
+   "revision": 2
+  },
+  {
+   "id": "a5edb04f-0553-893f-8849-0d725e7c3ac9",
+   "slug": "article-t3",
+   "status": "published",
+   "typeId": "news",
+   "placeId": "munich",
+   "authorId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "isBylineHidden": false,
+   "sections": [
+    {
+     "sectionId": "tech",
+     "position": 0
+    }
+   ],
+   "translations": [
+    {
+     "language": "fa",
+     "status": "approved",
+     "headline": "پژوهشگران مجموعه‌دادهٔ بازی برای بهبود پیش‌بینی هوا برای دوچرخه‌سواران منتشر کردند",
+     "standfirst": "این مجموعه‌داده اندازه‌گیری‌های باد و باران در سطح خیابان را طی سه سال گرد آورده است.",
+     "keyPoints": [
+      "مجموعه‌دادهٔ باز سه سال دادهٔ هوا در سطح خیابان را پوشش می‌دهد.",
+      "تمرکز آن بر باد و باران در مسیرهای دوچرخه است.",
+      "توسعه‌دهندگان می‌توانند رایگان از آن استفاده کنند."
+     ],
+     "bodyHtml": "<p>این مجموعه‌داده اندازه‌گیری‌های باد و باران در سطح خیابان را طی سه سال گرد آورده است.</p><p>این متن نمونه است و جای متن کامل خبر را می‌گیرد.</p>",
+     "origin": "human",
+     "reviewerId": "7cf59583-dc37-8218-8db9-1764b5ac6347",
+     "reviewedAt": "2026-11-09T09:45:00Z",
+     "updatedAt": "2026-11-09T09:45:00Z",
+     "updatedById": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d"
+    },
+    {
+     "language": "en",
+     "status": "approved",
+     "headline": "Researchers publish open dataset to improve weather forecasts for cyclists",
+     "standfirst": "The dataset combines street-level wind and rain measurements collected over three years.",
+     "keyPoints": [
+      "The open dataset covers three years of street-level weather.",
+      "It focuses on wind and rain on cycling routes.",
+      "Developers can use it free of charge."
+     ],
+     "bodyHtml": "<p>The dataset combines street-level wind and rain measurements collected over three years.</p><p>This is sample text that stands in for the full article.</p>",
+     "origin": "human",
+     "reviewerId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+     "reviewedAt": "2026-11-09T09:45:00Z",
+     "updatedAt": "2026-11-09T09:45:00Z",
+     "updatedById": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d"
+    },
+    {
+     "language": "de",
+     "status": "approved",
+     "headline": "Forschende veröffentlichen offenen Datensatz für bessere Wetterprognosen für Radfahrende",
+     "standfirst": "Der Datensatz kombiniert Wind- und Regenmessungen auf Straßenebene aus drei Jahren.",
+     "keyPoints": [
+      "Der offene Datensatz umfasst drei Jahre Wetterdaten auf Straßenebene.",
+      "Im Fokus stehen Wind und Regen auf Radrouten.",
+      "Entwickler können ihn kostenlos nutzen."
+     ],
+     "bodyHtml": "<p>Der Datensatz kombiniert Wind- und Regenmessungen auf Straßenebene aus drei Jahren.</p><p>Dies ist ein Beispieltext, der den vollständigen Artikel ersetzt.</p>",
+     "origin": "human",
+     "reviewerId": "e90a9601-29aa-889b-8d29-376314c0101f",
+     "reviewedAt": "2026-11-09T09:45:00Z",
+     "updatedAt": "2026-11-09T09:45:00Z",
+     "updatedById": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d"
+    }
+   ],
+   "sources": [
+    {
+     "id": "0a6c34b6-eee7-8b72-8449-058f59f494c5",
+     "position": 0,
+     "label": {
+      "fa": "اطلاعیهٔ رسمی (نمونه)",
+      "en": "Official statement (sample)",
+      "de": "Offizielle Mitteilung (Beispiel)"
+     },
+     "isConfidential": false
+    }
+   ],
+   "images": [
+    {
+     "position": 0,
+     "mediaId": "70acd4c2-c9fd-8814-8d2d-a79c478ee7b8",
+     "role": "lead"
+    }
+   ],
+   "corrections": [],
+   "isBreaking": false,
+   "breaking": {},
+   "lastReview": {},
+   "publishedAt": "2026-11-09T09:45:00Z",
+   "lastPublishedAt": "2026-11-09T09:45:00Z",
+   "publishedLanguages": [
+    "fa",
+    "en",
+    "de"
+   ],
+   "createdAt": "2026-11-09T09:45:00Z",
+   "createdById": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "updatedAt": "2026-11-09T09:45:00Z",
+   "revision": 2
+  },
+  {
+   "id": "b4c7c393-282a-89fb-8f51-3a5a09c11588",
+   "slug": "article-l1",
+   "status": "published",
+   "typeId": "news",
+   "placeId": "kermanshah",
+   "authorId": "eab39934-164c-8107-86dc-a4ef67431dc3",
+   "isBylineHidden": false,
+   "sections": [
+    {
+     "sectionId": "local",
+     "position": 0
+    }
+   ],
+   "translations": [
+    {
+     "language": "fa",
+     "status": "approved",
+     "headline": "خط اتوبوس جدید بازار قدیم را به پردیس دانشگاه متصل می‌کند",
+     "standfirst": "اتوبوس‌ها در طول روز هر ده دقیقه حرکت می‌کنند و آخر هفته‌ها سرویس شبانه دارند.",
+     "keyPoints": [
+      "خط اتوبوس جدید بازار قدیم و دانشگاه را به هم وصل می‌کند.",
+      "اتوبوس‌ها در طول روز هر ده دقیقه حرکت می‌کنند.",
+      "آخر هفته‌ها سرویس شبانه برقرار است."
+     ],
+     "bodyHtml": "<p>اتوبوس‌ها در طول روز هر ده دقیقه حرکت می‌کنند و آخر هفته‌ها سرویس شبانه دارند.</p><p>این متن نمونه است و جای متن کامل خبر را می‌گیرد.</p>",
+     "origin": "human",
+     "reviewerId": "7cf59583-dc37-8218-8db9-1764b5ac6347",
+     "reviewedAt": "2026-11-12T06:00:00Z",
+     "updatedAt": "2026-11-12T06:00:00Z",
+     "updatedById": "eab39934-164c-8107-86dc-a4ef67431dc3"
+    },
+    {
+     "language": "en",
+     "status": "approved",
+     "headline": "New bus line connects the old bazaar with the university campus",
+     "standfirst": "Buses will run every ten minutes during the day, with a night service at weekends.",
+     "keyPoints": [
+      "A new bus line links the old bazaar and the university.",
+      "Buses run every ten minutes during the day.",
+      "A night service runs at weekends."
+     ],
+     "bodyHtml": "<p>Buses will run every ten minutes during the day, with a night service at weekends.</p><p>This is sample text that stands in for the full article.</p>",
+     "origin": "human",
+     "reviewerId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+     "reviewedAt": "2026-11-12T06:00:00Z",
+     "updatedAt": "2026-11-12T06:00:00Z",
+     "updatedById": "eab39934-164c-8107-86dc-a4ef67431dc3"
+    },
+    {
+     "language": "de",
+     "status": "approved",
+     "headline": "Neue Buslinie verbindet den alten Basar mit dem Universitätscampus",
+     "standfirst": "Tagsüber fahren die Busse alle zehn Minuten, am Wochenende gibt es einen Nachtverkehr.",
+     "keyPoints": [
+      "Eine neue Buslinie verbindet den alten Basar mit der Universität.",
+      "Tagsüber fahren Busse alle zehn Minuten.",
+      "Am Wochenende gibt es einen Nachtverkehr."
+     ],
+     "bodyHtml": "<p>Tagsüber fahren die Busse alle zehn Minuten, am Wochenende gibt es einen Nachtverkehr.</p><p>Dies ist ein Beispieltext, der den vollständigen Artikel ersetzt.</p>",
+     "origin": "human",
+     "reviewerId": "e90a9601-29aa-889b-8d29-376314c0101f",
+     "reviewedAt": "2026-11-12T06:00:00Z",
+     "updatedAt": "2026-11-12T06:00:00Z",
+     "updatedById": "eab39934-164c-8107-86dc-a4ef67431dc3"
+    }
+   ],
+   "sources": [
+    {
+     "id": "f050e0b2-38de-8429-891b-e8453b432526",
+     "position": 0,
+     "label": {
+      "fa": "اطلاعیهٔ رسمی (نمونه)",
+      "en": "Official statement (sample)",
+      "de": "Offizielle Mitteilung (Beispiel)"
+     },
+     "isConfidential": false
+    }
+   ],
+   "images": [
+    {
+     "position": 0,
+     "mediaId": "417c4433-4e5e-8785-8fb5-eef955788b34",
+     "role": "lead"
+    }
+   ],
+   "corrections": [],
+   "isBreaking": false,
+   "breaking": {},
+   "lastReview": {},
+   "publishedAt": "2026-11-12T06:00:00Z",
+   "lastPublishedAt": "2026-11-12T06:00:00Z",
+   "publishedLanguages": [
+    "fa",
+    "en",
+    "de"
+   ],
+   "createdAt": "2026-11-12T06:00:00Z",
+   "createdById": "eab39934-164c-8107-86dc-a4ef67431dc3",
+   "updatedAt": "2026-11-12T06:00:00Z",
+   "revision": 2
+  },
+  {
+   "id": "d39eb505-39db-81e2-8f4e-c8ea00011015",
+   "slug": "article-l2",
+   "status": "published",
+   "typeId": "news",
+   "placeId": "cologne",
+   "authorId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "isBylineHidden": false,
+   "sections": [
+    {
+     "sectionId": "local",
+     "position": 0
+    }
+   ],
+   "translations": [
+    {
+     "language": "fa",
+     "status": "approved",
+     "headline": "طرح باغ‌های محله‌ای ۵۰۰ درخت در کنار رودخانه کاشت",
+     "standfirst": "داوطلبانی از دوازده محله شرکت کردند و شهرداری سه تابستان درختان جوان را آبیاری می‌کند.",
+     "keyPoints": [
+      "داوطلبان ۵۰۰ درخت در کنار رودخانه کاشتند.",
+      "دوازده محله در این طرح شرکت کردند.",
+      "شهرداری درختان را در سه تابستان نخست آبیاری می‌کند."
+     ],
+     "bodyHtml": "<p>داوطلبانی از دوازده محله شرکت کردند و شهرداری سه تابستان درختان جوان را آبیاری می‌کند.</p><p>این متن نمونه است و جای متن کامل خبر را می‌گیرد.</p>",
+     "origin": "human",
+     "reviewerId": "7cf59583-dc37-8218-8db9-1764b5ac6347",
+     "reviewedAt": "2026-11-11T09:30:00Z",
+     "updatedAt": "2026-11-11T09:30:00Z",
+     "updatedById": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d"
+    },
+    {
+     "language": "en",
+     "status": "approved",
+     "headline": "Neighbourhood gardens project plants 500 trees along the river",
+     "standfirst": "Volunteers from twelve neighbourhoods took part; the city will water the young trees for three summers.",
+     "keyPoints": [
+      "Volunteers planted 500 trees along the river.",
+      "Twelve neighbourhoods took part.",
+      "The city will water the trees for their first three summers."
+     ],
+     "bodyHtml": "<p>Volunteers from twelve neighbourhoods took part; the city will water the young trees for three summers.</p><p>This is sample text that stands in for the full article.</p>",
+     "origin": "human",
+     "reviewerId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+     "reviewedAt": "2026-11-11T09:30:00Z",
+     "updatedAt": "2026-11-11T09:30:00Z",
+     "updatedById": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d"
+    },
+    {
+     "language": "de",
+     "status": "approved",
+     "headline": "Nachbarschaftsgärten pflanzen 500 Bäume am Rheinufer",
+     "standfirst": "Freiwillige aus zwölf Vierteln machten mit; die Stadt gießt die jungen Bäume drei Sommer lang.",
+     "keyPoints": [
+      "Freiwillige pflanzten 500 Bäume am Fluss.",
+      "Zwölf Stadtviertel beteiligten sich.",
+      "Die Stadt gießt die Bäume in den ersten drei Sommern."
+     ],
+     "bodyHtml": "<p>Freiwillige aus zwölf Vierteln machten mit; die Stadt gießt die jungen Bäume drei Sommer lang.</p><p>Dies ist ein Beispieltext, der den vollständigen Artikel ersetzt.</p>",
+     "origin": "human",
+     "reviewerId": "e90a9601-29aa-889b-8d29-376314c0101f",
+     "reviewedAt": "2026-11-11T09:30:00Z",
+     "updatedAt": "2026-11-11T09:30:00Z",
+     "updatedById": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d"
+    }
+   ],
+   "sources": [
+    {
+     "id": "d3899c84-77f0-81bb-84fd-27878c874890",
+     "position": 0,
+     "label": {
+      "fa": "اطلاعیهٔ رسمی (نمونه)",
+      "en": "Official statement (sample)",
+      "de": "Offizielle Mitteilung (Beispiel)"
+     },
+     "isConfidential": false
+    }
+   ],
+   "images": [
+    {
+     "position": 0,
+     "mediaId": "1f5ed120-40ae-86ec-8af4-58b241e40553",
+     "role": "lead"
+    }
+   ],
+   "corrections": [],
+   "isBreaking": false,
+   "breaking": {},
+   "lastReview": {},
+   "publishedAt": "2026-11-11T09:30:00Z",
+   "lastPublishedAt": "2026-11-11T09:30:00Z",
+   "publishedLanguages": [
+    "fa",
+    "en",
+    "de"
+   ],
+   "createdAt": "2026-11-11T09:30:00Z",
+   "createdById": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "updatedAt": "2026-11-11T09:30:00Z",
+   "revision": 2
+  },
+  {
+   "id": "c46c07e3-2e36-8f56-8dec-fc1adb3d5dc9",
+   "slug": "article-l3",
+   "status": "published",
+   "typeId": "news",
+   "placeId": "shiraz",
+   "authorId": "eab39934-164c-8107-86dc-a4ef67431dc3",
+   "isBylineHidden": false,
+   "sections": [
+    {
+     "sectionId": "local",
+     "position": 0
+    }
+   ],
+   "translations": [
+    {
+     "language": "fa",
+     "status": "approved",
+     "headline": "باغ تاریخی ساعت بازدید را در فصل پاییز تمدید کرد",
+     "standfirst": "بازدیدکنندگان اکنون در روزهای کاری تا ساعت ۹ شب می‌توانند بمانند و هفته‌ای دو بار گشت شبانهٔ راهنمادار برگزار می‌شود.",
+     "keyPoints": [
+      "باغ در روزهای کاری تا ساعت ۹ شب باز است.",
+      "هفته‌ای دو بار گشت شبانهٔ راهنمادار برگزار می‌شود.",
+      "قیمت بلیت تغییری نکرده است."
+     ],
+     "bodyHtml": "<p>بازدیدکنندگان اکنون در روزهای کاری تا ساعت ۹ شب می‌توانند بمانند و هفته‌ای دو بار گشت شبانهٔ راهنمادار برگزار می‌شود.</p><p>این متن نمونه است و جای متن کامل خبر را می‌گیرد.</p>",
+     "origin": "human",
+     "reviewerId": "7cf59583-dc37-8218-8db9-1764b5ac6347",
+     "reviewedAt": "2026-11-10T15:20:00Z",
+     "updatedAt": "2026-11-10T15:20:00Z",
+     "updatedById": "eab39934-164c-8107-86dc-a4ef67431dc3"
+    },
+    {
+     "language": "en",
+     "status": "approved",
+     "headline": "Historic garden extends opening hours for the autumn season",
+     "standfirst": "Visitors can now stay until 9 pm on weekdays, with guided evening walks twice a week.",
+     "keyPoints": [
+      "The garden is now open until 9 pm on weekdays.",
+      "Guided evening walks take place twice a week.",
+      "Ticket prices are unchanged."
+     ],
+     "bodyHtml": "<p>Visitors can now stay until 9 pm on weekdays, with guided evening walks twice a week.</p><p>This is sample text that stands in for the full article.</p>",
+     "origin": "human",
+     "reviewerId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+     "reviewedAt": "2026-11-10T15:20:00Z",
+     "updatedAt": "2026-11-10T15:20:00Z",
+     "updatedById": "eab39934-164c-8107-86dc-a4ef67431dc3"
+    },
+    {
+     "language": "de",
+     "status": "approved",
+     "headline": "Historischer Garten verlängert Öffnungszeiten im Herbst",
+     "standfirst": "Besucher können werktags bis 21 Uhr bleiben; zweimal pro Woche gibt es geführte Abendrundgänge.",
+     "keyPoints": [
+      "Der Garten ist werktags bis 21 Uhr geöffnet.",
+      "Zweimal pro Woche gibt es geführte Abendrundgänge.",
+      "Die Eintrittspreise bleiben gleich."
+     ],
+     "bodyHtml": "<p>Besucher können werktags bis 21 Uhr bleiben; zweimal pro Woche gibt es geführte Abendrundgänge.</p><p>Dies ist ein Beispieltext, der den vollständigen Artikel ersetzt.</p>",
+     "origin": "human",
+     "reviewerId": "e90a9601-29aa-889b-8d29-376314c0101f",
+     "reviewedAt": "2026-11-10T15:20:00Z",
+     "updatedAt": "2026-11-10T15:20:00Z",
+     "updatedById": "eab39934-164c-8107-86dc-a4ef67431dc3"
+    }
+   ],
+   "sources": [
+    {
+     "id": "8e52a5bd-6b7e-8d41-85e5-65f2404e2490",
+     "position": 0,
+     "label": {
+      "fa": "اطلاعیهٔ رسمی (نمونه)",
+      "en": "Official statement (sample)",
+      "de": "Offizielle Mitteilung (Beispiel)"
+     },
+     "isConfidential": false
+    }
+   ],
+   "images": [
+    {
+     "position": 0,
+     "mediaId": "88af5ea2-7b48-86b3-8484-2af5e83f98b7",
+     "role": "lead"
+    }
+   ],
+   "corrections": [],
+   "isBreaking": false,
+   "breaking": {},
+   "lastReview": {},
+   "publishedAt": "2026-11-10T15:20:00Z",
+   "lastPublishedAt": "2026-11-10T15:20:00Z",
+   "publishedLanguages": [
+    "fa",
+    "en",
+    "de"
+   ],
+   "createdAt": "2026-11-10T15:20:00Z",
+   "createdById": "eab39934-164c-8107-86dc-a4ef67431dc3",
+   "updatedAt": "2026-11-10T15:20:00Z",
+   "revision": 2
+  },
+  {
+   "id": "3d66c120-d2bd-8224-879c-9b3dd2cad4a3",
+   "slug": "breaking-article",
+   "status": "published",
+   "typeId": "news",
+   "placeId": "cologne",
+   "authorId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "isBylineHidden": false,
+   "sections": [
+    {
+     "sectionId": "local",
+     "position": 0
+    }
+   ],
+   "translations": [
+    {
+     "language": "fa",
+     "status": "approved",
+     "headline": "قطعی برق در چند منطقهٔ شهر؛ شرکت برق می‌گوید تعمیرات در جریان است",
+     "standfirst": "حدود ۲۰ هزار خانوار بدون برق‌اند. در دو خط تراموا اتوبوس جایگزین فعال شده است.",
+     "keyPoints": [
+      "حدود ۲۰ هزار خانوار در چند منطقه برق ندارند.",
+      "شرکت برق انتظار دارد بیشتر مشترکان ظرف سه ساعت دوباره برق داشته باشند.",
+      "فعلاً دو خط تراموا با اتوبوس جایگزین شده است."
+     ],
+     "bodyHtml": "<p>حدود ۲۰ هزار خانوار بدون برق‌اند. در دو خط تراموا اتوبوس جایگزین فعال شده است.</p><p>این متن نمونه است و جای متن کامل خبر را می‌گیرد.</p>",
+     "origin": "human",
+     "reviewerId": "7cf59583-dc37-8218-8db9-1764b5ac6347",
+     "reviewedAt": "2026-11-12T10:42:00Z",
+     "updatedAt": "2026-11-12T10:42:00Z",
+     "updatedById": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d"
+    },
+    {
+     "language": "en",
+     "status": "approved",
+     "headline": "Power outage affects several districts; utility says repairs are under way",
+     "standfirst": "Around 20,000 households are without electricity. Trams on two lines are running a replacement bus service.",
+     "keyPoints": [
+      "Around 20,000 households in several districts have no power.",
+      "The utility expects most supply to return within three hours.",
+      "Two tram lines are replaced by buses for now."
+     ],
+     "bodyHtml": "<p>Around 20,000 households are without electricity. Trams on two lines are running a replacement bus service.</p><p>This is sample text that stands in for the full article.</p>",
+     "origin": "human",
+     "reviewerId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+     "reviewedAt": "2026-11-12T10:42:00Z",
+     "updatedAt": "2026-11-12T10:42:00Z",
+     "updatedById": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d"
+    },
+    {
+     "language": "de",
+     "status": "approved",
+     "headline": "Stromausfall in mehreren Stadtteilen – Versorger: Reparaturen laufen",
+     "standfirst": "Rund 20.000 Haushalte sind ohne Strom. Auf zwei Straßenbahnlinien fahren Ersatzbusse.",
+     "keyPoints": [
+      "Rund 20.000 Haushalte in mehreren Stadtteilen sind ohne Strom.",
+      "Der Versorger rechnet damit, dass der Großteil binnen drei Stunden wieder versorgt ist.",
+      "Zwei Straßenbahnlinien werden vorerst durch Busse ersetzt."
+     ],
+     "bodyHtml": "<p>Rund 20.000 Haushalte sind ohne Strom. Auf zwei Straßenbahnlinien fahren Ersatzbusse.</p><p>Dies ist ein Beispieltext, der den vollständigen Artikel ersetzt.</p>",
+     "origin": "human",
+     "reviewerId": "e90a9601-29aa-889b-8d29-376314c0101f",
+     "reviewedAt": "2026-11-12T10:42:00Z",
+     "updatedAt": "2026-11-12T10:42:00Z",
+     "updatedById": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d"
+    }
+   ],
+   "sources": [
+    {
+     "id": "1e26595a-dba0-8db7-8f86-bd30c0dce110",
+     "position": 0,
+     "label": {
+      "fa": "اطلاعیهٔ شرکت برق شهر، ساعت ۱۰:۴۰ (نمونه)",
+      "en": "Statement from the city utility, 10:40 (sample)",
+      "de": "Mitteilung der Stadtwerke, 10:40 Uhr (Beispiel)"
+     },
+     "isConfidential": false
+    },
+    {
+     "id": "aa868b3e-f998-857c-8eee-236680f7034e",
+     "position": 1,
+     "label": {
+      "fa": "اطلاعیهٔ شرکت حمل‌ونقل، ساعت ۱۱:۰۰ (نمونه)",
+      "en": "Transport company service update, 11:00 (sample)",
+      "de": "Betriebsmeldung des Verkehrsunternehmens, 11:00 Uhr (Beispiel)"
+     },
+     "isConfidential": false
+    },
+    {
+     "id": "35cf3125-ddb7-8089-8c18-9efbfccba393",
+     "position": 2,
+     "label": {
+      "fa": "خبرنگار ParawNews در محل (نمونه)",
+      "en": "ParawNews reporter on site (sample)",
+      "de": "ParawNews-Reporterin vor Ort (Beispiel)"
+     },
+     "isConfidential": false
+    }
+   ],
+   "images": [
+    {
+     "position": 0,
+     "mediaId": "aa5dce92-4312-8953-8c29-ae70369605b8",
+     "role": "lead"
+    }
+   ],
+   "corrections": [],
+   "isBreaking": true,
+   "breaking": {
+    "flaggedById": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+    "flaggedAt": "2026-11-12T10:42:00Z",
+    "confirmedById": "7cf59583-dc37-8218-8db9-1764b5ac6347",
+    "confirmedAt": "2026-11-12T10:47:00Z",
+    "tickerLabel": {
+     "fa": "قطعی برق در بخش‌هایی از شهر؛ شرکت برق: تعمیرات در جریان است",
+     "en": "Power outage affects parts of the city; utility says repairs under way",
+     "de": "Stromausfall in Teilen der Stadt – Versorger: Reparaturen laufen"
+    }
+   },
+   "lastReview": {},
+   "publishedAt": "2026-11-12T10:42:00Z",
+   "lastPublishedAt": "2026-11-12T10:42:00Z",
+   "publishedLanguages": [
+    "fa",
+    "en",
+    "de"
+   ],
+   "createdAt": "2026-11-12T10:42:00Z",
+   "createdById": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "updatedAt": "2026-11-12T10:42:00Z",
+   "revision": 2
+  },
+  {
+   "id": "94425395-d557-8e63-8944-fd88088cda26",
+   "slug": "article-d1",
+   "status": "draft",
+   "typeId": "news",
+   "placeId": "kermanshah",
+   "authorId": "30a5242b-9e6d-8a57-83f8-b5796db23508",
+   "isBylineHidden": false,
+   "sections": [
+    {
+     "sectionId": "local",
+     "position": 0
+    }
+   ],
+   "translations": [
+    {
+     "language": "fa",
+     "status": "draft",
+     "headline": "بازگشایی پیاده‌راه تازهٔ مرکز کرمانشاه دو هفته عقب افتاد (نمونه)",
+     "standfirst": "",
+     "keyPoints": [
+      "افتتاح پیاده‌راه خیابان مدرس به دلیل بارندگی دو هفته به تعویق افتاد.",
+      "به گفتهٔ مدیر پروژه ۸۵ درصد کار انجام شده است.",
+      ""
+     ],
+     "bodyHtml": "<p>شهرداری کرمانشاه اعلام کرد افتتاح پیاده‌راه خیابان مدرس دو هفته عقب می‌افتد. طبق گزارش UN-Habitat در سال 2025، پیاده‌راه‌ها تردد خودرو را تا ۳۰٪ کم می‌کنند.</p>",
+     "origin": "human",
+     "updatedAt": "2026-12-12T12:00:00.000Z",
+     "updatedById": "30a5242b-9e6d-8a57-83f8-b5796db23508"
+    },
+    {
+     "language": "en",
+     "status": "not_started",
+     "headline": "",
+     "standfirst": "",
+     "keyPoints": [
+      "",
+      "",
+      ""
+     ],
+     "bodyHtml": "",
+     "origin": "human"
+    },
+    {
+     "language": "de",
+     "status": "not_started",
+     "headline": "",
+     "standfirst": "",
+     "keyPoints": [
+      "",
+      "",
+      ""
+     ],
+     "bodyHtml": "",
+     "origin": "human"
+    }
+   ],
+   "sources": [
+    {
+     "id": "1fb03d50-177e-863a-8c66-c88570ed5c30",
+     "position": 0,
+     "label": {
+      "fa": "اطلاعیهٔ رسمی (نمونه)",
+      "en": "Official statement (sample)",
+      "de": "Offizielle Mitteilung (Beispiel)"
+     },
+     "isConfidential": false
+    }
+   ],
+   "images": [],
+   "corrections": [],
+   "isBreaking": false,
+   "breaking": {},
+   "lastReview": {},
+   "deadline": "2026-12-12T09:00:00.000Z",
+   "publishedLanguages": [],
+   "createdAt": "2026-12-12T02:00:00.000Z",
+   "createdById": "30a5242b-9e6d-8a57-83f8-b5796db23508",
+   "updatedAt": "2026-12-12T11:30:00.000Z",
+   "revision": 2
+  },
+  {
+   "id": "7ecede96-4760-8bd8-8bee-1630d9511aaf",
+   "slug": "article-d2",
+   "status": "in_review",
+   "typeId": "report",
+   "placeId": "tehran",
+   "authorId": "eab39934-164c-8107-86dc-a4ef67431dc3",
+   "isBylineHidden": true,
+   "sections": [
+    {
+     "sectionId": "economy",
+     "position": 0
+    }
+   ],
+   "translations": [
+    {
+     "language": "fa",
+     "status": "awaiting_review",
+     "headline": "قیمت نان در تهران ۱۵ درصد افزایش یافت (نمونه)",
+     "standfirst": "",
+     "keyPoints": [
+      "قیمت نان سنگک و بربری در تهران از این هفته ۱۵ درصد بالا رفت.",
+      "اتحادیهٔ نانوایان افزایش هزینهٔ آرد را دلیل اعلام کرد.",
+      "مصرف‌کنندگان می‌گویند سهم نان در سبد خانوار بیشتر شده است."
+     ],
+     "bodyHtml": "<p>اتحادیهٔ نانوایان تهران روز دوشنبه نرخ‌های تازه را اعلام کرد. یک نانوای منطقهٔ ۱۲ که نخواست نامش منتشر شود گفت فروشش کم شده است.</p>",
+     "origin": "human",
+     "updatedAt": "2026-12-12T12:00:00.000Z",
+     "updatedById": "eab39934-164c-8107-86dc-a4ef67431dc3"
+    },
+    {
+     "language": "en",
+     "status": "draft",
+     "headline": "Bread prices in Tehran rise by 15 percent (sample)",
+     "standfirst": "",
+     "keyPoints": [
+      "Prices for sangak and barbari bread in Tehran rose 15 percent this week.",
+      "",
+      ""
+     ],
+     "bodyHtml": "<p>The Tehran bakers’ union announced the new prices on Monday.</p>",
+     "origin": "pasted_from_tool",
+     "updatedAt": "2026-12-12T12:00:00.000Z",
+     "updatedById": "eab39934-164c-8107-86dc-a4ef67431dc3"
+    },
+    {
+     "language": "de",
+     "status": "not_started",
+     "headline": "",
+     "standfirst": "",
+     "keyPoints": [
+      "",
+      "",
+      ""
+     ],
+     "bodyHtml": "",
+     "origin": "human"
+    }
+   ],
+   "sources": [
+    {
+     "id": "177ff74e-b76d-82f5-88b7-84ef9902acd7",
+     "position": 0,
+     "label": {
+      "fa": "اطلاعیهٔ رسمی (نمونه)",
+      "en": "Official statement (sample)",
+      "de": "Offizielle Mitteilung (Beispiel)"
+     },
+     "isConfidential": false
+    },
+    {
+     "id": "3e722b6f-019f-8e8f-803c-412c3ab330fb",
+     "position": 1,
+     "label": {
+      "fa": "نانوای منطقهٔ ۱۲ (محرمانه)",
+      "en": "Baker in district 12 (confidential)",
+      "de": "Bäcker im 12. Bezirk (vertraulich)"
+     },
+     "isConfidential": true,
+     "note": "Name withheld at the source’s request."
+    }
+   ],
+   "images": [],
+   "corrections": [],
+   "isBreaking": false,
+   "breaking": {},
+   "lastReview": {},
+   "deadline": "2026-12-12T14:00:00.000Z",
+   "publishedLanguages": [],
+   "createdAt": "2026-12-12T02:00:00.000Z",
+   "createdById": "eab39934-164c-8107-86dc-a4ef67431dc3",
+   "updatedAt": "2026-12-12T11:30:00.000Z",
+   "revision": 2
+  },
+  {
+   "id": "944b4258-13f5-8303-8918-361a67a204ac",
+   "slug": "article-d3",
+   "status": "scheduled",
+   "typeId": "news",
+   "placeId": "berlin",
+   "authorId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "isBylineHidden": false,
+   "sections": [
+    {
+     "sectionId": "tech",
+     "position": 0
+    }
+   ],
+   "translations": [
+    {
+     "language": "fa",
+     "status": "approved",
+     "headline": "برلین وای‌فای رایگان را به ۵۰ ایستگاه مترو می‌برد (نمونه)",
+     "standfirst": "",
+     "keyPoints": [
+      "شبکهٔ وای‌فای رایگان برلین به ۵۰ ایستگاه U-Bahn گسترش می‌یابد.",
+      "کار نصب از ماه آینده شروع می‌شود.",
+      "برای اتصال نیازی به ثبت‌نام نیست."
+     ],
+     "bodyHtml": "<p>شبکهٔ وای‌فای رایگان برلین به ۵۰ ایستگاه U-Bahn گسترش می‌یابد.</p><p>این متن نمونه است و جای متن کامل خبر را می‌گیرد.</p>",
+     "origin": "human",
+     "reviewerId": "7cf59583-dc37-8218-8db9-1764b5ac6347",
+     "updatedAt": "2026-12-12T12:00:00.000Z",
+     "updatedById": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d"
+    },
+    {
+     "language": "en",
+     "status": "approved",
+     "headline": "Berlin extends free Wi-Fi to 50 metro stations (sample)",
+     "standfirst": "",
+     "keyPoints": [
+      "Berlin’s free Wi-Fi network will reach 50 U-Bahn stations.",
+      "Installation starts next month.",
+      "No registration is needed to connect."
+     ],
+     "bodyHtml": "<p>Berlin’s free Wi-Fi network will reach 50 U-Bahn stations.</p><p>This is sample text that stands in for the full article.</p>",
+     "origin": "human",
+     "reviewerId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+     "updatedAt": "2026-12-12T12:00:00.000Z",
+     "updatedById": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d"
+    },
+    {
+     "language": "de",
+     "status": "approved",
+     "headline": "Berlin erweitert kostenloses WLAN auf 50 U-Bahnhöfe (Beispiel)",
+     "standfirst": "",
+     "keyPoints": [
+      "Das kostenlose WLAN Berlins wird auf 50 U-Bahnhöfe ausgeweitet.",
+      "Die Installation beginnt im kommenden Monat.",
+      "Zum Verbinden ist keine Registrierung nötig."
+     ],
+     "bodyHtml": "<p>Das kostenlose WLAN Berlins wird auf 50 U-Bahnhöfe ausgeweitet.</p><p>Dies ist ein Beispieltext, der den vollständigen Artikel ersetzt.</p>",
+     "origin": "human",
+     "reviewerId": "e90a9601-29aa-889b-8d29-376314c0101f",
+     "updatedAt": "2026-12-12T12:00:00.000Z",
+     "updatedById": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d"
+    }
+   ],
+   "sources": [
+    {
+     "id": "257c7f42-7437-81a9-807d-04376a4153b5",
+     "position": 0,
+     "label": {
+      "fa": "اطلاعیهٔ رسمی (نمونه)",
+      "en": "Official statement (sample)",
+      "de": "Offizielle Mitteilung (Beispiel)"
+     },
+     "isConfidential": false
+    }
+   ],
+   "images": [],
+   "corrections": [],
+   "isBreaking": false,
+   "breaking": {},
+   "lastReview": {},
+   "deadline": "2026-12-13T08:00:00.000Z",
+   "scheduledAt": "2026-12-13T08:00:00.000Z",
+   "publishedLanguages": [],
+   "createdAt": "2026-12-12T02:00:00.000Z",
+   "createdById": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "updatedAt": "2026-12-12T11:30:00.000Z",
+   "revision": 2
+  },
+  {
+   "id": "d38c4720-be7b-81f0-8ebc-d02ca1ba3c29",
+   "slug": "article-d4",
+   "status": "in_review",
+   "typeId": "news",
+   "placeId": "kermanshah",
+   "authorId": "eab39934-164c-8107-86dc-a4ef67431dc3",
+   "isBylineHidden": false,
+   "sections": [
+    {
+     "sectionId": "local",
+     "position": 0
+    }
+   ],
+   "translations": [
+    {
+     "language": "fa",
+     "status": "awaiting_review",
+     "headline": "برف سنگین جادهٔ کرمانشاه–سنندج را بست (نمونه)",
+     "standfirst": "",
+     "keyPoints": [
+      "جادهٔ کرمانشاه–سنندج از ساعت ۸ صبح به دلیل برف سنگین بسته است.",
+      "پلیس راه از رانندگان خواسته سفر غیرضروری نکنند.",
+      "زمان بازگشایی هنوز اعلام نشده است."
+     ],
+     "bodyHtml": "<p>جادهٔ کرمانشاه–سنندج از ساعت ۸ صبح به دلیل برف سنگین بسته است.</p><p>این متن نمونه است و جای متن کامل خبر را می‌گیرد.</p>",
+     "origin": "human",
+     "updatedAt": "2026-12-12T12:00:00.000Z",
+     "updatedById": "eab39934-164c-8107-86dc-a4ef67431dc3"
+    },
+    {
+     "language": "en",
+     "status": "draft",
+     "headline": "Heavy snow closes Kermanshah–Sanandaj road (sample)",
+     "standfirst": "",
+     "keyPoints": [
+      "The Kermanshah–Sanandaj road has been closed since 8 am because of heavy snow.",
+      "",
+      ""
+     ],
+     "bodyHtml": "",
+     "origin": "human",
+     "updatedAt": "2026-12-12T12:00:00.000Z",
+     "updatedById": "eab39934-164c-8107-86dc-a4ef67431dc3"
+    },
+    {
+     "language": "de",
+     "status": "not_started",
+     "headline": "",
+     "standfirst": "",
+     "keyPoints": [
+      "",
+      "",
+      ""
+     ],
+     "bodyHtml": "",
+     "origin": "human"
+    }
+   ],
+   "sources": [
+    {
+     "id": "71f69b20-038a-80b0-84d9-04d73a7a5aea",
+     "position": 0,
+     "label": {
+      "fa": "اطلاعیهٔ رسمی (نمونه)",
+      "en": "Official statement (sample)",
+      "de": "Offizielle Mitteilung (Beispiel)"
+     },
+     "isConfidential": false
+    }
+   ],
+   "images": [],
+   "corrections": [],
+   "isBreaking": true,
+   "breaking": {
+    "flaggedById": "eab39934-164c-8107-86dc-a4ef67431dc3",
+    "flaggedAt": "2026-12-12T11:40:00.000Z",
+    "tickerLabel": {
+     "fa": "جادهٔ کرمانشاه–سنندج به دلیل برف بسته شد",
+     "en": "",
+     "de": ""
+    }
+   },
+   "lastReview": {},
+   "deadline": "2026-12-12T12:15:00.000Z",
+   "publishedLanguages": [],
+   "createdAt": "2026-12-12T02:00:00.000Z",
+   "createdById": "eab39934-164c-8107-86dc-a4ef67431dc3",
+   "updatedAt": "2026-12-12T11:30:00.000Z",
+   "revision": 2
+  },
+  {
+   "id": "12604601-c1f2-85d5-8cb2-a83a49d34cf4",
+   "slug": "article-d5",
+   "status": "unpublished",
+   "typeId": "news",
+   "placeId": "shiraz",
+   "authorId": "30a5242b-9e6d-8a57-83f8-b5796db23508",
+   "isBylineHidden": false,
+   "sections": [
+    {
+     "sectionId": "sports",
+     "position": 0
+    }
+   ],
+   "translations": [
+    {
+     "language": "fa",
+     "status": "approved",
+     "headline": "تیم والیبال شیراز به لیگ برتر صعود کرد (نمونه)",
+     "standfirst": "",
+     "keyPoints": [
+      "تیم والیبال شیراز با پیروزی در دیدار پایانی به لیگ برتر رسید.",
+      "این نخستین صعود تیم در ده سال اخیر است.",
+      "دیدار بعدی تیم در ماه آینده برگزار می‌شود."
+     ],
+     "bodyHtml": "<p>تیم والیبال شیراز با پیروزی در دیدار پایانی به لیگ برتر رسید.</p><p>این متن نمونه است و جای متن کامل خبر را می‌گیرد.</p>",
+     "origin": "human",
+     "reviewerId": "7cf59583-dc37-8218-8db9-1764b5ac6347",
+     "updatedAt": "2026-12-12T12:00:00.000Z",
+     "updatedById": "30a5242b-9e6d-8a57-83f8-b5796db23508"
+    },
+    {
+     "language": "en",
+     "status": "not_started",
+     "headline": "",
+     "standfirst": "",
+     "keyPoints": [
+      "",
+      "",
+      ""
+     ],
+     "bodyHtml": "",
+     "origin": "human"
+    },
+    {
+     "language": "de",
+     "status": "not_started",
+     "headline": "",
+     "standfirst": "",
+     "keyPoints": [
+      "",
+      "",
+      ""
+     ],
+     "bodyHtml": "",
+     "origin": "human"
+    }
+   ],
+   "sources": [
+    {
+     "id": "aace6e82-2c01-80d5-8d62-4c8786325e45",
+     "position": 0,
+     "label": {
+      "fa": "اطلاعیهٔ رسمی (نمونه)",
+      "en": "Official statement (sample)",
+      "de": "Offizielle Mitteilung (Beispiel)"
+     },
+     "isConfidential": false
+    }
+   ],
+   "images": [],
+   "corrections": [],
+   "isBreaking": false,
+   "breaking": {},
+   "lastReview": {},
+   "publishedAt": "2026-12-10T12:00:00.000Z",
+   "lastPublishedAt": "2026-12-10T12:00:00.000Z",
+   "publishedLanguages": [],
+   "unpublishedAt": "2026-12-10T15:00:00.000Z",
+   "unpublishReason": "تاریخ مسابقه اشتباه بود؛ تا تأیید منبع دوم از سایت برداشته شد.",
+   "createdAt": "2026-12-12T02:00:00.000Z",
+   "createdById": "30a5242b-9e6d-8a57-83f8-b5796db23508",
+   "updatedAt": "2026-12-12T11:30:00.000Z",
+   "revision": 2
+  },
+  {
+   "id": "3547fa45-edf6-8b82-8d74-4c355da8973a",
+   "slug": "article-d6",
+   "status": "draft",
+   "typeId": "news",
+   "placeId": "tehran",
+   "authorId": "30a5242b-9e6d-8a57-83f8-b5796db23508",
+   "isBylineHidden": false,
+   "sections": [
+    {
+     "sectionId": "culture",
+     "position": 0
+    }
+   ],
+   "translations": [
+    {
+     "language": "fa",
+     "status": "draft",
+     "headline": "نمایشگاه خوشنویسی معاصر در تهران گشایش یافت (نمونه)",
+     "standfirst": "",
+     "keyPoints": [
+      "نمایشگاه خوشنویسی معاصر با آثار ۴۰ هنرمند در تهران باز شد.",
+      "بازدید از نمایشگاه رایگان است.",
+      "نمایشگاه تا پایان ماه ادامه دارد."
+     ],
+     "bodyHtml": "",
+     "origin": "human",
+     "updatedAt": "2026-12-12T12:00:00.000Z",
+     "updatedById": "30a5242b-9e6d-8a57-83f8-b5796db23508"
+    },
+    {
+     "language": "en",
+     "status": "not_started",
+     "headline": "",
+     "standfirst": "",
+     "keyPoints": [
+      "",
+      "",
+      ""
+     ],
+     "bodyHtml": "",
+     "origin": "human"
+    },
+    {
+     "language": "de",
+     "status": "not_started",
+     "headline": "",
+     "standfirst": "",
+     "keyPoints": [
+      "",
+      "",
+      ""
+     ],
+     "bodyHtml": "",
+     "origin": "human"
+    }
+   ],
+   "sources": [
+    {
+     "id": "9f37317e-0f7c-8be3-8344-5345010dd7a2",
+     "position": 0,
+     "label": {
+      "fa": "اطلاعیهٔ رسمی (نمونه)",
+      "en": "Official statement (sample)",
+      "de": "Offizielle Mitteilung (Beispiel)"
+     },
+     "isConfidential": false
+    }
+   ],
+   "images": [],
+   "corrections": [],
+   "isBreaking": false,
+   "breaking": {},
+   "lastReview": {
+    "byId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+    "at": "2026-12-12T10:30:00.000Z",
+    "text": "لطفاً نام برگزارکننده و یک منبع دوم را اضافه کنید."
+   },
+   "deadline": "2026-12-13T12:00:00.000Z",
+   "publishedLanguages": [],
+   "createdAt": "2026-12-12T02:00:00.000Z",
+   "createdById": "30a5242b-9e6d-8a57-83f8-b5796db23508",
+   "updatedAt": "2026-12-12T11:30:00.000Z",
+   "revision": 2
+  },
+  {
+   "id": "8a05ddb3-5e97-8fe9-88e6-afc8761bac0b",
+   "slug": "article-d7",
+   "status": "approved",
+   "typeId": "article",
+   "placeId": "munich",
+   "authorId": "e90a9601-29aa-889b-8d29-376314c0101f",
+   "isBylineHidden": false,
+   "sections": [
+    {
+     "sectionId": "politics",
+     "position": 0
+    },
+    {
+     "sectionId": "local",
+     "position": 1
+    }
+   ],
+   "translations": [
+    {
+     "language": "fa",
+     "status": "approved",
+     "headline": "شورای شهر مونیخ طرح مسکن ارزان‌قیمت را تصویب کرد (نمونه)",
+     "standfirst": "",
+     "keyPoints": [
+      "شورای شهر مونیخ ساخت ۲۰۰۰ واحد مسکن ارزان‌قیمت را تصویب کرد.",
+      "اجارهٔ این واحدها زیر نرخ بازار خواهد بود.",
+      "ساخت‌وساز سال آینده آغاز می‌شود."
+     ],
+     "bodyHtml": "<p>شورای شهر مونیخ ساخت ۲۰۰۰ واحد مسکن ارزان‌قیمت را تصویب کرد.</p><p>این متن نمونه است و جای متن کامل خبر را می‌گیرد.</p>",
+     "origin": "human",
+     "reviewerId": "7cf59583-dc37-8218-8db9-1764b5ac6347",
+     "updatedAt": "2026-12-12T12:00:00.000Z",
+     "updatedById": "e90a9601-29aa-889b-8d29-376314c0101f"
+    },
+    {
+     "language": "en",
+     "status": "approved",
+     "headline": "Munich city council approves affordable housing plan (sample)",
+     "standfirst": "",
+     "keyPoints": [
+      "Munich’s city council approved 2,000 affordable homes.",
+      "Rents will be below market rates.",
+      "Construction starts next year."
+     ],
+     "bodyHtml": "<p>Munich’s city council approved 2,000 affordable homes.</p><p>This is sample text that stands in for the full article.</p>",
+     "origin": "human",
+     "reviewerId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+     "updatedAt": "2026-12-12T12:00:00.000Z",
+     "updatedById": "e90a9601-29aa-889b-8d29-376314c0101f"
+    },
+    {
+     "language": "de",
+     "status": "awaiting_review",
+     "headline": "Münchner Stadtrat beschließt Plan für bezahlbares Wohnen (Beispiel)",
+     "standfirst": "",
+     "keyPoints": [
+      "Der Münchner Stadtrat hat 2.000 bezahlbare Wohnungen beschlossen.",
+      "Die Mieten liegen unter dem Marktniveau.",
+      "Baubeginn ist im nächsten Jahr."
+     ],
+     "bodyHtml": "<p>Der Münchner Stadtrat hat 2.000 bezahlbare Wohnungen beschlossen.</p><p>Dies ist ein Beispieltext, der den vollständigen Artikel ersetzt.</p>",
+     "origin": "human",
+     "updatedAt": "2026-12-12T12:00:00.000Z",
+     "updatedById": "e90a9601-29aa-889b-8d29-376314c0101f"
+    }
+   ],
+   "sources": [
+    {
+     "id": "8b8f6fff-6359-88d8-8e5c-7ab6d7dc351e",
+     "position": 0,
+     "label": {
+      "fa": "اطلاعیهٔ رسمی (نمونه)",
+      "en": "Official statement (sample)",
+      "de": "Offizielle Mitteilung (Beispiel)"
+     },
+     "isConfidential": false
+    }
+   ],
+   "images": [],
+   "corrections": [],
+   "isBreaking": false,
+   "breaking": {},
+   "lastReview": {},
+   "deadline": "2026-12-12T17:00:00.000Z",
+   "publishedLanguages": [],
+   "createdAt": "2026-12-12T02:00:00.000Z",
+   "createdById": "e90a9601-29aa-889b-8d29-376314c0101f",
+   "updatedAt": "2026-12-12T11:30:00.000Z",
+   "revision": 2
+  }
+ ],
+ "audit": [
+  {
+   "id": "11f9dfdb-58b9-8277-85e7-f95b94955d72",
+   "at": "2026-12-12T11:40:00.000Z",
+   "actorId": "eab39934-164c-8107-86dc-a4ef67431dc3",
+   "actorRoleId": "reporter",
+   "action": "breaking.flag",
+   "entityType": "article",
+   "entityId": "d38c4720-be7b-81f0-8ebc-d02ca1ba3c29",
+   "summary": "Flagged as breaking; waiting for chief editor"
+  },
+  {
+   "id": "4434f620-f8f0-8c37-83a8-712370da14a0",
+   "at": "2026-12-12T11:20:00.000Z",
+   "actorId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "actorRoleId": "editor",
+   "action": "article.schedule",
+   "entityType": "article",
+   "entityId": "944b4258-13f5-8303-8918-361a67a204ac",
+   "summary": "Scheduled for 2026-12-13T08:00:00.000Z"
+  },
+  {
+   "id": "f205f030-a027-8f1e-89f9-d1ffddcc4bb1",
+   "at": "2026-12-12T11:15:00.000Z",
+   "actorId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "actorRoleId": "editor",
+   "action": "article.approve",
+   "entityType": "article",
+   "entityId": "944b4258-13f5-8303-8918-361a67a204ac",
+   "summary": "Approved"
+  },
+  {
+   "id": "b92d6f44-3147-8a9b-89ef-56bec1ce8251",
+   "at": "2026-12-12T11:15:00.000Z",
+   "actorId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "actorRoleId": "editor",
+   "action": "article.approve",
+   "entityType": "article",
+   "entityId": "8a05ddb3-5e97-8fe9-88e6-afc8761bac0b",
+   "summary": "Approved"
+  },
+  {
+   "id": "3f76996b-e4ab-8f22-833f-969a3f73b066",
+   "at": "2026-12-12T11:00:00.000Z",
+   "actorId": "eab39934-164c-8107-86dc-a4ef67431dc3",
+   "actorRoleId": "reporter",
+   "action": "article.submit",
+   "entityType": "article",
+   "entityId": "7ecede96-4760-8bd8-8bee-1630d9511aaf",
+   "summary": "Submitted for review"
+  },
+  {
+   "id": "5b598aee-3fdc-8848-8009-9d9d9ce8cd0e",
+   "at": "2026-12-12T11:00:00.000Z",
+   "actorId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "actorRoleId": "editor",
+   "action": "article.submit",
+   "entityType": "article",
+   "entityId": "944b4258-13f5-8303-8918-361a67a204ac",
+   "summary": "Submitted for review"
+  },
+  {
+   "id": "436c874b-d412-8d51-878b-a70a0e10636e",
+   "at": "2026-12-12T11:00:00.000Z",
+   "actorId": "eab39934-164c-8107-86dc-a4ef67431dc3",
+   "actorRoleId": "reporter",
+   "action": "article.submit",
+   "entityType": "article",
+   "entityId": "d38c4720-be7b-81f0-8ebc-d02ca1ba3c29",
+   "summary": "Submitted for review"
+  },
+  {
+   "id": "ff5a5c3a-1fd7-8412-8d62-488d2191831d",
+   "at": "2026-12-12T11:00:00.000Z",
+   "actorId": "e90a9601-29aa-889b-8d29-376314c0101f",
+   "actorRoleId": "editor",
+   "action": "article.submit",
+   "entityType": "article",
+   "entityId": "8a05ddb3-5e97-8fe9-88e6-afc8761bac0b",
+   "summary": "Submitted for review"
+  },
+  {
+   "id": "50b34a97-3b20-812a-811c-bcaa5cfaca91",
+   "at": "2026-12-12T10:30:00.000Z",
+   "actorId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "actorRoleId": "editor",
+   "action": "article.sendBack",
+   "entityType": "article",
+   "entityId": "3547fa45-edf6-8b82-8d74-4c355da8973a",
+   "summary": "Sent back with comment",
+   "reason": "لطفاً نام برگزارکننده و یک منبع دوم را اضافه کنید."
+  },
+  {
+   "id": "74100a16-a147-87a5-84f5-829b22ed3b54",
+   "at": "2026-12-12T02:00:00.000Z",
+   "actorId": "30a5242b-9e6d-8a57-83f8-b5796db23508",
+   "actorRoleId": "reporter",
+   "action": "article.create",
+   "entityType": "article",
+   "entityId": "94425395-d557-8e63-8944-fd88088cda26",
+   "summary": "Draft created"
+  },
+  {
+   "id": "98efc755-d6ef-865f-80ed-10de1d35fee0",
+   "at": "2026-12-12T02:00:00.000Z",
+   "actorId": "eab39934-164c-8107-86dc-a4ef67431dc3",
+   "actorRoleId": "reporter",
+   "action": "article.create",
+   "entityType": "article",
+   "entityId": "7ecede96-4760-8bd8-8bee-1630d9511aaf",
+   "summary": "Draft created"
+  },
+  {
+   "id": "1cef3363-2d70-844f-835b-c32bf3a6e3d2",
+   "at": "2026-12-12T02:00:00.000Z",
+   "actorId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "actorRoleId": "editor",
+   "action": "article.create",
+   "entityType": "article",
+   "entityId": "944b4258-13f5-8303-8918-361a67a204ac",
+   "summary": "Draft created"
+  },
+  {
+   "id": "8954d82d-1bc2-8232-85ef-e248ff8601e5",
+   "at": "2026-12-12T02:00:00.000Z",
+   "actorId": "eab39934-164c-8107-86dc-a4ef67431dc3",
+   "actorRoleId": "reporter",
+   "action": "article.create",
+   "entityType": "article",
+   "entityId": "d38c4720-be7b-81f0-8ebc-d02ca1ba3c29",
+   "summary": "Draft created"
+  },
+  {
+   "id": "1d4aa3de-7ba7-830e-8862-dfe24c6ead9a",
+   "at": "2026-12-12T02:00:00.000Z",
+   "actorId": "30a5242b-9e6d-8a57-83f8-b5796db23508",
+   "actorRoleId": "reporter",
+   "action": "article.create",
+   "entityType": "article",
+   "entityId": "12604601-c1f2-85d5-8cb2-a83a49d34cf4",
+   "summary": "Draft created"
+  },
+  {
+   "id": "055741e2-769c-8350-89a3-841a0e6dc9bf",
+   "at": "2026-12-12T02:00:00.000Z",
+   "actorId": "30a5242b-9e6d-8a57-83f8-b5796db23508",
+   "actorRoleId": "reporter",
+   "action": "article.create",
+   "entityType": "article",
+   "entityId": "3547fa45-edf6-8b82-8d74-4c355da8973a",
+   "summary": "Draft created"
+  },
+  {
+   "id": "e8f89f8f-5d4c-83a8-8350-02cb4ec247cf",
+   "at": "2026-12-12T02:00:00.000Z",
+   "actorId": "e90a9601-29aa-889b-8d29-376314c0101f",
+   "actorRoleId": "editor",
+   "action": "article.create",
+   "entityType": "article",
+   "entityId": "8a05ddb3-5e97-8fe9-88e6-afc8761bac0b",
+   "summary": "Draft created"
+  },
+  {
+   "id": "74baa355-4d28-8133-8f41-ba795f5fb736",
+   "at": "2026-12-10T15:00:00.000Z",
+   "actorId": "7cf59583-dc37-8218-8db9-1764b5ac6347",
+   "actorRoleId": "chief",
+   "action": "article.unpublish",
+   "entityType": "article",
+   "entityId": "12604601-c1f2-85d5-8cb2-a83a49d34cf4",
+   "summary": "Unpublished",
+   "reason": "تاریخ مسابقه اشتباه بود؛ تا تأیید منبع دوم از سایت برداشته شد."
+  },
+  {
+   "id": "7f9ad20b-db9c-8c98-82a5-cf73b2af985c",
+   "at": "2026-11-12T10:47:00Z",
+   "actorId": "7cf59583-dc37-8218-8db9-1764b5ac6347",
+   "actorRoleId": "chief",
+   "action": "breaking.confirm",
+   "entityType": "article",
+   "entityId": "3d66c120-d2bd-8224-879c-9b3dd2cad4a3",
+   "summary": "Breaking item confirmed for the ticker"
+  },
+  {
+   "id": "59cc3ce3-72bc-87e2-8538-908a20d23f98",
+   "at": "2026-11-12T10:42:00Z",
+   "actorId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "actorRoleId": "editor",
+   "action": "article.publish",
+   "entityType": "article",
+   "entityId": "3d66c120-d2bd-8224-879c-9b3dd2cad4a3",
+   "summary": "Published fa, en, de"
+  },
+  {
+   "id": "31983f82-9a06-823b-8b1f-4d6359d28dc9",
+   "at": "2026-11-12T09:15:00Z",
+   "actorId": "7cf59583-dc37-8218-8db9-1764b5ac6347",
+   "actorRoleId": "chief",
+   "action": "correction.approve",
+   "entityType": "article",
+   "entityId": "80291c96-743d-8126-8eb1-ab0e1786253f",
+   "summary": "Correction approved",
+   "reason": "An earlier version of this article gave the wrong quarter for the terminal opening."
+  },
+  {
+   "id": "90860ea1-de48-872f-88fb-b0512c0da1ba",
+   "at": "2026-11-12T08:15:00Z",
+   "actorId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "actorRoleId": "editor",
+   "action": "article.publish",
+   "entityType": "article",
+   "entityId": "708bc115-8c33-8a42-83b4-b87439ac6092",
+   "summary": "Published fa, en, de"
+  },
+  {
+   "id": "a3b234bf-b8d0-8bcd-81bb-61a1c365a7f8",
+   "at": "2026-11-12T07:30:00Z",
+   "actorId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "actorRoleId": "editor",
+   "action": "article.publish",
+   "entityType": "article",
+   "entityId": "b77d415e-b7cd-804f-8076-05e36006bed9",
+   "summary": "Published fa, en, de"
+  },
+  {
+   "id": "d02e7f95-61ce-8896-8dd1-3c7531fc376b",
+   "at": "2026-11-12T06:45:00Z",
+   "actorId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "actorRoleId": "editor",
+   "action": "article.publish",
+   "entityType": "article",
+   "entityId": "4056887f-fd21-85e6-802d-bba377406d07",
+   "summary": "Published fa, en, de"
+  },
+  {
+   "id": "dc72bb87-5aa3-82d2-83e7-6343d3afac72",
+   "at": "2026-11-12T06:00:00Z",
+   "actorId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "actorRoleId": "editor",
+   "action": "article.publish",
+   "entityType": "article",
+   "entityId": "b4c7c393-282a-89fb-8f51-3a5a09c11588",
+   "summary": "Published fa, en, de"
+  },
+  {
+   "id": "bff9f88f-92a8-8a86-841c-98b40bec6a07",
+   "at": "2026-11-12T05:50:00Z",
+   "actorId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "actorRoleId": "editor",
+   "action": "article.publish",
+   "entityType": "article",
+   "entityId": "80291c96-743d-8126-8eb1-ab0e1786253f",
+   "summary": "Published fa, en, de"
+  },
+  {
+   "id": "f7018950-f439-8d97-8597-b45d0ded0a55",
+   "at": "2026-11-12T04:30:00Z",
+   "actorId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "actorRoleId": "editor",
+   "action": "article.publish",
+   "entityType": "article",
+   "entityId": "5763362f-1452-8b02-8247-7f93423ec4a6",
+   "summary": "Published fa, en, de"
+  },
+  {
+   "id": "c8a9ec97-050b-88f9-81b6-bfb46a0e240d",
+   "at": "2026-11-11T16:10:00Z",
+   "actorId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "actorRoleId": "editor",
+   "action": "article.publish",
+   "entityType": "article",
+   "entityId": "03e0abc3-49cf-8b8f-805d-04c4f2684e87",
+   "summary": "Published fa, en, de"
+  },
+  {
+   "id": "a13b8ff3-2a54-8929-8012-194f08978a92",
+   "at": "2026-11-11T13:00:00Z",
+   "actorId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "actorRoleId": "editor",
+   "action": "article.publish",
+   "entityType": "article",
+   "entityId": "9894217b-188b-8c09-8537-926ab689462b",
+   "summary": "Published fa, en, de"
+  },
+  {
+   "id": "7b0045a5-599d-86b5-898c-5aa819f3031a",
+   "at": "2026-11-11T11:20:00Z",
+   "actorId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "actorRoleId": "editor",
+   "action": "article.publish",
+   "entityType": "article",
+   "entityId": "6aba549e-297b-8683-85cc-7014e83223df",
+   "summary": "Published fa, en, de"
+  },
+  {
+   "id": "d8130188-87cd-8284-8aa1-6d6080c1f8f1",
+   "at": "2026-11-11T09:30:00Z",
+   "actorId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "actorRoleId": "editor",
+   "action": "article.publish",
+   "entityType": "article",
+   "entityId": "d39eb505-39db-81e2-8f4e-c8ea00011015",
+   "summary": "Published fa, en, de"
+  },
+  {
+   "id": "ce3cba18-eab0-8122-8b44-121ff004c293",
+   "at": "2026-11-11T07:40:00Z",
+   "actorId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "actorRoleId": "editor",
+   "action": "article.publish",
+   "entityType": "article",
+   "entityId": "fd21f1ad-adb6-8a97-8486-cc16997ca30e",
+   "summary": "Published fa, en, de"
+  },
+  {
+   "id": "5ab276ce-7989-81c1-8f11-1258962f629f",
+   "at": "2026-11-10T15:20:00Z",
+   "actorId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "actorRoleId": "editor",
+   "action": "article.publish",
+   "entityType": "article",
+   "entityId": "c46c07e3-2e36-8f56-8dec-fc1adb3d5dc9",
+   "summary": "Published fa, en, de"
+  },
+  {
+   "id": "4736c1b0-4cc8-8c6d-8b29-78fdd934bcf7",
+   "at": "2026-11-10T12:30:00Z",
+   "actorId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "actorRoleId": "editor",
+   "action": "article.publish",
+   "entityType": "article",
+   "entityId": "1f5d1eba-33cb-8dc1-8c40-8035d91faa19",
+   "summary": "Published fa, en, de"
+  },
+  {
+   "id": "f2551046-2fce-8ad6-8f99-ae78c5bf1a6f",
+   "at": "2026-11-10T10:10:00Z",
+   "actorId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "actorRoleId": "editor",
+   "action": "article.publish",
+   "entityType": "article",
+   "entityId": "6bbfb212-ab02-8247-8b93-095d8f4a29aa",
+   "summary": "Published fa, en, de"
+  },
+  {
+   "id": "aa4bf986-e37e-83a2-8db5-c5f837612eeb",
+   "at": "2026-11-10T09:00:00Z",
+   "actorId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "actorRoleId": "editor",
+   "action": "article.publish",
+   "entityType": "article",
+   "entityId": "e3fbd47e-8237-8f17-86fc-277b9742e8f1",
+   "summary": "Published fa, en, de"
+  },
+  {
+   "id": "26fd4e6d-9023-859a-8723-6b23d8c7b186",
+   "at": "2026-11-09T17:30:00Z",
+   "actorId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "actorRoleId": "editor",
+   "action": "article.publish",
+   "entityType": "article",
+   "entityId": "fda933b2-60a8-8c2d-83a1-f569580f7bf0",
+   "summary": "Published fa, en, de"
+  },
+  {
+   "id": "fc39f91b-b7ea-83f2-8eed-ed76d0ffa2ea",
+   "at": "2026-11-09T14:00:00Z",
+   "actorId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "actorRoleId": "editor",
+   "action": "article.publish",
+   "entityType": "article",
+   "entityId": "6e95d0f7-e025-8080-8b65-ae7a5c97be31",
+   "summary": "Published fa, en, de"
+  },
+  {
+   "id": "ac468687-8400-86e5-86ee-f731bed8578d",
+   "at": "2026-11-09T09:45:00Z",
+   "actorId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
+   "actorRoleId": "editor",
+   "action": "article.publish",
+   "entityType": "article",
+   "entityId": "a5edb04f-0553-893f-8849-0d725e7c3ac9",
+   "summary": "Published fa, en, de"
+  }
+ ]
+}

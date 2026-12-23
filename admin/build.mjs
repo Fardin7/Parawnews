@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// ParawNews admin panel build. Zero dependencies in phase 1, Node >= 18.
+// ParawNews admin panel build. Zero dependencies, Node >= 22.
 //   node build.mjs   -> writes ./dist  (serve: python -m http.server 8081 -d dist)
+//   node build.mjs --api=http://localhost:5080/api/v1   -> writes ./dist-api (not committed), connected to the Admin API
 // - CSS: shared/css (tokens) + admin/src/css concatenated in filename order -> dist/assets/css/admin.css
 // - Fonts: shared/fonts -> dist/assets/fonts (tokens reference ../fonts/)
 // - JS: native ES modules copied as-is; TipTap/DOMPurify come pre-bundled in src/vendor (npm run vendor)
@@ -10,11 +11,13 @@
 //   built CSS, fonts, images and script (parawnews/dist/assets, committed) -> dist/preview/site/assets. Same markup + CSS
 //   as the public pages, so the preview is the real rendering, not an imitation.
 import { rmSync, mkdirSync, writeFileSync, readFileSync, readdirSync, cpSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
-const DIST = here('./dist/');
+const option = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
+const API = option('api');
+const DIST = option('out') ? join(resolve(option('out')), '/') : here(API ? './dist-api/' : './dist/');
 const SRC = here('./src/');
 const SHARED = here('../shared/');
 const PUBLIC = here('../parawnews/src/');
@@ -35,6 +38,19 @@ cpSync(join(SRC, 'js'), join(DIST, 'js'), { recursive: true });
 cpSync(join(SRC, 'vendor'), join(DIST, 'vendor'), { recursive: true, filter: (f) => !f.endsWith('.meta.json') });
 cpSync(join(SRC, 'index.html'), join(DIST, 'index.html'));
 cpSync(join(SRC, 'preview.html'), join(DIST, 'preview.html'));
+
+if (API) {
+  // The address goes into the settings, and its host into the two pages' rule about where they may connect.
+  const change = (file, from, to) => {
+    const text = readFileSync(join(DIST, file), 'utf8');
+    if (!text.includes(from)) throw new Error(`admin build: ${file} no longer contains ${from}`);
+    writeFileSync(join(DIST, file), text.replace(from, () => to));
+  };
+  const { origin } = new URL(API);
+  change('js/config/app-config.js', "const API_BASE_URL = '';", `const API_BASE_URL = ${JSON.stringify(API)};`);
+  change('index.html', "connect-src 'self'", `connect-src 'self' ${origin}`);
+  change('preview.html', "connect-src 'none'", `connect-src ${origin}`);
+}
 
 const load = (f) => JSON.parse(readFileSync(join(PUBLIC, 'content', f), 'utf8'));
 const seed = {
@@ -69,4 +85,4 @@ const SITE_ASSETS = here('../parawnews/dist/assets/');
 for (const d of ['css', 'fonts', 'img', 'js']) cpSync(join(SITE_ASSETS, d), join(DIST, 'preview/site/assets', d), { recursive: true });
 
 const count = (dir) => readdirSync(dir, { withFileTypes: true }).reduce((n, d) => n + (d.isDirectory() ? count(join(dir, d.name)) : 1), 0);
-console.log(`ParawNews admin: built ${count(DIST)} files into admin/dist/`);
+console.log(`ParawNews admin: built ${count(DIST)} files into ${DIST}`);

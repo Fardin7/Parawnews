@@ -60,6 +60,7 @@ internal sealed class ArticleConfiguration : IEntityTypeConfiguration<Article>
         b.HasMany(x => x.Sources).WithOne().HasForeignKey(x => x.ArticleId);
         b.HasMany(x => x.Images).WithOne().HasForeignKey(x => x.ArticleId);
         b.HasMany(x => x.Corrections).WithOne().HasForeignKey(x => x.ArticleId);
+        b.HasMany(x => x.CorrectionProposals).WithOne().HasForeignKey(x => x.ArticleId);
         b.OwnsOne(x => x.LastReview, r => r.Property(x => x.Text).HasMaxLength(WorkflowRules.CommentMax));
         b.Navigation(x => x.LastReview).IsRequired();
         b.OwnsOne(x => x.Breaking, r =>
@@ -70,6 +71,7 @@ internal sealed class ArticleConfiguration : IEntityTypeConfiguration<Article>
         });
         b.Navigation(x => x.Breaking).IsRequired();
         b.Ignore(x => x.SectionIds);
+        b.Ignore(x => x.OpenCorrection);
         b.Revisioned(x => x.Revision);
     }
 }
@@ -121,6 +123,19 @@ internal sealed class ArticleCorrectionConfiguration : IEntityTypeConfiguration<
     {
         b.Property(x => x.Id).ValueGeneratedNever();
         b.Property(x => x.Note).HasMaxLength(ArticleRules.CorrectionNoteMax);
+    }
+}
+
+internal sealed class CorrectionProposalConfiguration : IEntityTypeConfiguration<CorrectionProposal>
+{
+    public void Configure(EntityTypeBuilder<CorrectionProposal> b)
+    {
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.HasIndex(x => new { x.ArticleId, x.Status });
+        b.Property(x => x.Note).HasMaxLength(ArticleRules.CorrectionNoteMax);
+        b.Property(x => x.DecisionComment).HasMaxLength(WorkflowRules.CommentMax);
+        b.PrimitiveCollection(x => x.Languages).ElementType().HasConversion<string>();
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.ProposedById).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

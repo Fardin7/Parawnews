@@ -12,14 +12,16 @@ public static class CoreServiceCollectionExtensions
     {
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<IRichTextSanitizer, MissingSanitizer>();
+        services.TryAddSingleton(new ConnectedFeatures(new HashSet<string>())); // a host says what it has connected
         return services
             .AddScoped<AuditWriter>().AddScoped<AuditService>().AddScoped<AccessService>()
             .AddScoped<AccountService>().AddScoped<RoleService>()
             .AddScoped<SectionService>().AddScoped<ContentTypeService>().AddScoped<PlaceService>()
-            .AddScoped<ArticleHistory>().AddScoped<ArticleService>().AddScoped<WorkflowService>().AddScoped<VersionService>().AddScoped<MediaService>();
+            .AddScoped<ArticleHistory>().AddScoped<ArticleService>().AddScoped<WorkflowService>().AddScoped<CorrectionService>().AddScoped<VersionService>().AddScoped<MediaService>()
+            .AddScoped<SessionService>().AddScoped<StoryCountService>().AddScoped<FeatureFlagService>();
     }
 
-    /// <summary>Fails closed: until Phase 2 connects the real sanitiser, story text cannot be saved unsanitised by mistake.</summary>
+    /// <summary>Fails closed: without a real sanitiser, story text cannot be saved unsanitised by mistake.</summary>
     private sealed class MissingSanitizer : IRichTextSanitizer
     {
         public string Sanitize(string html) => throw new InvalidOperationException("No rich text sanitiser is registered.");

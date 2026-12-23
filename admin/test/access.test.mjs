@@ -223,9 +223,9 @@ test('mock: deactivation stops access at once (open session too); last active ad
 });
 
 test('migration schema 3 -> 4 keeps people and roles, adds status, roles, grants and the demo journalist', () => {
-  const old = { schemaVersion: 3, users: [{ id: 'a1', role: 'reporter', active: true, email: 'neda@paranews.example', displayName: {}, createdAt: '2026-11-01T08:00:00Z' }, { id: 'z', role: 'editor', active: false, email: 'z@x.y', displayName: {} }], audit: [{ actorId: 'a1' }], counters: {} };
+  const old = { schemaVersion: 3, users: [{ id: 'a1', role: 'reporter', active: true, email: 'neda@paranews.example', displayName: {}, createdAt: '2026-11-01T08:00:00Z' }, { id: 'z', role: 'editor', active: false, email: 'z@x.y', displayName: {} }], audit: [{ actorId: 'a1' }], articles: [], counters: {} };
   const db = migrateDb(old);
-  assert.equal(db.schemaVersion, 4);
+  assert.equal(db.schemaVersion, 5);
   assert.equal(db.users[0].roleId, 'reporter'); assert.equal(db.users[0].role, undefined); assert.equal(db.users[0].status, 'active');
   assert.equal(db.users[1].status, 'deactivated');
   assert.ok(db.users.some((u) => u.id === 'u-kian'));

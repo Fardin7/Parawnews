@@ -1,6 +1,23 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <UserSecretsId>parawnews-admin-api</UserSecretsId>
+  </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="HtmlSanitizer" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
     <ProjectReference Include="../ParawNews.Core/ParawNews.Core.csproj" />
     <ProjectReference Include="../ParawNews.Data/ParawNews.Data.csproj" />
+    <EmbeddedResource Include="../../../shared/sanitize-policy.json" LogicalName="sanitize-policy.json" />
+  </ItemGroup>
+  <!-- The development sign-in and its sample stories do not exist in a release build at all. -->
+  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+    <EmbeddedResource Include="Development/sample-data.json" LogicalName="sample-data.json" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(Configuration)' != 'Debug'">
+    <Compile Remove="Development/**" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Remove="Development/**" />
   </ItemGroup>
 </Project>

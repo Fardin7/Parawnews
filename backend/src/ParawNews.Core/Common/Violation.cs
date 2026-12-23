@@ -5,6 +5,8 @@ public enum ViolationKind
 {
     /// <summary>400: the input is wrong.</summary>
     Validation,
+    /// <summary>401: not signed in, or the sign-in was refused.</summary>
+    Unauthorized,
     /// <summary>403.</summary>
     Forbidden,
     /// <summary>404. Also used for stories the person may not see, so their existence is not revealed.</summary>
@@ -27,9 +29,11 @@ public sealed record Violation(ViolationKind Kind, string Code, IReadOnlyDiction
 {
     public static Violation Invalid(IReadOnlyDictionary<string, string> errors) => new(ViolationKind.Validation, "validation", errors);
     public static Violation Invalid(string field, string key) => Invalid(new Dictionary<string, string> { [field] = key });
+    public static Violation Unauthorized(string code = "unauthorized") => new(ViolationKind.Unauthorized, code);
     public static Violation Forbidden(string code = "forbidden") => new(ViolationKind.Forbidden, code);
     public static Violation NotFound() => new(ViolationKind.NotFound, "not_found");
     public static Violation Conflict(string code) => new(ViolationKind.Conflict, code);
+    public static Violation NotConnected() => new(ViolationKind.NotConnected, "not_connected");
     public static Violation Stale() => new(ViolationKind.StaleRevision, "stale_revision");
     public static Violation Missing(IReadOnlyDictionary<string, string> errors, string code = "preconditions_failed") => new(ViolationKind.Preconditions, code, errors);
 }

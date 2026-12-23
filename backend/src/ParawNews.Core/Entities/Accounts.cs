@@ -11,7 +11,7 @@ public sealed class User
     public LocalizedText DisplayName { get; set; } = new();
     /// <summary>Sensitive: administrators only. Stored trimmed and lowercase, unique. Never written to logs or the audit log.</summary>
     public string Email { get; set; } = "";
-    /// <summary>The account's id at the identity provider, once one is chosen (open question 1).</summary>
+    /// <summary>The account's id at the identity provider, set at the first sign-in there. From then on the address alone is not enough.</summary>
     public string? ExternalSubjectId { get; set; }
     public string RoleId { get; set; } = "";
     public Role? Role { get; set; }
@@ -34,6 +34,8 @@ public sealed class Role
     public LocalizedText Name { get; set; } = new();
     public LocalizedText Description { get; set; } = new();
     public bool IsActive { get; set; } = true;
+    /// <summary>People with this role can only work after a two-factor sign-in. Always on for the Administrator role.</summary>
+    public bool RequiresTwoFactor { get; set; } = true;
     public int Order { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public int Revision { get; set; } = 1;

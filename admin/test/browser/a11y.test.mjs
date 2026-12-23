@@ -54,6 +54,31 @@ for (const lang of ['fa', 'en']) for (const width of [360, 1366]) {
     await p0.waitForSelector('[data-form="login"]');
     await check(p0, `${lang} ${width} login`, out); views++;
     await ctx0.close();
+    // A live story with an open correction: the author's view, then the approver's before/after dialog.
+    {
+      const ctx = await env.browser.newContext({ viewport: { width, height: 900 }, bypassCSP: true });
+      const page = await ctx.newPage();
+      await page.goto(env.base + '#/login'); await page.evaluate((l) => localStorage.setItem('pn.admin.uiLang', l), lang); await page.reload();
+      await signIn(env, page, 'lena@paranews.example', null);
+      await page.goto(env.base + '#/articles/c1'); await page.waitForSelector('.ed-body');
+      await page.fill('#ed-headline', 'عنوان اصلاح‌شده برای آزمون');
+      await page.click('[data-action="ed-correct"]'); await page.waitForSelector('#corr-dialog[open]');
+      await check(page, `${lang} ${width} correction note`, out); views++;
+      await page.fill('#corr-note', 'عنوان اصلاح شد.'); await page.click('#corr-dialog button[value=ok]');
+      await page.waitForSelector('#corr-notice');
+      await check(page, `${lang} ${width} correction waiting`, out); views++;
+      await page.click('[data-action="logout"]'); await page.waitForSelector('[data-form="login"]');
+      await signIn(env, page, 'maria@paranews.example', null);
+      await page.waitForSelector('.board'); await check(page, `${lang} ${width} dashboard with correction`, out); views++;
+      await page.goto(env.base + '#/articles/c1'); await page.waitForSelector('.ed-body');
+      await page.click('[data-action="corr-view"]'); await page.waitForSelector('#corr-view-dialog[open]');
+      await check(page, `${lang} ${width} correction decision`, out); views++;
+      await page.click('#corr-view-dialog button[value=approve]');
+      await page.waitForSelector('#corr-notice', { state: 'detached' });
+      await page.goto(env.base + '#/articles/c1/lang/en'); await page.waitForSelector('#tr-needs-check');
+      await check(page, `${lang} ${width} language needs check`, out); views++;
+      await ctx.close();
+    }
     for (const [who, steps] of Object.entries(PLAN)) {
       const ctx = await env.browser.newContext({ viewport: { width, height: 900 }, bypassCSP: true });
       const page = await ctx.newPage();

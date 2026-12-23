@@ -6,8 +6,9 @@
 
 import { ApiError, unauthorized, forbidden, notFound, staleRevision, validation, notConnected, notInMockYet } from './errors.js';
 import { can, canViewArticle, canEditArticle, canSeeConfidential, canApproveTranslation, PERMISSION_LIST, AREA_NAMES, orderCodes } from '../config/permissions.js';
-import { diffSummary, LIMITS } from '../domain/article-rules.js';
-import { TRANSITIONS, checkTransition, checkCorrectionNote, approvedLanguages, unpublishedApproved, isLive, checkTranslationTransition } from '../domain/workflow.js';
+import { diffSummary, LIMITS, mergeSources, normImages } from '../domain/article-rules.js';
+import { TRANSITIONS, checkTransition, approvedLanguages, unpublishedApproved, isLive, needsCheck, checkTranslationTransition } from '../domain/workflow.js';
+import { applyCorrection, checkProposal, checkCorrectionTransition, correctionBlockReason, currentCorrection, openCorrection } from '../domain/corrections.js';
 import { checkBreakingConfirm, checkBreakingWithdraw, checkTickerLabel, tickerItem } from '../domain/breaking.js';
 import { validateMediaMeta, validateMediaFile } from '../domain/media-rules.js';
 import { validateUserInput, checkAccountChange, checkAccountReason, normEmail } from '../domain/accounts.js';
@@ -19,7 +20,7 @@ import { validatePlaceInput, placeRecord } from '../domain/places.js';
 
 const DB_KEY = 'pn.admin.db.v1';
 const SESSION_KEY = 'pn.admin.session';
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 const LANGS = ['fa', 'en', 'de'];
 const STATUSES = ['draft', 'in_review', 'approved', 'scheduled', 'published', 'unpublished'];
 const OPEN_STATUSES = ['draft', 'in_review', 'approved'];
@@ -48,6 +49,9 @@ function paginate(list, { page = 1, pageSize = 20 } = {}) {
 }
 const asList = (v) => (v == null || v === '' ? [] : Array.isArray(v) ? v : String(v).split(','));
 
+/** A proposal without its content (the content comes from getCorrection). */
+const proposalSummary = (c) => { if (!c) return null; const { content: _content, ...rest } = c; return rest; };
+
 export function summarize(a) {
   const t = Object.fromEntries(a.translations.map((x) => [x.language, x]));
   return {
@@ -56,6 +60,7 @@ export function summarize(a) {
     typeId: a.typeId, sectionIds: a.sectionIds, placeId: a.placeId, authorId: a.authorId, bylineHidden: a.bylineHidden,
     isBreaking: a.isBreaking, breakingConfirmed: Boolean(a.breaking?.confirmedAt),
     languageStatus: Object.fromEntries(LANGS.map((l) => [l, t[l]?.status || 'not_started'])),
+    pendingCorrection: proposalSummary(currentCorrection(a)), needsCheck: LANGS.filter((l) => needsCheck(a, l)),
     deadline: a.deadline, scheduledAt: a.scheduledAt, publishedAt: a.publishedAt, correctedAt: a.correctedAt, updatedAt: a.updatedAt,
   };
 }
@@ -65,8 +70,10 @@ export function isOverdue(a, now = Date.now()) {
 }
 
 export function needsReviewBy(user, a) {
-  if (a.status === 'in_review' && can(user, 'article.approve')) return true;
-  return a.translations.some((t) => t.status === 'awaiting_review' && canApproveTranslation(user, t.language));
+  if (a.status === 'in_review' && can(user, 'article.approve') && (user.reviewLanguages || []).includes('fa')) return true;
+  const open = openCorrection(a);
+  if (open && !correctionBlockReason(user, open, 'approve')) return true;
+  return a.translations.some((t) => (t.status === 'awaiting_review' || needsCheck(a, t.language)) && t.language !== 'fa' && canApproveTranslation(user, t.language));
 }
 
 export function createMockAdapter({ storage, sessionStorage, seedContent, latencyMs = 0, now = () => new Date() } = {}) {
@@ -128,29 +135,43 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
   function checkRevision(entity, revision) {
     if (revision != null && Number(revision) !== entity.revision) throw staleRevision();
   }
+  const snapshotOf = ({ correctionProposals: _proposals, ...rest }) => clone(rest); // proposals are not part of the story yet
   function pushVersion(a, u, kind, summary, extra = {}) {
     const number = Math.max(0, ...db.versions.filter((v) => v.articleId === a.id).map((v) => v.number)) + 1;
-    db.versions.push({ id: `${a.id}-v${number}`, articleId: a.id, number, createdAt: now().toISOString(), createdBy: u.id, kind, summary, ...extra, snapshot: clone(a) });
+    db.versions.push({ id: `${a.id}-v${number}`, articleId: a.id, number, createdAt: now().toISOString(), createdBy: u.id, kind, summary, ...extra, snapshot: snapshotOf(a) });
   }
   /** Metadata saves right after a text save (same user, < 10 s) update that version instead of adding one. */
-  function versionAfterMetaChange(a, u, summary, extra = {}) {
+  function versionAfterMetaChange(a, u, summary) {
     const last = db.versions.filter((v) => v.articleId === a.id).sort((x, y) => y.number - x.number)[0];
-    if (last && last.createdBy === u.id && ['edit', 'correction'].includes(last.kind) && now() - Date.parse(last.createdAt) < 10000) {
-      last.snapshot = clone(a); last.summary = `${last.summary}; ${summary}`;
-    } else pushVersion(a, u, extra.correctionNote ? 'correction' : 'edit', summary, extra);
+    if (last && last.createdBy === u.id && last.kind === 'edit' && now() - Date.parse(last.createdAt) < 10000) {
+      last.snapshot = snapshotOf(a); last.summary = `${last.summary}; ${summary}`;
+    } else pushVersion(a, u, 'edit', summary);
   }
-  /** A correction on a published story: listed publicly as "corrected on". One entry per save (text + metadata). */
-  function recordCorrection(a, u, note) {
-    const err = checkCorrectionNote(note);
-    if (err) throw validation({ correctionNote: [err] });
-    const ts = now().toISOString();
-    a.corrections = a.corrections || [];
-    const last = a.corrections[a.corrections.length - 1];
-    if (!(last && last.by === u.id && last.note === note.trim() && now() - Date.parse(last.at) < 10000)) {
-      a.corrections.push({ at: ts, by: u.id, note: note.trim() });
-      audit(u, 'article.correct', 'article', a.id, 'Correction published', note.trim());
+  /**
+   * English and German were approved against the old Persian text. Not live yet: back to review. Live: readers keep
+   * them, marked until a native reviewer confirms or corrects them.
+   */
+  function sourceTextChanged(a, u) {
+    for (const t of a.translations) {
+      if (t.language === 'fa' || t.status !== 'approved') continue;
+      t.sourceChangedAt = now().toISOString();
+      if (!isLive(a, t.language)) sendToReview(t);
+      audit(u, 'translation.reopened', 'translation', `${a.id}:${t.language}`, t.status === 'approved' ? 'Persian text changed: live text needs checking' : 'Persian text changed: back to review');
     }
-    a.correctedAt = ts;
+  }
+  const sendToReview = (t) => { t.status = 'awaiting_review'; delete t.reviewerId; delete t.reviewedAt; };
+  /** Saves a correction for a second person. `content` holds complete texts; readers see nothing yet. */
+  function propose(a, u, content, note, extra = {}) {
+    const { problem, changed, languages } = checkProposal(u, a, content, note);
+    if (problem) throw new ApiError(problem.status, problem.code, `Cannot propose: ${problem.code}`, problem.errors ? { errors: problem.errors } : undefined);
+    a.correctionProposals = a.correctionProposals || [];
+    db.counters.correction = (db.counters.correction || 0) + 1;
+    const c = { id: `cp-${db.counters.correction}`, status: 'open', proposedBy: u.id, proposedAt: now().toISOString(), note: note.trim(), languages, ...extra, content: clone(content) };
+    a.correctionProposals.push(c);
+    a.revision += 1; a.updatedAt = c.proposedAt;
+    audit(u, 'correction.propose', 'article', a.id, `Waiting for a second person. Changes: ${changed.join(', ')}`, c.note);
+    save(db);
+    return view(a, u);
   }
   function findArticle(id, user) {
     const a = db.articles.find((x) => x.id === id);
@@ -158,6 +179,8 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
     return a;
   }
 
+  /** What leaves the "server": the open (or sent back) correction without its content, and no confidential sources without access. */
+  const view = (a, u) => { const { correctionProposals: _proposals, ...rest } = redact(a, u); return { ...rest, pendingCorrection: proposalSummary(currentCorrection(a)) }; };
   /** Confidential sources leave the "server" only for editors, the chief editor and the author. */
   const redact = (a, u) => (canSeeConfidential(u, a) ? a : { ...a, sources: (a.sources || []).filter((x) => !x.confidential) });
 
@@ -168,6 +191,7 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
     kind: 'mock',
 
     // ---------- auth ----------
+    startSignIn: op(() => { throw notConnected('externalSignIn'); }),
     login: op(({ username, password } = {}) => {
       const errors = {};
       if (!username) errors.username = ['required'];
@@ -223,7 +247,7 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       const role = {
         id: body.id, name: Object.fromEntries(LANGS.map((l) => [l, String(body.name[l]).trim()])),
         description: Object.fromEntries(LANGS.map((l) => [l, String(body.description?.[l] ?? '').trim()]).filter(([, v]) => v)),
-        permissionCodes: orderCodes(body.permissionCodes), active: true,
+        permissionCodes: orderCodes(body.permissionCodes), requiresTwoFactor: input.requiresTwoFactor !== false, active: true,
         order: Math.max(0, ...db.roles.map((r) => r.order || 0)) + 1, revision: 1, createdAt: now().toISOString(),
       };
       db.roles.push(role);
@@ -241,7 +265,8 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       const codes = patch.permissionCodes !== undefined ? orderCodes(patch.permissionCodes) : null;
       const change = codes ? roleChange(role, codes, db.users) : { added: [], removed: [], users: 0 };
       const togglesActive = typeof patch.active === 'boolean' && patch.active !== role.active;
-      if ((change.added.length || change.removed.length || togglesActive) && checkReason(patch.reason)) errors.reason = checkReason(patch.reason);
+      const toggles2fa = typeof patch.requiresTwoFactor === 'boolean' && patch.requiresTwoFactor !== role.requiresTwoFactor;
+      if ((change.added.length || change.removed.length || togglesActive || toggles2fa) && checkReason(patch.reason)) errors.reason = checkReason(patch.reason);
       if (Object.keys(errors).length) throw validation(errors);
       if (togglesActive && !patch.active) {
         const err = checkRoleDeactivate(role, db.users);
@@ -256,6 +281,7 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
         audit(u, 'role.update', 'role', id, `Permissions changed for ${change.users} people. Added: ${change.added.join(', ') || 'none'}. Removed: ${change.removed.join(', ') || 'none'}`, reason, { added: change.added, removed: change.removed, users: change.users });
       }
       if (changed.some((c) => c === 'name' || c === 'description')) audit(u, 'role.update', 'role', id, 'Name or description changed', reason);
+      if (toggles2fa) { role.requiresTwoFactor = patch.requiresTwoFactor; changed.push('twoFactor'); audit(u, 'role.update', 'role', id, patch.requiresTwoFactor ? 'Two-factor sign-in is now required' : 'Two-factor sign-in is no longer required', reason); }
       if (togglesActive) { role.active = patch.active; changed.push('active'); audit(u, patch.active ? 'role.activate' : 'role.deactivate', 'role', id, patch.active ? 'Role can be chosen again' : 'Role deactivated (cannot be chosen)', reason); }
       if (changed.length) { role.revision += 1; save(db); }
       return { ...role, userCount: roleUsers(id, db.users).length };
@@ -279,8 +305,7 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       if (!u) throw notFound('User');
       return { ...u, sources: permissionSources(u, db.roles, db.grants, now()) };
     }),
-    /** Directory of names for bylines and audit display. Not in the contract as a separate call:
-     *  the real API embeds display names in responses. Emails are NOT included (sensitive). */
+    /** Directory of names for bylines and audit display. Emails are NOT included (sensitive). */
     listPeople: op(() => {
       requireUser();
       return db.users.map(({ id, displayName, roleId, reviewLanguages, active, status, permissions }) => ({ id, displayName, roleId, reviewLanguages, active, status, permissions }));
@@ -301,7 +326,7 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       };
       db.users.push(user);
       // The invitation email is NOT sent (flag emailNotifications); the summary must not claim otherwise.
-      audit(u, 'user.invite', 'user', id, `Invited ${user.email} as ${user.roleId}; no invitation email sent`, String(input.reason || '').trim() || undefined);
+      audit(u, 'user.invite', 'user', id, `Invited as ${user.roleId}; no invitation email sent`, String(input.reason || '').trim() || undefined);
       save(db);
       return user;
     }),
@@ -624,7 +649,7 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       const page = paginate(list, q);
       return { ...page, items: page.items.map(summarize) };
     }),
-    getArticle: op((id) => { const u = requireUser(); return redact(findArticle(id, u), u); }),
+    getArticle: op((id) => { const u = requireUser(); return view(findArticle(id, u), u); }),
     createArticle: op((input = {}) => {
       const u = requirePerm('article.create');
       const sectionIds = asList(input.sectionIds);
@@ -643,31 +668,29 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
         id, slug: `article-${id}`, status: 'draft', typeId, sectionIds, placeId: place?.id, place: place ? { placeId: place.id, name: place.name, lat: place.lat, lon: place.lon } : undefined,
         tags: [], authorId: u.id, bylineHidden: false, isBreaking: Boolean(input.isBreaking),
         translations: LANGS.map((l) => ({ language: l, isSource: l === 'fa', status: l === 'fa' ? 'draft' : 'not_started', headline: '', standfirst: '', keyPoints: ['', '', ''], bodyHtml: '', origin: 'human' })),
-        sources: [], images: [], corrections: [], deadline: input.deadline, createdAt: ts, createdBy: u.id, updatedAt: ts, revision: 1,
+        sources: [], images: [], corrections: [], correctionProposals: [], deadline: input.deadline, createdAt: ts, createdBy: u.id, updatedAt: ts, revision: 1,
       };
       db.articles.push(a);
-      db.versions.push({ id: `${id}-v1`, articleId: id, number: 1, createdAt: ts, createdBy: u.id, kind: 'created', summary: 'Created', snapshot: clone(a) });
+      db.versions.push({ id: `${id}-v1`, articleId: id, number: 1, createdAt: ts, createdBy: u.id, kind: 'created', summary: 'Created', snapshot: snapshotOf(a) });
       audit(u, 'article.create', 'article', id, 'Draft created');
       save(db);
-      return a;
+      return view(a, u);
     }),
     updateArticle: op((id, patch = {}, { revision } = {}) => {
       const u = requireUser();
       const a = findArticle(id, u);
       checkRevision(a, revision);
-      const keys = Object.keys(patch).filter((k) => patch[k] !== undefined && k !== 'correctionNote');
-      // Classification (categories, content type, location) is not story text: editors may change it at any status, no correction note.
+      const keys = Object.keys(patch).filter((k) => patch[k] !== undefined);
+      // Classification (categories, content type, location) is not story text: editors may change it at any status without a correction.
       const onlySections = keys.length > 0 && keys.every((k) => k === 'sectionIds' || k === 'typeId' || k === 'place');
-      // Breaking flag + ticker text are not story text: no correction note; whoever may edit the story may flag it.
+      // Breaking flag + ticker text are not story text: no correction; whoever may edit the story may flag it.
       const onlyBreaking = keys.length > 0 && keys.every((k) => k === 'isBreaking' || k === 'tickerLabel');
       // Moving / double-tagging a story is allowed at any status for editors ("without rewriting").
       const allowed = onlySections && can(u, 'article.edit.any') ? true : canEditArticle(u, a);
       if (!allowed) throw forbidden(onlySections ? 'article.edit.any' : 'article.edit');
-      const isCorrection = a.status === 'published' && !onlySections && !onlyBreaking;
-      if (isCorrection && !patch.correctionNote) {
-        throw new ApiError(409, 'correction_required', 'Published stories change only through a correction (correctionNote)');
+      if (a.status === 'published' && !onlySections && !onlyBreaking) {
+        throw new ApiError(409, 'correction_required', 'Published stories change only through a correction (proposeCorrection)');
       }
-      if (isCorrection) { const err = checkCorrectionNote(patch.correctionNote); if (err) throw validation({ correctionNote: [err] }); }
       const errors = {};
       const changed = [];
       if (patch.sectionIds !== undefined) {
@@ -719,39 +742,29 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       if (patch.sources !== undefined) {
         const list = Array.isArray(patch.sources) ? patch.sources : [];
         if (list.length > LIMITS.sources) errors.sources = ['val.sourcesMany'];
-        const bad = list.some((x) => x.url && !/^(https?:\/\/|mailto:)/i.test(x.url));
+        const bad = list.some((x) => x.url && !/^https?:\/\//i.test(x.url)); // web addresses only: a mailto: link would publish a person's address
         if (bad) errors.sources = ['val.sourceUrl'];
         if (!errors.sources) {
-          const next = list.map((x) => ({
-            // Labels are merged per language: the Persian editor sends only `fa` and must not wipe the en/de labels
-            // of the same source (send an empty string to clear one). A plain string means the Persian label.
-            id: x.id || `${a.id}-s${++db.counters.source}`,
-            label: { ...(a.sources.find((o) => x.id && o.id === x.id)?.label || {}), ...(typeof x.label === 'string' ? { fa: x.label } : (x.label || {})) },
-            ...(x.url ? { url: x.url } : {}), confidential: Boolean(x.confidential), ...(x.note ? { note: String(x.note).slice(0, 1000) } : {}),
-          }));
-          // Someone who may not see confidential sources can neither add, change nor (by omission) delete them.
-          if (!canSeeConfidential(u, a)) next.splice(0, next.length, ...next.filter((x) => !x.confidential), ...a.sources.filter((x) => x.confidential));
+          const next = mergeSources(a, list, { maySeeConfidential: canSeeConfidential(u, a), nextId: () => `${a.id}-s${++db.counters.source}` });
           const strip = (arr) => JSON.stringify(arr.map(({ id: _i, ...r }) => r));
           if (strip(next) !== strip(a.sources)) { a.sources = next; changed.push('sources'); }
-          else db.counters.source -= next.filter((x, i) => !list[i].id).length; // ids not used
         }
       }
       if (patch.images !== undefined) {
         const list = (Array.isArray(patch.images) ? patch.images : []).filter((im) => db.media.some((m) => m.id === im.mediaId));
-        const next = list.map((im, i) => ({ mediaId: im.mediaId, role: i === 0 && im.role !== 'inline' ? 'lead' : (im.role || 'inline') }));
+        const next = normImages(list);
         if (JSON.stringify(next) !== JSON.stringify(a.images)) { a.images = next; changed.push('images'); }
       }
       if (Object.keys(errors).length) throw validation(errors);
       if (changed.length) {
         a.revision += 1; a.updatedAt = now().toISOString();
         const isMove = changed.every((c) => c === 'sections' || c === 'type') && a.authorId !== u.id;
-        if (isCorrection) recordCorrection(a, u, patch.correctionNote);
         const moveAction = changed.includes('sections') ? 'article.moveSection' : 'article.changeType';
         audit(u, isMove ? moveAction : 'article.update', 'article', a.id, `Changed: ${changed.join(', ')}`, undefined, isMove ? { sectionIds: a.sectionIds, typeId: a.typeId } : undefined);
-        if (!isMove) versionAfterMetaChange(a, u, `Changed: ${changed.join(', ')}`, isCorrection ? { correctionNote: patch.correctionNote.trim() } : {});
+        if (!isMove) versionAfterMetaChange(a, u, `Changed: ${changed.join(', ')}`);
         save(db);
       }
-      return a;
+      return view(a, u);
     }),
     hardDeleteArticle: op((id, { reason } = {}) => {
       const u = requirePerm('article.delete.hard');
@@ -775,7 +788,7 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       a.revision += 1; a.updatedAt = ts;
       audit(u, 'breaking.confirm', 'article', a.id, 'Breaking item confirmed for the ticker');
       save(db);
-      return a;
+      return view(a, u);
     }),
     withdrawBreaking: op((id, { reason } = {}, { revision } = {}) => {
       const u = requireUser();
@@ -789,7 +802,7 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       a.revision += 1; a.updatedAt = ts;
       audit(u, 'breaking.withdraw', 'article', a.id, 'Removed from the breaking ticker', reason.trim());
       save(db);
-      return a;
+      return view(a, u);
     }),
     transitionArticle: op((id, req = {}, { revision } = {}) => {
       const u = requireUser();
@@ -798,7 +811,7 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       const mediaById = Object.fromEntries(db.media.map((m) => [m.id, m]));
       const problem = checkTransition(u, a, req, { now: now().getTime(), mediaById });
       if (problem) {
-        if (problem.status === 403) throw new ApiError(403, problem.code, problem.code === 'own_story' ? 'You cannot approve your own story' : `Not allowed: ${TRANSITIONS[req.action]?.perm}`);
+        if (problem.status === 403) throw new ApiError(403, problem.code, problem.code === 'own_story' ? 'You cannot approve your own story' : problem.code === 'not_native_reviewer' ? 'Only a native Persian reviewer can approve the story' : `Not allowed: ${TRANSITIONS[req.action]?.perm}`);
         throw new ApiError(problem.status, problem.code, `Cannot ${req.action} from ${a.status}`, problem.errors ? { errors: problem.errors } : undefined);
       }
       const ts = now().toISOString();
@@ -808,7 +821,7 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       let summary = '', reason;
       switch (req.action) {
         case 'submit': fa.status = 'awaiting_review'; summary = 'Submitted for review'; break;
-        case 'approve': fa.status = 'approved'; a.lastReview = undefined; a.approvedBy = u.id; a.approvedAt = ts; summary = 'Approved'; break;
+        case 'approve': fa.status = 'approved'; fa.reviewerId = u.id; fa.reviewedAt = ts; a.lastReview = undefined; a.approvedBy = u.id; a.approvedAt = ts; summary = 'Approved'; break;
         case 'send_back':
           if (['awaiting_review', 'approved'].includes(fa.status)) fa.status = 'draft';
           reason = req.comment.trim();
@@ -827,7 +840,11 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
           a.publishedLanguages = [...new Set([...(a.publishedLanguages ?? []), ...langs])]; a.lastPublishedAt = ts;
           summary = `Languages published (${langs.join(', ')})`; break;
         }
-        case 'unpublish': reason = req.reason.trim(); a.unpublishedAt = ts; a.unpublishReason = reason; a.unpublishedBy = u.id; summary = 'Unpublished'; break;
+        case 'unpublish': reason = req.reason.trim(); a.unpublishedAt = ts; a.unpublishReason = reason; a.unpublishedBy = u.id; summary = 'Unpublished';
+          // Nothing marked "needs checking" may go live again unchecked, and an open correction has lost its text.
+          for (const t of a.translations) if (t.sourceChangedAt && t.status === 'approved') sendToReview(t);
+          { const open = openCorrection(a); if (open) { Object.assign(open, { status: 'withdrawn', decidedBy: u.id, decidedAt: ts }); audit(u, 'correction.withdraw', 'article', a.id, 'Open correction closed: the story was unpublished'); } }
+          break;
         case 'restore': if (fa.status === 'approved') fa.status = 'draft'; summary = 'Restored to draft after unpublishing'; break;
         default: break;
       }
@@ -836,19 +853,16 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       const auditName = { send_back: 'sendBack', publish_languages: 'publishLanguages' }[req.action] || req.action;
       audit(u, `article.${auditName}`, 'article', a.id, summary, reason, { from, to: a.status });
       save(db);
-      return a;
+      return view(a, u);
     }),
     saveTranslation: op((id, lang, input = {}, { revision, autosave = false } = {}) => {
       const u = requirePerm('translation.edit');
       const a = findArticle(id, u);
       if (!LANGS.includes(lang)) throw notFound('Language');
       if (!canEditArticle(u, a)) throw forbidden('article.edit');
-      // Only text readers can see is a correction; a language not live yet is edited like a draft.
       if (a.status === 'published' && !a.publishedLanguages) a.publishedLanguages = approvedLanguages(a); // freeze before edits
-      const isCorrection = isLive(a, lang);
-      if (isCorrection && autosave) throw new ApiError(409, 'correction_required', 'No autosave on published stories: corrections are saved explicitly');
-      if (isCorrection && !input.correctionNote) throw new ApiError(409, 'correction_required', 'Published stories change only through a correction (correctionNote)');
-      if (isCorrection) { const err = checkCorrectionNote(input.correctionNote); if (err) throw validation({ correctionNote: [err] }); }
+      // Only text readers can see needs a correction; a language not live yet is edited like a draft.
+      if (isLive(a, lang)) throw new ApiError(409, 'correction_required', 'Text readers can see changes only through a correction (proposeCorrection)');
       checkRevision(a, revision);
       const t = a.translations.find((x) => x.language === lang);
       const before = clone(t);
@@ -878,22 +892,21 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       if (t.status === 'not_started') t.status = 'draft';
       const textChanged = ['headline', 'standfirst', 'keyPoints', 'bodyHtml'].some((k) => JSON.stringify(before[k]) !== JSON.stringify(t[k]))
         || labelsBefore !== JSON.stringify(a.sources.map((x) => x.label?.[lang] ?? ''));
-      // Changed approved text needs a new approval (no silent edits after sign-off). A correction is the exception:
-      // it goes live at once, with the public "corrected on" note.
+      // Changed approved text needs a new approval (no silent edits after sign-off).
       let reopened = false;
-      if (textChanged && !isCorrection && t.status === 'approved') {
+      if (textChanged && t.status === 'approved') {
         if (lang === 'fa' && ['approved', 'scheduled'].includes(a.status)) {
           t.status = 'awaiting_review'; a.status = 'in_review'; a.scheduledAt = undefined; reopened = true;
         } else t.status = 'draft';
       }
       t.updatedAt = now().toISOString(); t.updatedBy = u.id;
-      if (!textChanged && !isCorrection && autosave) { save(db); return { ...t, revision: a.revision }; }
+      if (!textChanged && autosave) { save(db); return { ...t, revision: a.revision }; }
       a.revision += 1; a.updatedAt = t.updatedAt;
-      if (isCorrection && textChanged) recordCorrection(a, u, input.correctionNote);
+      if (textChanged && lang === 'fa') sourceTextChanged(a, u);
       if (reopened) audit(u, 'article.reopened', 'article', a.id, 'Approved text changed: back to review');
       if (!autosave) {
         const summary = diffSummary(lang, before, t);
-        pushVersion(a, u, isCorrection ? 'correction' : 'edit', summary, isCorrection ? { correctionNote: input.correctionNote.trim() } : {});
+        pushVersion(a, u, 'edit', summary);
         audit(u, 'translation.save', 'translation', `${a.id}:${lang}`, summary);
       }
       save(db);
@@ -913,16 +926,79 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       const t = a.translations.find((x) => x.language === lang);
       const from = t.status;
       const ts = now().toISOString();
-      t.status = { request_review: 'awaiting_review', approve: 'approved', send_back: 'draft' }[req.action];
+      t.status = { request_review: 'awaiting_review', approve: 'approved', send_back: 'draft', confirm: 'approved' }[req.action];
       let reason;
-      if (req.action === 'approve') { t.reviewerId = u.id; t.reviewedAt = ts; t.lastReview = undefined; }
+      if (['approve', 'confirm'].includes(req.action)) { t.reviewerId = u.id; t.reviewedAt = ts; t.lastReview = undefined; t.sourceChangedAt = undefined; }
       if (req.action === 'send_back') { reason = req.comment.trim(); t.lastReview = { by: u.id, at: ts, text: reason }; t.reviewerId = undefined; t.reviewedAt = undefined; }
       a.revision += 1; a.updatedAt = ts;
-      const summary = `${lang}: ${from} -> ${t.status}`;
+      const summary = req.action === 'confirm' ? `${lang}: still right after the Persian change` : `${lang}: ${from} -> ${t.status}`;
       pushVersion(a, u, 'transition', summary);
       audit(u, `translation.${{ request_review: 'requestReview', send_back: 'sendBack' }[req.action] || req.action}`, 'translation', `${a.id}:${lang}`, summary, reason, { from, to: t.status });
       save(db);
       return { ...t, revision: a.revision };
+    }),
+    // ---------- corrections: one person writes, another one approves (v0.11.0) ----------
+    proposeCorrection: op((id, input = {}, { revision } = {}) => {
+      const u = requireUser();
+      const a = findArticle(id, u);
+      checkRevision(a, revision);
+      if (a.status === 'published' && !a.publishedLanguages) a.publishedLanguages = approvedLanguages(a);
+      const errors = {};
+      const texts = {}, sourceLabels = {};
+      for (const x of input.translations || []) {
+        if (!LANGS.includes(x.language)) throw notFound('Language');
+        const t = a.translations.find((y) => y.language === x.language);
+        const text = {
+          headline: String(x.headline ?? t.headline), standfirst: String(x.standfirst ?? t.standfirst),
+          keyPoints: x.keyPoints ? [0, 1, 2].map((i) => String(x.keyPoints[i] ?? '')) : [...t.keyPoints], bodyHtml: String(x.bodyHtml ?? t.bodyHtml).slice(0, 200000),
+        };
+        for (const [k, v] of Object.entries(text)) if (k !== 'bodyHtml' && [v].flat().some((y) => y.length > LIMITS[k === 'keyPoints' ? 'keyPoint' : k])) errors[k] = 'val.tooLong';
+        if (['headline', 'standfirst', 'keyPoints', 'bodyHtml'].some((k) => JSON.stringify(text[k]) !== JSON.stringify(t[k]))) texts[x.language] = text;
+        if (x.language !== 'fa' && x.sourceLabels && Object.keys(x.sourceLabels).length) sourceLabels[x.language] = Object.fromEntries(Object.entries(x.sourceLabels).map(([k, v]) => [k, String(v)]));
+      }
+      if (input.sources?.length > LIMITS.sources) errors.sources = 'val.sourcesMany';
+      else if (input.sources?.some((x) => x.url && !/^https?:\/\//i.test(x.url))) errors.sources = 'val.sourceUrl';
+      if (input.images?.some((im) => !db.media.some((m) => m.id === im.mediaId))) errors.images = 'val.images';
+      if (Object.keys(errors).length) throw validation(errors);
+      const content = { texts, sourceLabels, tags: input.tags, bylineHidden: input.bylineHidden, sources: input.sources, images: input.images, mayChangeConfidential: canSeeConfidential(u, a) };
+      return propose(a, u, content, input.note);
+    }),
+    /** The story as readers see it now, and as it would be with the correction. */
+    getCorrection: op((id, correctionId) => {
+      const u = requireUser();
+      const a = findArticle(id, u);
+      const c = (a.correctionProposals || []).find((x) => x.id === correctionId);
+      if (!c) throw notFound('Correction');
+      const part = (x) => { const r = redact(x, u); return { translations: r.translations.map(({ language, headline, standfirst, keyPoints, bodyHtml }) => ({ language, headline, standfirst, keyPoints, bodyHtml })), tags: r.tags, bylineHidden: r.bylineHidden, sources: r.sources, images: r.images }; };
+      const after = clone(a);
+      applyCorrection(after, c.content);
+      return { ...proposalSummary(c), before: part(a), after: part(after) };
+    }),
+    transitionCorrection: op((id, correctionId, req = {}, { revision } = {}) => {
+      const u = requireUser();
+      const a = findArticle(id, u);
+      checkRevision(a, revision);
+      const c = (a.correctionProposals || []).find((x) => x.id === correctionId);
+      if (!c) throw notFound('Correction');
+      const problem = checkCorrectionTransition(u, c, req);
+      if (problem) throw new ApiError(problem.status, problem.code, `Cannot ${req.action}: ${problem.code}`, problem.errors ? { errors: problem.errors } : undefined);
+      const ts = now().toISOString();
+      Object.assign(c, { decidedBy: u.id, decidedAt: ts, status: { approve: 'approved', send_back: 'sent_back', withdraw: 'withdrawn' }[req.action] });
+      a.revision += 1; a.updatedAt = ts;
+      if (req.action === 'approve') {
+        const changed = applyCorrection(a, c.content, { nextId: () => `${a.id}-s${++db.counters.source}` });
+        if (c.content.texts.fa) sourceTextChanged(a, u); // first mark English and German, then clear the ones corrected here
+        for (const l of Object.keys(c.content.texts)) Object.assign(a.translations.find((t) => t.language === l), { updatedAt: ts, updatedBy: c.proposedBy, reviewerId: u.id, reviewedAt: ts, sourceChangedAt: undefined });
+        a.corrections = [...(a.corrections || []), { at: ts, by: c.proposedBy, approvedBy: u.id, note: c.note }];
+        a.correctedAt = ts;
+        pushVersion(a, { id: c.proposedBy }, c.restoredFrom ? 'restore' : 'correction', `Correction: ${changed.join(', ')}`, { correctionNote: c.note, approvedBy: u.id, ...(c.restoredFrom ? { restoredFrom: c.restoredFrom } : {}) });
+        audit(u, 'correction.approve', 'article', a.id, 'Correction approved and published', c.note);
+      } else if (req.action === 'send_back') {
+        c.decisionComment = req.comment.trim();
+        audit(u, 'correction.sendBack', 'article', a.id, 'Correction sent back; readers keep the current text', c.decisionComment);
+      } else audit(u, 'correction.withdraw', 'article', a.id, 'Correction withdrawn by its author');
+      save(db);
+      return view(a, u);
     }),
     requestMachineTranslation: op(() => { requirePerm('translation.edit'); throw notConnected('aiTranslation'); }),
     listVersions: op((id) => {
@@ -942,29 +1018,36 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       if (!canEditArticle(u, a)) throw forbidden('article.edit');
       const v = db.versions.find((x) => x.articleId === a.id && x.id === versionId);
       if (!v) throw notFound('Version');
-      const isCorrection = a.status === 'published';
-      if (isCorrection) { const err = checkCorrectionNote(body.correctionNote); if (err) throw validation({ correctionNote: [err] }); }
       const snap = v.snapshot;
+      if (a.status === 'published') { // readers see this story: the restore waits for a second person
+        const texts = {};
+        for (const t of snap.translations) {
+          const cur = a.translations.find((x) => x.language === t.language);
+          const { headline, standfirst, keyPoints, bodyHtml } = t;
+          if (isLive(a, t.language) && ['headline', 'standfirst', 'keyPoints', 'bodyHtml'].some((k) => JSON.stringify(t[k]) !== JSON.stringify(cur[k]))) texts[t.language] = { headline, standfirst, keyPoints, bodyHtml };
+        }
+        return propose(a, u, { texts, sourceLabels: {}, tags: snap.tags || [], bylineHidden: snap.bylineHidden, sources: snap.sources, images: snap.images, mayChangeConfidential: canSeeConfidential(u, a) }, body.correctionNote, { restoredFrom: v.id });
+      }
       // Content only; status, workflow dates and history stay as they are (history is never rewritten).
       for (const t of a.translations) {
         const old = snap.translations.find((x) => x.language === t.language);
         if (!old) continue;
         const changed = ['headline', 'standfirst', 'keyPoints', 'bodyHtml'].some((k) => JSON.stringify(old[k]) !== JSON.stringify(t[k]));
         Object.assign(t, { headline: old.headline, standfirst: old.standfirst, keyPoints: clone(old.keyPoints), bodyHtml: old.bodyHtml });
-        if (changed && !isCorrection && t.status === 'approved') {
+        if (changed && t.status === 'approved') {
           if (t.language === 'fa' && ['approved', 'scheduled'].includes(a.status)) { t.status = 'awaiting_review'; a.status = 'in_review'; a.scheduledAt = undefined; }
           else t.status = 'draft';
         }
+        if (changed && t.language === 'fa') sourceTextChanged(a, u);
       }
       Object.assign(a, { typeId: snap.typeId || a.typeId, sectionIds: clone(snap.sectionIds), place: clone(snap.place), placeId: snap.placeId, bylineHidden: snap.bylineHidden,
         sources: clone(snap.sources), images: clone(snap.images) });
       const ts = now().toISOString();
       a.revision += 1; a.updatedAt = ts;
-      if (isCorrection) recordCorrection(a, u, body.correctionNote);
-      pushVersion(a, u, 'restore', `Restored version ${v.number}`, { restoredFrom: v.id, ...(isCorrection ? { correctionNote: body.correctionNote.trim() } : {}) });
-      audit(u, 'version.restore', 'article', a.id, `Restored version ${v.number}`, isCorrection ? body.correctionNote.trim() : undefined, { versionId: v.id });
+      pushVersion(a, u, 'restore', `Restored version ${v.number}`, { restoredFrom: v.id });
+      audit(u, 'version.restore', 'article', a.id, `Restored version ${v.number}`, undefined, { versionId: v.id });
       save(db);
-      return a;
+      return view(a, u);
     }),
 
     // ---------- media ----------

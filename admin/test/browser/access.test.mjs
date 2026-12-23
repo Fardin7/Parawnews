@@ -1,6 +1,6 @@
 // Browser tests for v0.10.0 (addendum v4): invite-only users, roles from the fixed permission list, direct grants with
 // reasons and expiry, effective permissions, the direct grants report, the demo journalist in the role switcher, the
-// Google sign-in button "Not connected yet". Run: npm run build && npm run test:browser
+// Microsoft sign-in button "Not connected yet". Run: npm run build && npm run test:browser
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadPlaywright, start, signIn } from './harness.mjs';
@@ -13,13 +13,13 @@ after(async () => { await env?.close(); });
 const go = async (page, route, sel = '#main h1') => { await page.goto(env.base + '#/dashboard'); await page.waitForSelector('#main h1'); await page.goto(env.base + route); await page.waitForSelector(sel); };
 const db = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('pn.admin.db.v1')));
 
-test('login: invite-only text, Google sign-in disabled and "Not connected yet", 2FA note', { skip }, async () => {
+test('login: invite-only text, Microsoft sign-in disabled and "Not connected yet", 2FA note', { skip }, async () => {
   const page = await env.page();
   await page.goto(env.base + '#/login');
   await page.waitForSelector('[data-form="login"]');
   const btn = page.locator('[data-nc="externalSignIn"] button');
   assert.equal(await btn.getAttribute('aria-disabled'), 'true');
-  assert.match(await btn.textContent(), /Google/);
+  assert.match(await btn.textContent(), /Microsoft/);
   assert.ok(await page.locator('[data-nc="externalSignIn"] .nc__badge').count());
   assert.ok(await page.locator('.login__invite').isVisible());
   assert.equal(await page.locator('[data-nc="twoFactorAuth"]').count(), 1);
@@ -104,7 +104,7 @@ test('roles: create from the fixed list (dangerous locked), edit shows "This cha
   await page.check('#role-dialog input[value="auditlog.view"]');
   await page.click('#role-dialog button[value="ok"]');
   await page.waitForSelector('#role-confirm[open]');
-  assert.match(await page.textContent('#role-confirm'), /3/);
+  assert.match(await page.textContent('#role-confirm'), /[3۳]/);
   await page.fill('#rc-reason', 'Reporters check corrections');
   await page.click('#role-confirm button[value="ok"]');
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('pn.admin.db.v1')).roles.find((r) => r.id === 'reporter').permissionCodes.includes('auditlog.view'));

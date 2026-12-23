@@ -16,6 +16,8 @@ import { breakingBox, breakingDialog, onFlagChange } from './article-breaking.js
 import { liveLanguages } from '../domain/workflow.js';
 import { normWidth, stepWidth, FIGURE_PRESETS } from '../domain/figure.js';
 import { writeRecovery, readRecovery, removeRecovery, stripConfidential } from '../editor/recovery.js';
+import { correctionNotice, reviewDialog } from './article-corrections.js';
+import { openCorrection as waitingCorrection } from '../domain/corrections.js';
 import { actionButtons, statusNotices, isCorrectionMode, workflowDialog, correctionDialog, versionDialog, historyList, openCorrection } from './article-workflow.js';
 
 export const title = () => t('placeholder.editor');
@@ -30,7 +32,9 @@ export async function render_(main, { id }) {
   const [article, media, versions] = await Promise.all([api.getArticle(id), api.listMedia({ pageSize: 100 }), api.listVersions(id)]);
   if (!main.isConnected) return undefined; // a newer route replaced the screen while data was loading
   const me = state.me;
-  const editable = canEditArticle(me, article); // published: editors/chief only, in correction mode
+  // Published: editors/chief only, as a correction that a second person approves. Read-only while one is waiting.
+  const waiting = waitingCorrection(article);
+  const editable = canEditArticle(me, article) && !waiting;
   const correction = editable && isCorrectionMode(me, article);
   const fa = article.translations.find((x) => x.language === 'fa');
   const mediaById = Object.fromEntries(media.items.map((m) => [m.id, m]));
@@ -58,7 +62,8 @@ export async function render_(main, { id }) {
     <div class="ed__main">
       <h1 class="vh" tabindex="-1">${t('placeholder.editor')}: ${fa.headline || t('new.title')}</h1>
       ${editable ? hint('editor', t('hint.editor.title'), t('hint.editor.body')) : ''}
-      ${!editable ? html`<p class="notice notice--info">${icon('lock')}<span>${t('ed.readOnly', { status: t(`status.${article.status}`) })}</span></p>` : ''}
+      ${!editable && !waiting ? html`<p class="notice notice--info">${icon('lock')}<span>${t('ed.readOnly', { status: t(`status.${article.status}`) })}</span></p>` : ''}
+      ${correctionNotice(me, article, { canContinue: correction })}
       ${statusNotices(me, article, editable)}
       ${article.lastReview && article.status === 'draft' ? html`<p class="notice notice--warn" dir="auto">${icon('edit')}<span>${t('ed.sentBack', { name: nameOf(person(article.lastReview.by)), text: article.lastReview.text })}</span></p>` : ''}
       <div id="ed-recovery"></div>
@@ -98,7 +103,7 @@ export async function render_(main, { id }) {
         <p>${nameOf(person(article.authorId))}</p>
         <label class="check"><input type="checkbox" data-meta="byline" ${article.bylineHidden ? html`checked` : ''} ${editable ? '' : html`disabled`}><span>${t('side.hideByline')}</span></label>
         <div class="field"><label class="field__label" for="ed-deadline">${t('side.deadline')}</label>
-          <input class="input" type="datetime-local" id="ed-deadline" data-meta="deadline" dir="ltr" value="${toLocalInput(article.deadline)}" ${editable ? '' : html`readonly`}></div>
+          <input class="input" type="datetime-local" id="ed-deadline" data-meta="deadline" dir="ltr" value="${toLocalInput(article.deadline)}" ${editable && !correction ? '' : html`readonly`}></div>
       </section>
       <section class="side-box" id="f-images" aria-labelledby="lead-h"><h2 id="lead-h">${t('side.lead')}</h2><div id="ed-lead"></div>
         ${editable ? html`<div class="side-actions"><button type="button" class="btn btn--secondary btn--sm" data-action="ed-pick-lead">${icon('image')}${t('side.leadPick')}</button>
@@ -118,7 +123,7 @@ export async function render_(main, { id }) {
       </section>
     </aside>
   </div>
-  ${linkDialog()}${mediaDialog()}${breakingDialog()}${workflowDialog()}${correctionDialog()}${versionDialog()}
+  ${linkDialog()}${mediaDialog()}${breakingDialog()}${workflowDialog()}${correctionDialog()}${versionDialog()}${reviewDialog()}
 </div>`);
 
   renderCoords(); renderLead(); renderConfidential();
@@ -395,21 +400,83 @@ function setStatus(text, kind = '') {
   el.dataset.kind = kind;
 }
 
-export async function save({ autosave = false, correctionNote } = {}) {
+/** Published story: what changed, split into classification (saved at once) and content (needs a second person). */
+function correctionParts(snap) {
+  const base = JSON.parse(ctx.baseline);
+  const pick = (keys) => Object.fromEntries(keys.filter((k) => JSON.stringify(snap.meta[k]) !== JSON.stringify(base.meta[k])).map((k) => [k, snap.meta[k]]));
+  const content = pick(['bylineHidden', 'sources', 'images']);
+  if (JSON.stringify(snap.text) !== JSON.stringify(base.text)) content.translations = [{ language: 'fa', ...snap.text }];
+  return { classification: pick(['typeId', 'sectionIds', 'place']), content };
+}
+/** "Save correction": asks for the public note only when readers would see a difference. */
+export async function saveCorrection() {
+  if (!ctx?.correction || ctx.saving) return;
+  if (!ctx.dirty) { announce(t('ed.noChanges')); return; }
+  if (Object.keys(correctionParts(collect()).content).length) openCorrection();
+  else await proposeCorrection();
+}
+export async function proposeCorrection(note) {
+  if (!ctx?.correction || ctx.saving) return false;
+  ctx.saving = true;
+  setStatus(t('ed.saving'));
+  const { classification, content } = correctionParts(collect());
+  try {
+    if (Object.keys(classification).length) {
+      const a = await api.updateArticle(ctx.id, classification, { revision: ctx.rev });
+      ctx.rev = a.revision;
+      const base = JSON.parse(ctx.baseline); // already saved: a failed proposal must not send it again
+      ctx.baseline = JSON.stringify({ ...base, meta: { ...base.meta, ...classification } });
+    }
+    const proposes = Object.keys(content).length > 0;
+    if (proposes) await api.proposeCorrection(ctx.id, { note, ...content }, { revision: ctx.rev });
+    ctx.dirty = false;
+    dropRecovery(ctx.id);
+    toast(proposes ? t('wf.done.correction') : t('corr.classificationSaved'), 'success');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    return true;
+  } catch (e) {
+    showSaveProblem(e);
+    return false;
+  } finally { if (ctx) ctx.saving = false; }
+}
+/** Puts the text of a correction that was sent back into the editor again. */
+export async function continueCorrection(correctionId) {
+  const c = ctx;
+  const { after } = await api.getCorrection(c.id, correctionId);
+  if (ctx !== c || !c.ed) return;
+  const fa = after.translations.find((x) => x.language === 'fa');
+  $('#ed-headline').value = fa.headline;
+  c.ed.load({ keyPoints: fa.keyPoints, bodyHtml: fa.bodyHtml, sources: after.sources.filter((s) => !s.confidential).map((s) => ({ label: s.label.fa || s.label.en || '', url: s.url })) });
+  c.meta.bylineHidden = Boolean(after.bylineHidden);
+  c.meta.leadId = after.images.find((i) => i.role === 'lead')?.mediaId || '';
+  const by = $('[data-meta="byline"]'); if (by) by.checked = c.meta.bylineHidden;
+  renderLead();
+  markDirty();
+  toast(t('corr.continued'), 'info');
+  $('#ed-headline').focus();
+}
+
+function showSaveProblem(e, autosave = false) {
+  const known = `err.${e.problem?.code}`;
+  if (e.status === 412) { ctx.stopped = true; setStatus(t('ed.conflict'), 'error'); announce(t('ed.conflict')); }
+  else if (e.status === 400 || e.status === 422) { showErrors(e.problem.errors || {}); setStatus(t('err.validation'), 'error'); }
+  else if (e.status === 409 && t(known) !== known) { setStatus(t(known), 'error'); if (!autosave) announce(t(known)); }
+  else { setStatus(t('ed.saveError'), 'error'); if (!autosave) announce(t('ed.saveError')); }
+}
+
+export async function save({ autosave = false } = {}) {
   if (!ctx || !ctx.editable) return false;
   if (ctx.saving) { if (!autosave) ctx.saveAgain = true; return false; } // a click during an autosave runs right after it
   if (!ctx.dirty) { if (!autosave) announce(t('ed.noChanges')); return true; }
-  // Published story: never autosaved; every save is a public correction with a note.
-  if (ctx.correction && !correctionNote) { if (!autosave) openCorrection(); return false; }
+  if (ctx.correction) { if (!autosave) await saveCorrection(); return false; } // published: never saved directly
   const before = ctx.article.status;
-  const note = correctionNote ? { correctionNote } : {};
   ctx.saving = true;
   setStatus(t('ed.saving'));
   const snap = collect();
   try {
-    const tr = await api.saveTranslation(ctx.id, 'fa', { ...snap.text, ...note }, { revision: ctx.rev, autosave });
+    const tr = await api.saveTranslation(ctx.id, 'fa', snap.text, { revision: ctx.rev, autosave });
     ctx.rev = tr.revision;
-    const a = await api.updateArticle(ctx.id, { ...snap.meta, ...note }, { revision: ctx.rev });
+    const a = await api.updateArticle(ctx.id, snap.meta, { revision: ctx.rev });
     ctx.rev = a.revision;
     ctx.article = a;
     ctx.baseline = JSON.stringify(snap);
@@ -418,16 +485,14 @@ export async function save({ autosave = false, correctionNote } = {}) {
     setStatus(ctx.dirty ? t('ed.unsaved') : null, ctx.dirty ? '' : 'ok');
     if (!autosave) announce(t('ed.saved', { time: fmtDateTime(a.updatedAt) }));
     refreshHistory();
-    if (a.status !== before && !correctionNote) { // approved text changed -> back to review (server rule)
+    if (a.status !== before) { // approved text changed -> back to review (server rule)
       toast(t('wf.reopened'), 'info');
       if (autosave) refreshBar(a); // don't interrupt typing with a full re-render
       else window.dispatchEvent(new HashChangeEvent('hashchange'));
     }
     return true;
   } catch (e) {
-    if (e.status === 412) { ctx.stopped = true; setStatus(t('ed.conflict'), 'error'); announce(t('ed.conflict')); }
-    else if (e.status === 400 || e.status === 422) { showErrors(e.problem.errors || {}); setStatus(t('err.validation'), 'error'); }
-    else { setStatus(t('ed.saveError'), 'error'); if (!autosave) announce(t('ed.saveError')); }
+    showSaveProblem(e, autosave);
     return false;
   } finally {
     if (ctx) {
@@ -500,8 +565,9 @@ export async function submitForReview() {
     toast(t('ed.submitted'), 'success');
     location.hash = '#/dashboard';
   } catch (e) {
+    const key = `err.${e.problem?.code}`;
     if (e.problem?.errors) showErrors(e.problem.errors);
-    else toast(t(`err.${e.problem?.code}`) || t('err.generic'), 'info');
+    else toast(t(key) === key ? t('err.generic') : t(key), 'info');
   }
 }
 

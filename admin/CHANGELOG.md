@@ -2,6 +2,43 @@
 
 Every decision, newest first, with the reason. Details of the architecture: [ADR 0001](docs/adr/0001-structure-contract-flags.md).
 
+## v0.11.0 – 2026-12-23: corrections need a second person, connection to the Admin API
+
+### Changed rules (Fardin's answers, 2026-12-23)
+- **A correction of a published story waits for a second person** ([ADR 0008](docs/adr/0008-corrections-second-person.md)). One person
+  writes it with a public note; any other editor or the chief editor compares before and after, then approves it or sends it back. Readers keep
+  the old text until then, and the story is read-only meanwhile. The author can withdraw it. No exception for the chief editor.
+  The Editor role gains `correction.approve`. *Why:* with a chief-only rule nobody could approve the chief's own corrections.
+- **Changed Persian text reopens English and German.** Approved languages that are not public yet go back to review. Public ones stay
+  public, are marked "needs checking", and a native reviewer confirms or corrects them.
+- **Persian text is approved only by someone with Persian as a review language**, like the other two languages.
+- Each role says whether it needs two-factor sign-in (stored, shown in the Roles tab; enforced by the Admin API).
+
+### Connection to the Admin API (`backend/`)
+- `npm run build:api` builds the panel for the real API into `dist-api/` (not committed). The build only fills in the address; no screen
+  is different. `dist/` stays the demo with the mock.
+- The list of operations is generated from `contracts/openapi.yaml` (`npm run client`); `http-adapter.js` only sends requests. *Why:* the
+  hand-written adapter had already missed operations. A test fails when the generated file is older than the contract.
+- Login: with the API on this computer an email form for sample accounts, otherwise the button "Sign in with Microsoft" (chosen on 2026-12-23; the disabled button of the demo changed from Google to Microsoft too). A refused
+  sign-in is explained.
+- Images in story text must have a path of the media library, no other address, as on the server.
+
+- The panel tells the server at least every five minutes that somebody is working, because the server now ends unused sessions after 40 minutes.
+
+### Fixed
+- Leaving the language screen while it was still loading caused an error in the background.
+- When the server cannot be reached at the start, the login page says so instead of staying empty.
+- The mock no longer writes an invited person's address into the audit log.
+
+### Contract 0.11.0
+- New: `startSignIn`, `listPeople` (without addresses), `proposeCorrection`, `getCorrection`, `transitionCorrection`, `requiresTwoFactor`
+  on roles, `pendingCorrection` and `needsCheck` on stories. A published story can no longer be changed with `saveTranslation`.
+- Browser data moves from schema 4 to 5; demo work is kept.
+
+### Tests
+168 unit and 52 browser tests pass. Four browser tests run the panel against the real Admin API. The accessibility check
+finds nothing on any screen or dialog (Persian and English, 360 and 1366 px).
+
 ## Contract 0.10.1 – 2026-12-23 (no change to the panel)
 
 - `contracts/openapi.yaml` was invalid YAML since v0.10.0 (two wrongly indented lines); fixed, together with texts that still

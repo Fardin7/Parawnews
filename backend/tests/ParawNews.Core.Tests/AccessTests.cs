@@ -18,7 +18,8 @@ public class AccessTests
         await room.Grant(Newsroom.Reporter, Permissions.MediaManage);
         Assert.True((await room.As(Newsroom.Reporter)).Can(Permissions.MediaManage));
         Assert.False((await room.As(Newsroom.OtherReporter)).Can(Permissions.MediaManage));
-        var mine = (await room.Ask<AccessService, MyPermissions?>(s => s.GetMyPermissionsAsync(Newsroom.Reporter)))!;
+        var me = await room.As(Newsroom.Reporter);
+        var mine = await room.Ask<AccessService, MyPermissions>(s => s.GetMyPermissionsAsync(me));
         Assert.False(mine.Sources.Single(s => s.Code == Permissions.MediaManage).FromRole);
         Assert.DoesNotContain(Permissions.MediaManage, mine.RolePermissions);
     }
@@ -121,8 +122,8 @@ public class AccessTests
     {
         using var room = await Newsroom.OpenAsync();
         var admin = await room.As(Newsroom.Admin);
-        Task<User> Invite(string email, string role = "reporter") => room.Ask<AccountService, User>(s => s.InviteAsync(admin, new(new("نام", "Name"), email, role)));
-        var user = await Invite("  New.Person@Example.org ");
+        Task<AccountView> Invite(string email, string role = "reporter") => room.Ask<AccountService, AccountView>(s => s.InviteAsync(admin, new(new("نام", "Name"), email, role)));
+        var user = (await Invite("  New.Person@Example.org ")).User;
         Assert.Equal((UserStatus.Invited, "new.person@example.org"), (user.Status, user.Email));
         Assert.Null(await room.Ask<AccessService, Actor?>(s => s.FindActorAsync(user.Id)));
         await Expect.Refused("validation", () => Invite("NEW.person@example.org"), "email", "val.user.emailTaken");
@@ -139,7 +140,7 @@ public class AccessTests
         Task Change(Actor by, Guid who, UpdateUser patch) => room.Do<AccountService>(s => s.UpdateAsync(by, who, patch));
         await Expect.Refused("self_lockout", () => Change(admin, Newsroom.Admin, new(Active: false, Reason: Reason)));
         await Expect.Refused("self_lockout", () => Change(admin, Newsroom.Admin, new(RoleId: "editor", Reason: Reason)));
-        var second = await room.Ask<AccountService, User>(s => s.InviteAsync(admin, new(new("نام", "Name"), "second@example.org", "admin")));
+        var second = (await room.Ask<AccountService, AccountView>(s => s.InviteAsync(admin, new(new("نام", "Name"), "second@example.org", "admin")))).User;
         // Somebody else with the right to do it: the invited administrator does not count as a replacement.
         var other = admin with { UserId = Guid.NewGuid() };
         await Expect.Refused("last_admin", () => Change(other, Newsroom.Admin, new(Active: false, Reason: Reason)));

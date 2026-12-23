@@ -27,6 +27,8 @@ public sealed class Article
     public List<Source> Sources { get; set; } = [];
     public List<ArticleImage> Images { get; set; } = [];
     public List<ArticleCorrection> Corrections { get; set; } = [];
+    /// <summary>Corrections written for approval. Readers see none of it until somebody else approves.</summary>
+    public List<CorrectionProposal> CorrectionProposals { get; set; } = [];
     public bool IsBreaking { get; set; }
     public BreakingInfo Breaking { get; set; } = new();
     public ReviewComment LastReview { get; set; } = new();
@@ -50,6 +52,9 @@ public sealed class Article
     public int Revision { get; set; } = 1;
 
     public ArticleTranslation Translation(Language language) => Translations.Single(t => t.Language == language);
+
+    /// <summary>The one correction that waits for a decision. There is never more than one.</summary>
+    public CorrectionProposal? OpenCorrection => CorrectionProposals.SingleOrDefault(p => p.Status == CorrectionStatus.Open);
 
     public IReadOnlyList<string> SectionIds => [.. Sections.OrderBy(s => s.Position).Select(s => s.SectionId)];
 }
@@ -76,6 +81,8 @@ public sealed class ArticleTranslation
     public TranslationOrigin Origin { get; set; }
     public Guid? ReviewerId { get; set; }
     public DateTimeOffset? ReviewedAt { get; set; }
+    /// <summary>The Persian text changed after this text was approved. Cleared when a native reviewer approves or confirms it.</summary>
+    public DateTimeOffset? SourceChangedAt { get; set; }
     public ReviewComment LastReview { get; set; } = new();
     public DateTimeOffset? UpdatedAt { get; set; }
     public Guid? UpdatedById { get; set; }
@@ -125,14 +132,37 @@ public sealed class ArticleImage
     public ImageRole Role { get; set; }
 }
 
-/// <summary>A public "corrected on" entry.</summary>
+/// <summary>A public "corrected on" entry. The date is the approval, when readers got the new text.</summary>
 public sealed class ArticleCorrection
 {
     public Guid Id { get; set; }
     public Guid ArticleId { get; set; }
     public DateTimeOffset At { get; set; }
     public Guid ById { get; set; }
+    public Guid ApprovedById { get; set; }
     public string Note { get; set; } = "";
+}
+
+public enum CorrectionStatus { Open, Approved, SentBack, Withdrawn }
+
+/// <summary>A correction of a published story, written by one person and decided by another.</summary>
+public sealed class CorrectionProposal
+{
+    public Guid Id { get; set; }
+    public Guid ArticleId { get; set; }
+    public CorrectionStatus Status { get; set; }
+    public Guid ProposedById { get; set; }
+    public DateTimeOffset ProposedAt { get; set; }
+    /// <summary>The public note readers see once the correction is approved.</summary>
+    public string Note { get; set; } = "";
+    /// <summary>Whose text changes; decides which review languages the approver needs. Persian when only details change.</summary>
+    public List<Language> Languages { get; set; } = [];
+    /// <summary>CorrectionContent as JSON. May contain confidential sources: read it only through CorrectionService.</summary>
+    public string ContentJson { get; set; } = "";
+    public Guid? RestoredFromId { get; set; }
+    public Guid? DecidedById { get; set; }
+    public DateTimeOffset? DecidedAt { get; set; }
+    public string? DecisionComment { get; set; }
 }
 
 public enum VersionKind { Created, Edit, Transition, Correction, Restore, Translation }
@@ -145,6 +175,8 @@ public sealed class ArticleVersion
     public int Number { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public Guid CreatedById { get; set; }
+    /// <summary>Corrections only: the second person.</summary>
+    public Guid? ApprovedById { get; set; }
     public VersionKind Kind { get; set; }
     public string Summary { get; set; } = "";
     public string? CorrectionNote { get; set; }

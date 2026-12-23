@@ -25,16 +25,14 @@ public sealed record UpdateArticle
     public bool? IsBreaking { get; init; }
     public LocalizedPatch? TickerLabel { get; init; }
     public Optional<DateTimeOffset?> Deadline { get; init; }
-    public string? CorrectionNote { get; init; }
-
     private bool ChangesClassification => TypeId is not null || SectionIds is not null || PlaceId.IsSet;
     private bool ChangesBreaking => IsBreaking is not null || TickerLabel is not null;
     private bool ChangesContent => Tags is not null || IsBylineHidden is not null || Sources is not null || Images is not null || Deadline.IsSet;
 
-    /// <summary>Only type, category or location: not story text, so no correction note.</summary>
+    /// <summary>Only type, category or location: not story text, so no correction.</summary>
     public bool IsClassificationOnly => ChangesClassification && !ChangesBreaking && !ChangesContent;
-    /// <summary>On a published story these need a public correction note.</summary>
-    public bool NeedsCorrectionNote => ChangesContent;
+    /// <summary>On a published story these change only through a correction (CorrectionService).</summary>
+    public bool NeedsCorrection => ChangesContent;
 }
 
 public sealed record SaveTranslation
@@ -46,7 +44,6 @@ public sealed record SaveTranslation
     public TranslationOrigin? Origin { get; init; }
     /// <summary>English and German only: source id -> label in this language.</summary>
     public IReadOnlyDictionary<Guid, string>? SourceLabels { get; init; }
-    public string? CorrectionNote { get; init; }
 }
 
 public sealed record ArticleQuery
@@ -61,8 +58,8 @@ public sealed record ArticleQuery
     public Guid? AuthorId { get; init; }
     public bool? IsBreaking { get; init; }
     public bool OnlyOverdue { get; init; }
-    /// <summary>Only what waits for the asking person's review.</summary>
-    public bool OnlyMyReviews { get; init; }
+    /// <summary>Only what waits for this person's review.</summary>
+    public Actor? ReviewableBy { get; init; }
     public DateTimeOffset? From { get; init; }
     public DateTimeOffset? To { get; init; }
     public string? Search { get; init; }
@@ -105,7 +102,7 @@ public sealed class ArticleService(
         if (query.Language is { } language)
             list = list.Where(a => query.LanguageStatus is { } wanted ? a.Translation(language).Status == wanted : a.Translation(language).Status != TranslationStatus.NotStarted);
         if (query.OnlyOverdue) list = list.Where(a => ArticleRules.IsOverdue(a, now));
-        if (query.OnlyMyReviews) list = list.Where(a => ArticleRules.NeedsReviewBy(actor, a));
+        if (query.ReviewableBy is { } reviewer) list = list.Where(a => ArticleRules.NeedsReviewBy(reviewer, a));
         if (TextRules.NormalizeForSearch(query.Search) is { Length: > 0 } text)
             list = list.Where(a => a.Translations.Any(t => TextRules.NormalizeForSearch($"{t.Headline} {t.Standfirst}").Contains(text, StringComparison.Ordinal)));
 
@@ -119,10 +116,7 @@ public sealed class ArticleService(
             ArticleSort.ScheduledAt => list.OrderBy(a => a.ScheduledAt ?? never),
             _ => list.OrderByDescending(a => a.UpdatedAt),
         };
-        var all = list.ToList();
-        var size = Math.Clamp(query.PageSize, 1, 100);
-        var page = Math.Max(1, query.Page);
-        return new([.. all.Skip((page - 1) * size).Take(size)], page, size, all.Count);
+        return PagedResult<Article>.Of([.. list], query.Page, query.PageSize);
     }
 
     // ---------------------------------------------------------------- creating
@@ -175,8 +169,7 @@ public sealed class ArticleService(
         var article = await OpenAsync(actor, id, ct);
         if (!(patch.IsClassificationOnly ? ArticleRules.CanClassify(actor, article) : ArticleRules.CanEdit(actor, article))) throw new DomainException(Violation.Forbidden());
         Guard.Revision(article.Revision, expectedRevision);
-        var isCorrection = article.Status == ArticleStatus.Published && patch.NeedsCorrectionNote;
-        if (isCorrection) ArticleHistory.RequireNote(patch.CorrectionNote);
+        if (article.Status == ArticleStatus.Published && patch.NeedsCorrection) throw new DomainException(Violation.Conflict("correction_required"));
 
         var errors = await CheckPatchAsync(article, patch, ct);
         errors.ToViolation().ThrowIfRefused();
@@ -184,21 +177,20 @@ public sealed class ArticleService(
         if (patch.TickerLabel is not null && !(patch.IsBreaking ?? article.IsBreaking)) throw new DomainException(Violation.Conflict("not_breaking"));
 
         var classified = ApplyClassification(article, patch);
-        var changed = ApplyDetails(actor, article, patch);
+        var changed = ApplyDetails(article, patch, ArticleRules.CanSeeConfidentialSources(actor, article));
         ApplyBreaking(actor, article, patch, changed);
         if (classified.Count == 0 && changed.Count == 0) return await GetAsync(actor, id, ct);
 
         history.Touch(article);
         string[] all = [.. classified, .. changed];
         var summary = $"Changed: {string.Join(", ", all)}";
-        if (isCorrection && changed.Count > 0) history.AddCorrection(actor, article, patch.CorrectionNote!);
         audit.Write(actor, changed.Count == 0 ? "article.classify" : "article.update", "article", id.ToString(), summary);
-        await history.AddVersionAsync(actor, article, isCorrection ? VersionKind.Correction : VersionKind.Edit, summary, isCorrection ? patch.CorrectionNote : null, ct: ct);
+        await history.AddVersionAsync(actor, article, VersionKind.Edit, summary, ct: ct);
         await unit.SaveChangesAsync(ct);
         return await GetAsync(actor, id, ct);
     }
 
-    private async Task<FieldErrors> CheckPatchAsync(Article article, UpdateArticle patch, CancellationToken ct)
+    internal async Task<FieldErrors> CheckPatchAsync(Article article, UpdateArticle patch, CancellationToken ct)
     {
         var errors = new FieldErrors();
         if (patch.SectionIds is not null && !AreValidSections(patch.SectionIds, await sections.ListAsync(ct), article.SectionIds)) errors["sectionIds"] = "val.sections";
@@ -236,7 +228,7 @@ public sealed class ArticleService(
         return changed;
     }
 
-    private static List<string> ApplyDetails(Actor actor, Article article, UpdateArticle patch)
+    internal static List<string> ApplyDetails(Article article, UpdateArticle patch, bool maySeeConfidential)
     {
         var changed = new List<string>();
         if (patch.Tags is not null)
@@ -246,7 +238,7 @@ public sealed class ArticleService(
         }
         if (patch.IsBylineHidden is { } hidden && hidden != article.IsBylineHidden) { article.IsBylineHidden = hidden; changed.Add("byline"); }
         if (patch.Deadline.IsSet && patch.Deadline.Value?.ToUniversalTime() != article.Deadline) { article.Deadline = patch.Deadline.Value?.ToUniversalTime(); changed.Add("deadline"); }
-        if (patch.Sources is not null && ReplaceSources(article, patch.Sources, ArticleRules.CanSeeConfidentialSources(actor, article))) changed.Add("sources");
+        if (patch.Sources is not null && ReplaceSources(article, patch.Sources, maySeeConfidential)) changed.Add("sources");
         if (patch.Images is not null && ReplaceImages(article, [.. patch.Images.Select((x, i) => new ImageSnapshot(x.MediaId, i == 0 && x.Role != ImageRole.Inline ? ImageRole.Lead : ImageRole.Inline))])) changed.Add("images");
         return changed;
     }
@@ -284,23 +276,18 @@ public sealed class ArticleService(
 
     /// <summary>
     /// Autosave writes no version. Changing approved text needs a new approval; a live language changes only through a
-    /// correction with a public note.
+    /// correction that a second person approves (CorrectionService).
     /// </summary>
     public async Task<Article> SaveTranslationAsync(Actor actor, Guid id, Language language, SaveTranslation input, bool autosave = false, int? expectedRevision = null, CancellationToken ct = default)
     {
         var article = await OpenAsync(actor, id, ct);
         if (!actor.Can(Permissions.TranslationEdit) || !ArticleRules.CanEdit(actor, article)) throw new DomainException(Violation.Forbidden());
-        var isLive = ArticleRules.IsLive(article, language);
-        if (isLive && autosave) throw new DomainException(Violation.Conflict("correction_required"));
-        if (isLive) ArticleHistory.RequireNote(input.CorrectionNote);
+        if (ArticleRules.IsLive(article, language)) throw new DomainException(Violation.Conflict("correction_required"));
         Guard.Revision(article.Revision, expectedRevision);
 
         var t = article.Translation(language);
         var before = TextSnapshot.Of(t);
-        var after = new TextSnapshot(
-            input.Headline ?? before.Headline, input.Standfirst ?? before.Standfirst,
-            input.KeyPoints is null ? before.KeyPoints : [.. Enumerable.Range(0, 3).Select(i => input.KeyPoints.ElementAtOrDefault(i) ?? "")],
-            input.BodyHtml is null ? before.BodyHtml : sanitizer.Sanitize(input.BodyHtml));
+        var after = Merge(before, input);
         CheckLimits(after, input).ToViolation().ThrowIfRefused();
 
         var labelsChanged = language != Languages.Source && ApplySourceLabels(article, language, input.SourceLabels);
@@ -313,22 +300,27 @@ public sealed class ArticleService(
         if (t.Status == TranslationStatus.NotStarted) t.Status = TranslationStatus.Draft;
         t.UpdatedAt = clock.GetUtcNow();
         t.UpdatedById = actor.UserId;
-        if (isLive) RequireCompleteText(t);
-        else if (textChanged || labelsChanged) ReopenApproval(actor, article, t);
+        if (textChanged || labelsChanged) ReopenApproval(actor, article, t);
+        if (textChanged && language == Languages.Source) SourceTextChanged(actor, article);
         history.Touch(article);
 
         var summary = ArticleRules.DescribeChange(language, before, after) + (labelsChanged ? "; source names" : "");
-        if (isLive) history.AddCorrection(actor, article, input.CorrectionNote!);
         if (!autosave)
         {
-            await history.AddVersionAsync(actor, article, isLive ? VersionKind.Correction : VersionKind.Edit, summary, isLive ? input.CorrectionNote : null, ct: ct);
+            await history.AddVersionAsync(actor, article, VersionKind.Edit, summary, ct: ct);
             audit.Write(actor, "translation.save", "translation", $"{id}:{language.Code()}", summary);
         }
         await unit.SaveChangesAsync(ct);
         return await GetAsync(actor, id, ct);
     }
 
-    private static FieldErrors CheckLimits(TextSnapshot text, SaveTranslation input)
+    /// <summary>What is not sent stays as it is. All new HTML goes through the sanitiser here.</summary>
+    internal TextSnapshot Merge(TextSnapshot before, SaveTranslation input) => new(
+        input.Headline ?? before.Headline, input.Standfirst ?? before.Standfirst,
+        input.KeyPoints is null ? before.KeyPoints : [.. Enumerable.Range(0, 3).Select(i => input.KeyPoints.ElementAtOrDefault(i) ?? "")],
+        input.BodyHtml is null ? before.BodyHtml : sanitizer.Sanitize(input.BodyHtml));
+
+    internal static FieldErrors CheckLimits(TextSnapshot text, SaveTranslation input)
     {
         var errors = new FieldErrors();
         if (text.Headline.Length > ArticleRules.HeadlineMax) errors["headline"] = "val.tooLong";
@@ -339,7 +331,7 @@ public sealed class ArticleService(
         return errors;
     }
 
-    private static bool ApplySourceLabels(Article article, Language language, IReadOnlyDictionary<Guid, string>? labels)
+    internal static bool ApplySourceLabels(Article article, Language language, IReadOnlyDictionary<Guid, string>? labels)
     {
         var changed = false;
         foreach (var source in article.Sources.Where(s => !s.IsConfidential)) // confidential ones are never translated
@@ -368,6 +360,27 @@ public sealed class ArticleService(
         article.ApprovedAt = null;
         article.ApprovedById = null;
         audit.Write(actor, "article.reopened", "article", article.Id.ToString(), "Approved text changed: back to review");
+    }
+
+    /// <summary>
+    /// English and German were approved against the old Persian text. Not live yet: they go back to review. Live: readers
+    /// keep them, but they are marked until a native reviewer confirms or corrects them.
+    /// </summary>
+    internal void SourceTextChanged(Actor actor, Article article)
+    {
+        foreach (var t in article.Translations.Where(t => t.Language != Languages.Source && t.Status == TranslationStatus.Approved))
+        {
+            t.SourceChangedAt = clock.GetUtcNow();
+            if (!ArticleRules.IsLive(article, t.Language)) SendToReview(t);
+            audit.Write(actor, "translation.reopened", "translation", $"{article.Id}:{t.Language.Code()}",
+                t.Status == TranslationStatus.Approved ? "Persian text changed: live text needs checking" : "Persian text changed: back to review");
+        }
+    }
+
+    internal static void SendToReview(ArticleTranslation t)
+    {
+        t.Status = TranslationStatus.AwaitingReview;
+        (t.ReviewerId, t.ReviewedAt) = (null, null);
     }
 
     /// <summary>A correction must not leave readers with an empty headline, key point or body.</summary>
