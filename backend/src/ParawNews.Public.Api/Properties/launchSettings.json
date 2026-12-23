@@ -4,6 +4,11 @@
       "commandName": "Project",
       "applicationUrl": "http://localhost:5090",
       "environmentVariables": { "ASPNETCORE_ENVIRONMENT": "Development" }
+    },
+    "shared": {
+      "commandName": "Project",
+      "applicationUrl": "http://localhost:5090",
+      "environmentVariables": { "ASPNETCORE_ENVIRONMENT": "Development", "Database__File": "../../.data/parawnews.db" }
     }
   }
 }

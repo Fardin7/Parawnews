@@ -114,8 +114,8 @@ test('a published story is corrected with a public note and a second person; no 
   assert.equal((await dbArticle(page, 'c1')).revision, before.revision, 'nothing saved without a note');
   await page.click('[data-action="ed-correct"]');
   await ok(page, 'corr-dialog');
-  assert.equal(await page.isVisible('#corr-err'), true, 'note required');
-  await page.fill('#corr-note', 'عنوان با نام دقیق محله اصلاح شد.');
+  assert.equal(await page.isVisible('#corr-note-fa-err'), true, 'note required');
+  await page.fill('#corr-note-fa', 'عنوان با نام دقیق محله اصلاح شد.');
   await ok(page, 'corr-dialog');
   await page.waitForFunction((n) => JSON.parse(localStorage.getItem('pn.admin.db.v1')).articles.find((a) => a.id === 'c1').correctionProposals?.length > n, 0);
   let a = await dbArticle(page, 'c1');
@@ -145,7 +145,7 @@ test('a published story is corrected with a public note and a second person; no 
   await page.click('[data-action="corr-continue"]');
   await page.waitForFunction(() => document.querySelector('#ed-headline').value.endsWith('(اصلاح)'));
   await page.click('[data-action="ed-correct"]');
-  await page.fill('#corr-note', 'عنوان با نام دقیق محله اصلاح شد.');
+  await page.fill('#corr-note-fa', 'عنوان با نام دقیق محله اصلاح شد.');
   await ok(page, 'corr-dialog');
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('pn.admin.db.v1')).articles.find((x) => x.id === 'c1').correctionProposals.length === 2);
   await switchUser(page, MARIA);
@@ -163,7 +163,7 @@ test('a published story is corrected with a public note and a second person; no 
   await page.click('[data-tr="confirm"]');
   await page.waitForFunction(() => !JSON.parse(localStorage.getItem('pn.admin.db.v1')).articles.find((x) => x.id === 'c1').translations.find((x) => x.language === 'en').sourceChangedAt);
   assert.equal(a.status, 'published');
-  assert.equal(a.corrections.at(-1).note, 'عنوان با نام دقیق محله اصلاح شد.');
+  assert.equal(a.corrections.at(-1).notes.fa, 'عنوان با نام دقیق محله اصلاح شد.');
   assert.ok(a.correctedAt);
   assert.deepEqual(page.errors, []);
   await page.context().close();

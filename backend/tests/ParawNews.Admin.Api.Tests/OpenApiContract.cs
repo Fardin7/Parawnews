@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
 
-namespace ParawNews.Admin.Api.Tests;
+namespace ParawNews.ContractTesting;
 
 internal sealed record Operation(string Id, string Method, string Path, bool IsAnonymous, string[] Permissions, JsonObject Definition);
 
@@ -14,20 +14,24 @@ internal static class OpenApiContract
 {
     private static readonly JsonObject Document = Load();
 
-    /// <summary>What the Admin API must implement. The "publishing" operations belong to the Public API.</summary>
-    public static readonly IReadOnlyList<Operation> Operations =
+    /// <summary>What the Admin API must implement.</summary>
+    public static readonly IReadOnlyList<Operation> Operations = Read(isPublic: false);
+    /// <summary>What the Public API must implement: the "publishing" operations.</summary>
+    public static readonly IReadOnlyList<Operation> PublicOperations = Read(isPublic: true);
+
+    private static List<Operation> Read(bool isPublic) =>
     [
         .. from path in Document["paths"]!.AsObject()
            from method in path.Value!.AsObject()
            where method.Key != "parameters"
            let o = method.Value!.AsObject()
-           where !o["tags"]!.AsArray().Any(t => (string?)t == "publishing")
+           where o["tags"]!.AsArray().Any(t => (string?)t == "publishing") == isPublic
            select new Operation((string)o["operationId"]!, method.Key.ToUpperInvariant(), path.Key, o["security"] is JsonArray { Count: 0 },
                ((string?)o["x-permission"] ?? "").Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries), o),
     ];
 
     public static Operation? Find(string method, string path) =>
-        Operations.Where(o => o.Method == method && Regex.IsMatch(path, "^" + Regex.Replace(o.Path, @"\{\w+\}", "[^/]+") + "$")).MinBy(o => o.Path.Count(c => c == '{'));
+        Operations.Concat(PublicOperations).Where(o => o.Method == method && Regex.IsMatch(path, "^" + Regex.Replace(o.Path, @"\{\w+\}", "[^/]+") + "$")).MinBy(o => o.Path.Count(c => c == '{'));
 
     public static IEnumerable<string> CheckRequest(Operation operation, JsonNode? body) =>
         operation.Definition["requestBody"]?["content"]?["application/json"]?["schema"] is { } schema ? Check(schema, body, "request") : [];

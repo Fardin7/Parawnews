@@ -65,7 +65,7 @@ public static class Mapping
             : null,
         UnpublishedAt = a.UnpublishedAt, UnpublishReason = a.UnpublishReason, UnpublishedBy = a.UnpublishedById,
         ApprovedBy = a.ApprovedById, ApprovedAt = a.ApprovedAt, PublishedBy = a.PublishedById, LastPublishedAt = a.LastPublishedAt, PublishedLanguages = a.PublishedLanguages,
-        Corrections = a.Corrections.OrderBy(c => c.At).Select(c => new PublishedCorrectionDto(c.At, c.ById, c.Note, c.ApprovedById)),
+        Corrections = a.Corrections.OrderBy(c => c.At).Select(c => new PublishedCorrectionDto(c.At, c.ById, c.Notes, c.ApprovedById)),
         LastReview = a.LastReview.ToDto(Languages.Source), CreatedAt = a.CreatedAt, CreatedBy = a.CreatedById, Revision = a.Revision,
     };
 
@@ -77,7 +77,7 @@ public static class Mapping
 
     private static ReviewCommentDto? ToDto(this ReviewComment c, Language language) => c.At is null ? null : new(c.ById, c.At, language, c.Text);
 
-    public static CorrectionDto ToDto(this CorrectionProposal c) => new(c.Id, c.Status, c.ProposedById, c.ProposedAt, c.Note, c.Languages, c.RestoredFromId, c.DecidedById, c.DecidedAt, c.DecisionComment);
+    public static CorrectionDto ToDto(this CorrectionProposal c) => new(c.Id, c.Status, c.ProposedById, c.ProposedAt, c.Notes, c.Languages, c.RestoredFromId, c.DecidedById, c.DecidedAt, c.DecisionComment);
     public static CorrectionDto ToDto(this CorrectionView v) => v.Correction.ToDto() with { Before = Side(v.Before), After = Side(v.After) };
 
     private static CorrectionSideDto Side(ArticleSnapshot s) => new(Texts(s), s.Tags, s.IsBylineHidden, SourcesOf(s), ImagesOf(s));
@@ -85,7 +85,7 @@ public static class Mapping
     private static IEnumerable<SourceDto> SourcesOf(ArticleSnapshot s) => s.Sources.Select(x => new SourceDto(x.Id, x.Label, x.Url, x.IsConfidential, x.Note));
     private static IEnumerable<ImageDto> ImagesOf(ArticleSnapshot s) => s.Images.Select(x => new ImageDto(x.MediaId, x.Role));
 
-    public static VersionDto ToDto(this VersionSummary v, Guid articleId) => new(v.Id, articleId, v.Number, v.CreatedAt, v.CreatedById, v.Kind, v.Summary, v.CorrectionNote, v.ApprovedById, v.RestoredFromId);
+    public static VersionDto ToDto(this VersionSummary v, Guid articleId) => new(v.Id, articleId, v.Number, v.CreatedAt, v.CreatedById, v.Kind, v.Summary, v.CorrectionNotes.HasAny ? v.CorrectionNotes : null, v.ApprovedById, v.RestoredFromId);
     public static SnapshotDto ToDto(this ArticleSnapshot s) => new(s.Status, s.TypeId, s.SectionIds, s.PlaceId, s.Tags, s.IsBylineHidden, Texts(s), SourcesOf(s), ImagesOf(s));
 
     // ---------------------------------------------------------------- requests
@@ -107,7 +107,7 @@ public static class Mapping
     {
         var texts = c.Translations ?? [];
         if (texts.Any(t => t is null) || texts.DistinctBy(t => t.Language).Count() != texts.Count) throw new DomainException(Violation.Invalid("translations", "val.unknown"));
-        return new(c.Note)
+        return new(c.Notes.ToText())
         {
             Texts = texts.ToDictionary(t => t.Language, t => new SaveTranslation { Headline = t.Headline, Standfirst = t.Standfirst, KeyPoints = Texts(t.KeyPoints), BodyHtml = t.BodyHtml, SourceLabels = Labels(t.SourceLabels) }),
             Tags = Texts(c.Tags), IsBylineHidden = c.BylineHidden, Sources = ToCore(c.Sources), Images = ToCore(c.Images),

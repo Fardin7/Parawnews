@@ -28,7 +28,7 @@ public sealed record ArticleSnapshot(
 /// <summary>Adds versions. They are written once and never changed.</summary>
 public sealed class ArticleHistory(IArticleVersionRepository versions, TimeProvider clock)
 {
-    public async Task AddVersionAsync(Actor actor, Article article, VersionKind kind, string summary, string? correctionNote = null, Guid? restoredFrom = null, Guid? writtenBy = null, Guid? approvedBy = null, CancellationToken ct = default) =>
+    public async Task AddVersionAsync(Actor actor, Article article, VersionKind kind, string summary, LocalizedText? correctionNotes = null, Guid? restoredFrom = null, Guid? writtenBy = null, Guid? approvedBy = null, CancellationToken ct = default) =>
         versions.Add(new ArticleVersion
         {
             Id = Guid.CreateVersion7(),
@@ -39,7 +39,7 @@ public sealed class ArticleHistory(IArticleVersionRepository versions, TimeProvi
             ApprovedById = approvedBy,
             Kind = kind,
             Summary = summary,
-            CorrectionNote = correctionNote?.Trim(),
+            CorrectionNotes = correctionNotes ?? new(),
             RestoredFromId = restoredFrom,
             SnapshotJson = ArticleSnapshot.Of(article).ToJson(),
         });

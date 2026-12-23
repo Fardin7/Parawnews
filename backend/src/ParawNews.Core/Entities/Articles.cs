@@ -140,7 +140,8 @@ public sealed class ArticleCorrection
     public DateTimeOffset At { get; set; }
     public Guid ById { get; set; }
     public Guid ApprovedById { get; set; }
-    public string Note { get; set; } = "";
+    /// <summary>One note per language whose readers see the correction; the others stay empty and show nothing.</summary>
+    public LocalizedText Notes { get; set; } = new();
 }
 
 public enum CorrectionStatus { Open, Approved, SentBack, Withdrawn }
@@ -153,8 +154,8 @@ public sealed class CorrectionProposal
     public CorrectionStatus Status { get; set; }
     public Guid ProposedById { get; set; }
     public DateTimeOffset ProposedAt { get; set; }
-    /// <summary>The public note readers see once the correction is approved.</summary>
-    public string Note { get; set; } = "";
+    /// <summary>The public notes readers see once the correction is approved, each in its own language.</summary>
+    public LocalizedText Notes { get; set; } = new();
     /// <summary>Whose text changes; decides which review languages the approver needs. Persian when only details change.</summary>
     public List<Language> Languages { get; set; } = [];
     /// <summary>CorrectionContent as JSON. May contain confidential sources: read it only through CorrectionService.</summary>
@@ -179,7 +180,7 @@ public sealed class ArticleVersion
     public Guid? ApprovedById { get; set; }
     public VersionKind Kind { get; set; }
     public string Summary { get; set; } = "";
-    public string? CorrectionNote { get; set; }
+    public LocalizedText CorrectionNotes { get; set; } = new();
     public Guid? RestoredFromId { get; set; }
     /// <summary>ArticleSnapshot as JSON. May contain confidential sources: read it only through VersionService.</summary>
     public string SnapshotJson { get; set; } = "";

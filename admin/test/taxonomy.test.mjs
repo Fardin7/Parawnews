@@ -165,7 +165,7 @@ test('seed migration 1 -> 2 keeps demo work and adds types + tree fields', () =>
   for (const a of v1.articles) delete a.typeId;
   v1.articles[0].translations[0].headline = 'kept';
   const m = migrateDb(v1);
-  assert.equal(m.schemaVersion, 5); // migrates on through 2 -> 3 (locations), 4 (roles) and 5 (corrections)
+  assert.equal(m.schemaVersion, 6); // migrates on through 2 -> 3 (locations), 4 (roles) and 5 (corrections)
   assert.equal(m.articles[0].translations[0].headline, 'kept');
   assert.ok(m.articles.every((a) => a.typeId));
   assert.equal(m.contentTypes.length, 3);

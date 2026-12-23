@@ -17,3 +17,7 @@ Status: accepted (v0.11.0, 2026-12-23). Replaces the part about corrections in [
 
 ## Consequences
 - An urgent correction needs two people on duty. In an emergency a story can be unpublished by one editor.
+
+## Addition (v0.12.0, 2026-12-23): notes per language
+Every language whose text changes needs its own public note, and only that language shows "corrected on". When only shared details change,
+every public language needs one. Approved by Fardin with the Phase 3 plan of the back end.

@@ -1,7 +1,7 @@
 # ParawNews admin panel (editor CMS), front end
 
 The newsroom panel where reporters write, editors review and the chief editor confirms. Persian first (RTL), English UI too.
-**Status: v0.11.0: all 6 phases + image resize, categories & content types, locations, dynamic roles & permissions, corrections with a second person. Runs with the built-in mock or with the real Admin API (`backend/`).** See
+**Status: v0.12.0: all 6 phases + image resize, categories & content types, locations, dynamic roles & permissions, corrections with a second person and a note per language. Runs with the built-in mock or with the real Admin API (`backend/`).** See
 [CHANGELOG](CHANGELOG.md), the phase plan below and the handover documents:
 
 - [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md): each acceptance criterion of the brief and the test that proves it
@@ -180,6 +180,7 @@ The role switcher in the yellow bar lists one account per role plus every demo a
 9. ✅ (v0.10.0) Dynamic roles and permissions: fixed permission list, roles you define, direct grants with reason and
    expiry, effective permissions, direct grants report, invite-only accounts, sign-in button "Not connected yet" (Microsoft since v0.11.0)
 10. ✅ (v0.11.0) Corrections approved by a second person, English/German reopened when Persian changes, connection to the Admin API
+11. ✅ (v0.12.0) One public correction note per changed language
 
 Signing out saves open work first and deletes your unsaved-text copies; after 30 minutes without input the panel signs
 out by itself (`APP_CONFIG.idleMinutes`).

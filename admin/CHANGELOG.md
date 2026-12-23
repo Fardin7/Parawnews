@@ -2,6 +2,15 @@
 
 Every decision, newest first, with the reason. Details of the architecture: [ADR 0001](docs/adr/0001-structure-contract-flags.md).
 
+## v0.12.0 – 2026-12-23: one correction note per language
+
+- **A correction asks for a note in every language whose text changes**, and readers see it only there. When only shared details change (sources,
+  pictures), every public language needs one. *Why:* a Persian note used to appear under an English story that had not changed.
+- Restoring an old version of a published story asks for the same notes. The preview shows only corrections of the chosen language.
+- Browser data moves from schema 5 to 6: an old note is kept for every language that was public.
+- The build also copies `site.json` of the public site for the preview.
+- *Tests:* 170 unit and 52 browser tests. `real-api` now runs both APIs and follows a story from the panel to the built public site and off it again.
+
 ## v0.11.0 – 2026-12-23: corrections need a second person, connection to the Admin API
 
 ### Changed rules (Fardin's answers, 2026-12-23)

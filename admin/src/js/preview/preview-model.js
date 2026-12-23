@@ -18,7 +18,7 @@ export function toPreview(article, lang, { people = [], mediaById = {}, now = ne
   const lead = article.images?.find((i) => i.role === 'lead');
   const m = lead ? mediaById[lead.mediaId] : null;
   const image = m ? { url: resolveUrl(m.url), alt: pick(m.alt), caption: pick(m.caption), credit: m.credit } : null;
-  const lastCorrection = (article.corrections || []).slice(-1)[0];
+  const lastCorrection = (article.corrections || []).filter((c) => c.notes?.[lang]).at(-1); // only corrections of this language
   const author = article.bylineHidden ? null : (() => { const p = people.find((x) => x.id === article.authorId); return p ? (p.displayName?.[lang] || p.displayName?.en || '') : null; })();
   const story = {
     id: article.id,
@@ -26,14 +26,14 @@ export function toPreview(article, lang, { people = [], mediaById = {}, now = ne
     place: article.place?.placeId || article.placeId || null,
     author: article.authorId,
     published: article.publishedAt || now,
-    corrected: article.correctedAt || undefined,
+    corrected: lastCorrection?.at,
     readMin: readMinutes(`${tr.headline} ${tr.standfirst || ''} ${(tr.keyPoints || []).join(' ')} ${tr.bodyHtml || ''}`),
     [lang]: {
       headline: tr.headline.trim(),
       standfirst: (tr.standfirst || '').trim(),
       keyPoints: (tr.keyPoints || []).map((k) => k.trim()).filter(Boolean),
       caption: image?.caption || '',
-      correction: lastCorrection?.note || '',
+      correction: lastCorrection?.notes[lang] || '',
     },
   };
   const view = {

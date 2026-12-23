@@ -1,5 +1,6 @@
 using ParawNews.Core.Common;
 using ParawNews.Core.Entities;
+using ParawNews.Core.Publishing;
 using ParawNews.Core.Rules;
 using ParawNews.Core.Services;
 
@@ -185,7 +186,7 @@ public class WorkflowTests
         using var room = await Newsroom.OpenAsync();
         var id = await room.ReadyDraft(Newsroom.Reporter, breaking: true);
         await room.Update(Newsroom.Reporter, id, new() { TickerLabel = new("زلزله", "Earthquake") });
-        async Task<string?> Ticker(Language l) => BreakingRules.Ticker([await room.Read(id)], l)?.Label;
+        async Task<string?> Ticker(Language l) => (await room.Ask<IPublishedContent, PublicBreaking?>(c => c.BreakingAsync(l)))?.Label;
         async Task Confirm(Guid who) { var a = await room.As(who); await room.Do<WorkflowService>(s => s.ConfirmBreakingAsync(a, id)); }
 
         await room.Move(Newsroom.Reporter, id, new(ArticleAction.Submit));

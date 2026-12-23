@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
-  title: ParawNews Admin API
-  version: 0.11.0
+  title: ParawNews Admin and Public API
+  version: 0.12.0
   license: { name: Proprietary (ParawNews), identifier: LicenseRef-ParawNews }
   summary: Contract between the admin panel front end and the C#/.NET back ends.
   description: |
@@ -12,8 +12,8 @@ info:
     Two back ends on one core (`backend/`):
     - **Admin.Api** (built; tags: auth, users, sections, content-types, places, articles, workflow, translations, versions, media,
       audit, flags): authenticated, writes, workflow, audit. Never publicly reachable.
-    - **Public.Api** (phase 3, not built; tag: publishing): read-only, anonymous, cacheable. Serves ONLY published,
-      non-sensitive fields. Unpublished content must never be reachable through it.
+    - **Public.Api** (built; tag: publishing; port 5090): GET only, anonymous. Serves ONLY published, approved text and
+      non-sensitive fields. Answers are kept for up to 60 seconds, so an unpublished story can be readable that long.
 
     Conventions
     - JSON, UTF-8, camelCase. Times are ISO 8601 UTC (`2026-12-12T16:00:00Z`); clients localise
@@ -35,6 +35,7 @@ info:
       sign in; deactivation stops access at once. The last active administrator keeps the role and stays active.
     - Corrections (v0.11.0): the content of a PUBLISHED story changes only through a correction that a second person
       approves. Readers keep seeing the old text until then. `workflow.override` does not skip the second person.
+      The public note is written per language (v0.12.0), and readers only see the notes of their language.
     - Every operation except the ones with `security: []` answers 401 without a session. Every write may also answer
       400 (`validation`), 403 (`forbidden`, `csrf_failed`), 412 and 429 (`too_many_requests`, with `Retry-After`),
       even where an operation does not list it.
@@ -726,13 +727,13 @@ paths:
       summary: Restore content from a version (creates a NEW version; history is never rewritten)
       x-permission: article.edit.any
       description: Restores text (all languages), sections, place, byline setting, sources and images. Status and workflow
-        dates are kept. On a published article the restore becomes a correction (correctionNote required) that a second
+        dates are kept. On a published article the restore becomes a correction (correctionNotes required) that a second
         person approves; it covers the live languages, tags, byline, sources and images. Approved/scheduled articles go
         back to review if approved Persian text changes.
       parameters: [{ $ref: '#/components/parameters/ifMatch' }]
       requestBody:
         required: false
-        content: { application/json: { schema: { type: object, properties: { correctionNote: { type: string, minLength: 10, maxLength: 1000 } } } } }
+        content: { application/json: { schema: { type: object, properties: { correctionNotes: { $ref: '#/components/schemas/CorrectionNotes' } } } } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Article' } } } }
 
@@ -835,26 +836,39 @@ paths:
     get:
       tags: [publishing]
       operationId: listPublishedArticles
-      summary: Published articles only, approved languages only, no internal fields
+      summary: Published stories in one language, newest first, without the full text
+      description: |
+        A story appears only while it is published AND live in this language AND its text is approved. A category also
+        lists the stories of its subcategories. An unknown category or location gives an empty list.
       security: []
+      servers:
+        - { url: 'http://localhost:5090/api/v1', description: 'Local .NET Public.Api (`dotnet run --project backend/src/ParawNews.Public.Api`)' }
       parameters:
         - { $ref: '#/components/parameters/publicLang' }
-        - { name: section, in: query, schema: { $ref: '#/components/schemas/SectionId' } }
-        - { name: place, in: query, schema: { type: string } }
+        - { name: section, in: query, description: Category id, schema: { $ref: '#/components/schemas/SectionId' } }
+        - { name: place, in: query, description: Location id, schema: { type: string } }
         - { $ref: '#/components/parameters/page' }
-        - { $ref: '#/components/parameters/pageSize' }
+        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
       responses:
-        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/PublicArticle' } }, page: { type: integer }, pageSize: { type: integer }, total: { type: integer } } } } } }
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PagedPublicArticles' } } } }
+        '400': { $ref: '#/components/responses/ValidationProblem' }
+        '429': { $ref: '#/components/responses/Problem' }
   /public/articles/{slug}:
     get:
       tags: [publishing]
       operationId: getPublishedArticle
-      summary: One published article in one language
+      summary: One published story in one language
+      description: |
+        404 for a draft and for a language that readers cannot see: the same answer as for an address that never existed.
       security: []
+      servers: [{ url: 'http://localhost:5090/api/v1' }]
       parameters: [{ name: slug, in: path, required: true, schema: { type: string } }, { $ref: '#/components/parameters/publicLang' }]
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PublicArticle' } } } }
-        '410': { description: Unpublished. The address remains; the page shows a neutral "no longer available" notice. }
+        '400': { $ref: '#/components/responses/ValidationProblem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '410': { description: 'gone: the story was public and was taken down. Nothing else about it, no reason.', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '429': { $ref: '#/components/responses/Problem' }
   /public/breaking:
     get:
       tags: [publishing]
@@ -862,10 +876,38 @@ paths:
       summary: The confirmed breaking item for the ticker, or 204 when none is confirmed
       description: Only items that are confirmed, published and live in the requested language, with a ticker label in that language. Newest confirmation first.
       security: []
+      servers: [{ url: 'http://localhost:5090/api/v1' }]
       parameters: [{ $ref: '#/components/parameters/publicLang' }]
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PublicBreaking' } } } }
         '204': { description: No confirmed breaking item; the ticker stays hidden }
+        '400': { $ref: '#/components/responses/ValidationProblem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /public/sections:
+    get:
+      tags: [publishing]
+      operationId: listPublicSections
+      summary: Active categories as a tree, in menu order
+      description: A category below an inactive one is left out too. Stories of inactive categories stay readable.
+      security: []
+      servers: [{ url: 'http://localhost:5090/api/v1' }]
+      parameters: [{ $ref: '#/components/parameters/publicLang' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/PublicSection' } } } } }
+        '400': { $ref: '#/components/responses/ValidationProblem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /public/places:
+    get:
+      tags: [publishing]
+      operationId: listPublicPlaces
+      summary: Active locations for the map, each with its three newest headlines
+      security: []
+      servers: [{ url: 'http://localhost:5090/api/v1' }]
+      parameters: [{ $ref: '#/components/parameters/publicLang' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/PublicPlace' } } } } }
+        '400': { $ref: '#/components/responses/ValidationProblem' }
+        '429': { $ref: '#/components/responses/Problem' }
 
 components:
   securitySchemes:
@@ -1288,11 +1330,18 @@ components:
           additionalProperties: { type: string, maxLength: 300 }
           description: English/German only. Source id -> label in this language (public sources; confidential ones are never translated).
 
+    CorrectionNotes:
+      type: object
+      description: |
+        Public notes that readers see with "corrected on", each in its own language. Needed for every language whose text
+        or source names change, and for every live language when only shared details change (sources, images, author
+        name). A missing one is refused (400, errors `notes.<language>`); a note for any other language is dropped.
+      properties: { fa: { type: string, maxLength: 1000 }, en: { type: string, maxLength: 1000 }, de: { type: string, maxLength: 1000 } }
     CorrectionInput:
       type: object
-      required: [note]
+      required: [notes]
       properties:
-        note: { type: string, minLength: 10, maxLength: 1000, description: Public note that readers see with "corrected on" }
+        notes: { $ref: '#/components/schemas/CorrectionNotes' }
         translations:
           type: array
           maxItems: 3
@@ -1312,13 +1361,13 @@ components:
         images: { type: array, items: { $ref: '#/components/schemas/ArticleImage' } }
     Correction:
       type: object
-      required: [id, status, proposedBy, proposedAt, note, languages]
+      required: [id, status, proposedBy, proposedAt, notes, languages]
       properties:
         id: { type: string }
         status: { type: string, enum: [open, approved, sent_back, withdrawn] }
         proposedBy: { type: string }
         proposedAt: { type: string, format: date-time }
-        note: { type: string }
+        notes: { $ref: '#/components/schemas/CorrectionNotes' }
         languages: { type: array, items: { $ref: '#/components/schemas/Language' }, description: 'Languages the approver must be able to review (Persian when only sources, images or byline change)' }
         restoredFrom: { type: string, description: Version id when the correction restores an older version }
         decidedBy: { type: string }
@@ -1398,7 +1447,7 @@ components:
             publishedLanguages: { type: array, items: { $ref: '#/components/schemas/Language' } }
             corrections:
               type: array
-              items: { type: object, properties: { at: { type: string, format: date-time }, by: { type: string }, note: { type: string }, approvedBy: { type: string } } }
+              items: { type: object, properties: { at: { type: string, format: date-time }, by: { type: string }, notes: { $ref: '#/components/schemas/CorrectionNotes' }, approvedBy: { type: string } } }
             lastReview: { $ref: '#/components/schemas/ReviewComment' }
             createdAt: { type: string, format: date-time }
             createdBy: { type: string }
@@ -1458,7 +1507,7 @@ components:
         createdBy: { type: string }
         kind: { type: string, enum: [created, edit, transition, correction, restore, translation] }
         summary: { type: string, description: 'Diff summary, e.g. "fa: headline, body (+120 / -14 chars)"' }
-        correctionNote: { type: string }
+        correctionNotes: { $ref: '#/components/schemas/CorrectionNotes' }
         approvedBy: { type: string, description: Second person of a correction }
         restoredFrom: { type: string }
     ArticleVersion:
@@ -1532,33 +1581,80 @@ components:
         description: { $ref: '#/components/schemas/LocalizedText' }
         plannedFor: { type: string, description: 'Free text, e.g. "Back end phase 1"' }
 
-    PublicArticle:
+    PublicName:
       type: object
-      description: What Publishing.Api exposes. No internal notes, no confidential sources, no hidden bylines, no reviewer ids.
+      required: [id, name]
+      properties: { id: { type: string }, name: { type: string } }
+    PublicImage:
+      type: object
+      required: [url, alt, caption, credit, width, height]
+      properties: { url: { type: string }, alt: { type: string }, caption: { type: string }, credit: { type: string }, width: { type: integer }, height: { type: integer } }
+    PublicArticleSummary:
+      type: object
+      description: |
+        What readers may see and nothing else: no account ids, reviewers, comments, reasons, confidential sources or
+        source notes. All texts are in the requested language (names of images and sources fall back to Persian, then English).
+      required: [slug, language, headline, standfirst, section, publishedAt, availableLanguages]
       properties:
         slug: { type: string }
         language: { $ref: '#/components/schemas/Language' }
-        section: { $ref: '#/components/schemas/SectionId' }
-        type: { $ref: '#/components/schemas/ContentTypeId' }
-        place: { $ref: '#/components/schemas/PlaceRef' }
         headline: { type: string }
         standfirst: { type: string }
-        keyPoints: { type: array, items: { type: string } }
-        bodyHtml: { type: string }
-        byline: { type: string, description: Omitted when bylineHidden }
-        publishedAt: { type: string, format: date-time }
-        correctedAt: { type: string, format: date-time }
-        correctionNote: { type: string }
-        sources: { type: array, items: { type: object, properties: { label: { type: string }, url: { type: string } } } }
-        images: { type: array, items: { type: object, properties: { url: { type: string }, alt: { type: string }, caption: { type: string }, credit: { type: string } } } }
+        section: { $ref: '#/components/schemas/PublicName', description: The MAIN category of the story (top of the tree), also when it is no longer in the menu }
+        place: { $ref: '#/components/schemas/PublicName' }
+        leadImage: { $ref: '#/components/schemas/PublicImage' }
+        publishedAt: { type: string, format: date-time, description: First publication }
         availableLanguages: { type: array, items: { $ref: '#/components/schemas/Language' } }
+    PublicArticle:
+      allOf:
+        - $ref: '#/components/schemas/PublicArticleSummary'
+        - type: object
+          required: [keyPoints, bodyHtml, corrections, sources]
+          properties:
+            keyPoints: { type: array, items: { type: string } }
+            bodyHtml: { type: string, description: Sanitised when it was saved }
+            byline: { type: string, description: Left out when the author's name is hidden }
+            corrections:
+              type: array
+              description: Newest first; only corrections of this language ("corrected on")
+              items: { type: object, required: [at, note], properties: { at: { type: string, format: date-time }, note: { type: string } } }
+            sources: { type: array, items: { type: object, required: [label], properties: { label: { type: string }, url: { type: string } } } }
+    PagedPublicArticles:
+      type: object
+      required: [items, page, pageSize, total]
+      properties: { items: { type: array, items: { $ref: '#/components/schemas/PublicArticleSummary' } }, page: { type: integer }, pageSize: { type: integer }, total: { type: integer } }
     PublicBreaking:
       type: object
+      required: [slug, label, publishedAt, confirmedAt]
       properties:
         slug: { type: string }
         label: { type: string }
         publishedAt: { type: string, format: date-time }
         confirmedAt: { type: string, format: date-time }
+    PublicSection:
+      type: object
+      required: [id, slug, name, description, children]
+      properties:
+        id: { type: string }
+        slug: { type: string }
+        name: { type: string }
+        description: { type: string }
+        children: { type: array, items: { $ref: '#/components/schemas/PublicSection' } }
+    PublicPlace:
+      type: object
+      required: [id, slug, name, region, lat, lon, storyCount, latest]
+      properties:
+        id: { type: string }
+        slug: { type: string }
+        name: { type: string }
+        region: { type: string, description: 'Country or province; empty when not given' }
+        lat: { type: number }
+        lon: { type: number }
+        storyCount: { type: integer }
+        latest:
+          type: array
+          maxItems: 3
+          items: { type: object, required: [slug, headline, publishedAt], properties: { slug: { type: string }, headline: { type: string }, publishedAt: { type: string, format: date-time } } }
 
     PagedGrants:
       type: object

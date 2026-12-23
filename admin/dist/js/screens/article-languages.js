@@ -8,11 +8,11 @@ import { t, nameOf, fmtDateTime, fmtNum } from '../i18n/index.js';
 import { canEditArticle, canApproveTranslation } from '../config/permissions.js';
 import { APP_CONFIG } from '../config/app-config.js';
 import { LIMITS, validateTranslation } from '../domain/article-rules.js';
-import { translationActions, isLive, needsCheck, liveLanguages, WF_LIMITS, checkCorrectionNote } from '../domain/workflow.js';
+import { translationActions, isLive, needsCheck, liveLanguages, WF_LIMITS } from '../domain/workflow.js';
 import { statusBadge, langChip, notConnected, toast, announce } from '../ui/components.js';
 import { state, person } from '../state.js';
 import { writeRecovery, readRecovery, removeRecovery } from '../editor/recovery.js';
-import { correctionNotice, reviewDialog } from './article-corrections.js';
+import { correctionNotice, reviewDialog, noteFields, readNotes } from './article-corrections.js';
 import { openCorrection as waitingCorrection } from '../domain/corrections.js';
 import { api } from '../api/index.js';
 
@@ -258,14 +258,14 @@ function showSaveProblem(e, autosave = false) {
 }
 
 /** Live language: the change waits for a second person (no direct save). */
-async function proposeCorrection(note) {
+async function proposeCorrection(notes) {
   const c = ctx;
   if (!c?.correction || c.saving) return false;
   c.saving = true;
   setStatus(t('ed.saving'));
   const { origin: _origin, ...text } = collect();
   try {
-    await api.proposeCorrection(c.id, { note, translations: [{ language: c.lang, ...text }] }, { revision: c.rev });
+    await api.proposeCorrection(c.id, { notes, translations: [{ language: c.lang, ...text }] }, { revision: c.rev });
     c.dirty = false;
     dropRecovery(c.id, c.lang);
     toast(t('wf.done.correction'), 'success');
@@ -425,24 +425,23 @@ async function transition(req, onFieldError) {
 function correctionDialog() {
   return html`<dialog class="dialog" id="trc-dialog" aria-labelledby="trc-title"><form method="dialog" data-form="tr-correction" novalidate>
     <h2 id="trc-title">${t('wf.correction.save')}</h2><p>${t('wf.correction.help')}</p>
-    <div class="field"><label class="field__label" for="trc-note">${t('wf.correction.note')}</label>
-    <textarea class="textarea" id="trc-note" name="note" rows="3" dir="auto" maxlength="${WF_LIMITS.correctionMax}" required aria-describedby="trc-err"></textarea>
-    <p class="field__error" id="trc-err" hidden>${icon('alert')}<span>${t('val.correctionNote')}</span></p></div>
+    <div id="trc-fields"></div>
     <div class="dialog__actions"><button class="btn btn--primary" type="submit" value="ok">${t('wf.correction.publish')}</button>
     <button class="btn btn--ghost" type="submit" value="cancel" formnovalidate>${t('move.cancel')}</button></div></form></dialog>`;
 }
 export function openCorrection() {
   if (!ctx?.correction) return;
   if (!ctx.dirty) { announce(t('ed.noChanges')); return; }
+  renderDom($('#trc-fields'), noteFields('trc-note', [ctx.lang]));
   $('#trc-dialog').showModal();
 }
-export async function submitCorrection(form, submitter) {
+export async function submitCorrection(_form, submitter) {
   const dlg = $('#trc-dialog');
   if (submitter?.value !== 'ok') { dlg.close(); return; }
-  const note = form.note.value.trim();
-  if (checkCorrectionNote(note)) { $('#trc-err').hidden = false; form.note.setAttribute('aria-invalid', 'true'); form.note.focus(); return; }
+  const notes = readNotes('trc-note', [ctx.lang]);
+  if (!notes) return;
   dlg.close();
-  await proposeCorrection(note);
+  await proposeCorrection(notes);
 }
 
 /** Preview shows the saved text: save pending edits first (a pending correction is not saved silently). */

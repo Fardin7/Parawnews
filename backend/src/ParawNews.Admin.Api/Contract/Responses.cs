@@ -66,7 +66,7 @@ public record TranslationDto(Language Language, TranslationStatus Status, bool I
 }
 
 public record CorrectionDto(
-    Guid Id, CorrectionStatus Status, Guid ProposedBy, DateTimeOffset ProposedAt, string Note, IReadOnlyList<Language> Languages,
+    Guid Id, CorrectionStatus Status, Guid ProposedBy, DateTimeOffset ProposedAt, LocalizedText Notes, IReadOnlyList<Language> Languages,
     Guid? RestoredFrom, Guid? DecidedBy, DateTimeOffset? DecidedAt, string? DecisionComment)
 {
     /// <summary>getCorrection only.</summary>
@@ -75,7 +75,7 @@ public record CorrectionDto(
 }
 public sealed record LanguageTextDto(Language Language, string Headline, string Standfirst, IReadOnlyList<string> KeyPoints, string BodyHtml);
 public sealed record CorrectionSideDto(IEnumerable<LanguageTextDto> Translations, IReadOnlyList<string> Tags, bool BylineHidden, IEnumerable<SourceDto> Sources, IEnumerable<ImageDto> Images);
-public sealed record PublishedCorrectionDto(DateTimeOffset At, Guid By, string Note, Guid ApprovedBy);
+public sealed record PublishedCorrectionDto(DateTimeOffset At, Guid By, LocalizedText Notes, Guid ApprovedBy);
 
 public record ArticleSummaryDto(Guid Id, string Slug, ArticleStatus Status, string TypeId, LocalizedText Headline, IReadOnlyList<string> SectionIds, string? PlaceId, Guid AuthorId, bool BylineHidden, bool IsBreaking, bool BreakingConfirmed)
 {
@@ -116,7 +116,7 @@ public sealed record ArticleDto : ArticleSummaryDto
 }
 
 public sealed record VersionDto(
-    Guid Id, Guid ArticleId, int Number, DateTimeOffset CreatedAt, Guid CreatedBy, VersionKind Kind, string Summary, string? CorrectionNote, Guid? ApprovedBy, Guid? RestoredFrom)
+    Guid Id, Guid ArticleId, int Number, DateTimeOffset CreatedAt, Guid CreatedBy, VersionKind Kind, string Summary, LocalizedText? CorrectionNotes, Guid? ApprovedBy, Guid? RestoredFrom)
 {
     /// <summary>getVersion only.</summary>
     public SnapshotDto? Snapshot { get; init; }

@@ -6,9 +6,9 @@ using ParawNews.Core.Security;
 
 namespace ParawNews.Core.Services;
 
-public sealed record VersionSummary(Guid Id, int Number, DateTimeOffset CreatedAt, Guid CreatedById, VersionKind Kind, string Summary, string? CorrectionNote, Guid? RestoredFromId, Guid? ApprovedById)
+public sealed record VersionSummary(Guid Id, int Number, DateTimeOffset CreatedAt, Guid CreatedById, VersionKind Kind, string Summary, LocalizedText CorrectionNotes, Guid? RestoredFromId, Guid? ApprovedById)
 {
-    public static VersionSummary Of(ArticleVersion v) => new(v.Id, v.Number, v.CreatedAt, v.CreatedById, v.Kind, v.Summary, v.CorrectionNote, v.RestoredFromId, v.ApprovedById);
+    public static VersionSummary Of(ArticleVersion v) => new(v.Id, v.Number, v.CreatedAt, v.CreatedById, v.Kind, v.Summary, v.CorrectionNotes, v.RestoredFromId, v.ApprovedById);
 }
 
 public sealed class VersionService(ArticleService articles, CorrectionService corrections, IArticleVersionRepository versions, IUnitOfWork unit, ArticleHistory history, AuditWriter audit)
@@ -33,14 +33,14 @@ public sealed class VersionService(ArticleService articles, CorrectionService co
     /// Copies the content of an old version into a NEW version; history is never rewritten and the status is kept, except
     /// that approved text that changes needs a new approval. On a published story it only writes a correction for approval.
     /// </summary>
-    public async Task<Article> RestoreAsync(Actor actor, Guid articleId, Guid versionId, string? correctionNote = null, int? expectedRevision = null, CancellationToken ct = default)
+    public async Task<Article> RestoreAsync(Actor actor, Guid articleId, Guid versionId, LocalizedText? correctionNotes = null, int? expectedRevision = null, CancellationToken ct = default)
     {
         var article = await articles.OpenAsync(actor, articleId, ct);
         if (!actor.Can(Permissions.ArticleEditAny) || !ArticleRules.CanEdit(actor, article)) throw new DomainException(Violation.Forbidden());
         Guard.Revision(article.Revision, expectedRevision);
         var version = await versions.FindAsync(articleId, versionId, ct) ?? throw new DomainException(Violation.NotFound());
         var old = ArticleSnapshot.FromJson(version.SnapshotJson);
-        if (article.Status == ArticleStatus.Published) return await corrections.ProposeRestoreAsync(actor, article, version, old, correctionNote, ct);
+        if (article.Status == ArticleStatus.Published) return await corrections.ProposeRestoreAsync(actor, article, version, old, correctionNotes, ct);
 
         history.Touch(article);
         foreach (var t in article.Translations)

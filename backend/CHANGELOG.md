@@ -2,6 +2,27 @@
 
 Newest first, with the reason.
 
+## v0.3.0 – 2026-12-23: Phase 3, Public API
+
+### Built
+- Five read-only addresses under `/api/v1/public`: stories (paged, by category or location), one story, breaking item, category tree, locations with
+  the three newest headlines. Contract 0.12.0.
+- One rule for what is visible: the story is published, the language is switched on, and its text is approved (`PublicationRules`). One class reads
+  published content, field by field; this process has no service that writes, no sign-in and, with the shared file, a read-only connection.
+- An unpublished story answers 410 and nothing else. A draft answers exactly like an address that never existed.
+- Answers are kept for 60 seconds, at most 50 stories per page, a limit per network address, security headers, no access for other sites.
+- **A shared SQLite file for development** (launch profile `shared`), so that both APIs see the same newsroom. Refused outside Development.
+- `npm run build:live` in `parawnews/` builds the public site from this API ([ADR 0005](docs/adr/0005-public-content-and-site-build.md)).
+- 203 tests. 88 combinations of status, text status and switch are tried at every address; internal fields carry a marker that no answer may contain.
+
+### Changed rules
+- **A correction has one note per changed language**, written in that language, and readers see it only there. When only shared details change
+  (sources, pictures), every public language needs a note. *Why:* until now a Persian note appeared under an unchanged English story.
+
+### Decisions
+- **The ticker rule moved from `BreakingRules` to the reader.** *Why:* it was written twice.
+- **SQLite moved from the tests to `ParawNews.Data`.** *Why:* two processes cannot share memory, and it needs no installation. SQL Server follows in Phase 4.
+
 ## v0.2.0 – 2026-12-23: Phase 2, Admin API
 
 ### Built

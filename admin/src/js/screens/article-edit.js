@@ -17,7 +17,7 @@ import { liveLanguages } from '../domain/workflow.js';
 import { normWidth, stepWidth, FIGURE_PRESETS } from '../domain/figure.js';
 import { writeRecovery, readRecovery, removeRecovery, stripConfidential } from '../editor/recovery.js';
 import { correctionNotice, reviewDialog } from './article-corrections.js';
-import { openCorrection as waitingCorrection } from '../domain/corrections.js';
+import { openCorrection as waitingCorrection, noteLanguages } from '../domain/corrections.js';
 import { actionButtons, statusNotices, isCorrectionMode, workflowDialog, correctionDialog, versionDialog, historyList, openCorrection } from './article-workflow.js';
 
 export const title = () => t('placeholder.editor');
@@ -412,10 +412,11 @@ function correctionParts(snap) {
 export async function saveCorrection() {
   if (!ctx?.correction || ctx.saving) return;
   if (!ctx.dirty) { announce(t('ed.noChanges')); return; }
-  if (Object.keys(correctionParts(collect()).content).length) openCorrection();
+  const { content } = correctionParts(collect());
+  if (Object.keys(content).length) openCorrection(noteLanguages(ctx.article, content.translations ? ['fa'] : []));
   else await proposeCorrection();
 }
-export async function proposeCorrection(note) {
+export async function proposeCorrection(notes) {
   if (!ctx?.correction || ctx.saving) return false;
   ctx.saving = true;
   setStatus(t('ed.saving'));
@@ -428,7 +429,7 @@ export async function proposeCorrection(note) {
       ctx.baseline = JSON.stringify({ ...base, meta: { ...base.meta, ...classification } });
     }
     const proposes = Object.keys(content).length > 0;
-    if (proposes) await api.proposeCorrection(ctx.id, { note, ...content }, { revision: ctx.rev });
+    if (proposes) await api.proposeCorrection(ctx.id, { notes, ...content }, { revision: ctx.rev });
     ctx.dirty = false;
     dropRecovery(ctx.id);
     toast(proposes ? t('wf.done.correction') : t('corr.classificationSaved'), 'success');

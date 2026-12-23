@@ -14,7 +14,7 @@ beforeEach(() => { storage = new MemoryStorage(); api = createMockAdapter({ stor
 const as = (who) => api.login({ username: `${who}@paranews.example`, password: 'x' });
 const refused = (promise, code) => assert.rejects(promise, (e) => { assert.equal(e.problem.code, code); return true; });
 const fa = (a) => a.translations.find((t) => t.language === 'fa');
-const propose = async (body = {}) => { const a = await api.getArticle('c1'); return api.proposeCorrection('c1', { note: NOTE, translations: [{ language: 'fa', headline: 'تیتر درست' }], ...body }, { revision: a.revision }); };
+const propose = async (body = {}) => { const a = await api.getArticle('c1'); return api.proposeCorrection('c1', { notes: { fa: NOTE, en: 'Not kept: the text is Persian.' }, translations: [{ language: 'fa', headline: 'تیتر درست' }], ...body }, { revision: a.revision }); };
 const decide = async (action, comment) => { const a = await api.getArticle('c1'); return api.transitionCorrection('c1', a.pendingCorrection.id, { action, comment }, { revision: a.revision }); };
 
 test('who may decide: never the author, only with the review languages, no exception for the chief', () => {
@@ -31,7 +31,7 @@ test('who may decide: never the author, only with the review languages, no excep
 test('readers keep the current text until another person approves', async () => {
   await as('lena');
   const before = await api.getArticle('c1');
-  await refused(propose({ note: 'کوتاه' }), 'validation');
+  await refused(propose({ notes: { fa: 'کوتاه' } }), 'validation');
   await refused(propose({ translations: [{ language: 'fa', headline: fa(before).headline }] }), 'nothing_changed');
   await refused(propose({ translations: [{ language: 'fa', headline: ' ' }] }), 'preconditions_failed');
   let a = await propose({ bylineHidden: true });
@@ -48,9 +48,9 @@ test('readers keep the current text until another person approves', async () => 
   assert.deepEqual([fa({ translations: view.before.translations }).headline, fa({ translations: view.after.translations }).headline, view.after.bylineHidden], [fa(before).headline, 'تیتر درست', true]);
   a = await decide('approve');
   assert.deepEqual([fa(a).headline, a.bylineHidden, a.status, a.pendingCorrection], ['تیتر درست', true, 'published', null]);
-  assert.deepEqual(a.corrections.at(-1), { at: '2026-12-12T12:00:00.000Z', by: 'a2', approvedBy: 'u-maria', note: NOTE });
+  assert.deepEqual(a.corrections.at(-1), { at: '2026-12-12T12:00:00.000Z', by: 'a2', approvedBy: 'u-maria', notes: { fa: NOTE } });
   const v = (await api.listVersions('c1'))[0];
-  assert.deepEqual([v.kind, v.createdBy, v.approvedBy, v.correctionNote], ['correction', 'a2', 'u-maria', NOTE]);
+  assert.deepEqual([v.kind, v.createdBy, v.approvedBy, v.correctionNotes], ['correction', 'a2', 'u-maria', { fa: NOTE }]);
 });
 
 test('sending back keeps the comment; the author can write a new one or withdraw it', async () => {
@@ -82,7 +82,7 @@ test('a Persian correction marks live English and German until a native reviewer
   await refused(api.transitionTranslation('c1', 'en', { action: 'confirm' }, { revision: t.revision }), 'transition_not_allowed');
   // Correcting the German text brings it up to date too.
   await as('jonas');
-  a = await propose({ translations: [{ language: 'de', headline: 'Richtig' }] });
+  a = await propose({ notes: { de: 'Die Zahl war falsch.' }, translations: [{ language: 'de', headline: 'Richtig' }] });
   await as('lena');
   a = await decide('approve');
   assert.equal(needsCheck(a, 'de'), false);
@@ -112,7 +112,7 @@ test('restoring an old version of a published story is a correction too', async 
   let a = await api.getArticle('c1');
   const v1 = (await api.listVersions('c1')).at(-1);
   await refused(api.restoreVersion('c1', v1.id, {}, { revision: a.revision }), 'validation');
-  a = await api.restoreVersion('c1', v1.id, { correctionNote: 'بازگشت به متن اولیه به دلیل خطا.' }, { revision: a.revision });
+  a = await api.restoreVersion('c1', v1.id, { correctionNotes: { fa: 'بازگشت به متن اولیه به دلیل خطا.' } }, { revision: a.revision });
   assert.deepEqual([fa(a).headline, a.pendingCorrection.restoredFrom], ['تیتر درست', v1.id]);
   await as('lena'); a = await decide('approve');
   assert.equal(fa(a).headline, old);
@@ -127,6 +127,27 @@ test('confidential sources in a correction stay hidden from people without acces
   assert.doesNotMatch(JSON.stringify(await api.getCorrection('c1', a.pendingCorrection.id)), /محرمانه|phone/);
   assert.doesNotMatch(JSON.stringify(await api.getArticle('c1')), /محرمانه|phone/);
   assert.doesNotMatch(JSON.stringify(await api.listAuditLog({ pageSize: 5 })), /محرمانه|phone/);
+});
+
+test('every language readers see changing needs its own note; no other gets one', async () => {
+  await as('lena');
+  const errors = async (body) => { try { await propose(body); } catch (e) { return e.problem.errors; } return null; };
+  assert.deepEqual(await errors({ translations: undefined, bylineHidden: true, notes: { fa: NOTE } }), { 'notes.en': 'val.correctionNote', 'notes.de': 'val.correctionNote' });
+  assert.deepEqual(await errors({ translations: [{ language: 'en', headline: 'Right' }], notes: { fa: NOTE } }), { 'notes.en': 'val.correctionNote' });
+  const all = { fa: NOTE, en: 'The name is hidden.', de: 'Der Name ist verborgen.' };
+  assert.deepEqual((await propose({ translations: undefined, bylineHidden: true, notes: all })).pendingCorrection.notes, all);
+});
+
+test('migration schema 5 -> 6: a note moves to the language it was written for', () => {
+  const db = JSON.parse(storage.getItem('pn.admin.db.v1'));
+  db.schemaVersion = 5;
+  const a = db.articles[0];
+  a.correctionProposals = [{ status: 'approved', decidedAt: 't1', languages: ['de'], note: 'Die Zahl war falsch.' }];
+  a.corrections = [{ at: 't0', note: NOTE }, { at: 't1', note: 'Die Zahl war falsch.' }];
+  db.versions[0].correctionNote = NOTE;
+  migrateDb(db);
+  assert.deepEqual([db.schemaVersion, a.corrections, a.correctionProposals[0].notes, db.versions[0].correctionNotes],
+    [6, [{ at: 't0', notes: { fa: NOTE } }, { at: 't1', notes: { de: 'Die Zahl war falsch.' } }], { de: 'Die Zahl war falsch.' }, { fa: NOTE }]);
 });
 
 test('source addresses are web addresses, and the invitation log holds no email address', async () => {
@@ -145,7 +166,7 @@ test('migration schema 4 -> 5: editors may approve corrections, Lena reviews Per
   editor.permissionCodes = editor.permissionCodes.filter((c) => c !== 'correction.approve');
   db.users.find((u) => u.id === 'a2').reviewLanguages = ['de', 'en'];
   migrateDb(db);
-  assert.equal(db.schemaVersion, 5);
+  assert.equal(db.schemaVersion, 6);
   assert.deepEqual(editor.permissionCodes, seedPermissionsFor('editor'));
   assert.ok(db.users.find((u) => u.id === 'a2').reviewLanguages.includes('fa'));
 });

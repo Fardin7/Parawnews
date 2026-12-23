@@ -2,9 +2,11 @@
 // Which buttons appear comes from domain/workflow.js (the same table the server enforces).
 import { html, raw, icon, render, $ } from '../ui/dom.js';
 import { t, nameOf, fmtDateTime, fmtNum } from '../i18n/index.js';
-import { availableActions, approvedLanguages, liveLanguages, unpublishedApproved, WF_LIMITS } from '../domain/workflow.js';
+import { availableActions, approvedLanguages, liveLanguages, unpublishedApproved, isLive, WF_LIMITS } from '../domain/workflow.js';
 import { notConnectedNote, toast, announce } from '../ui/components.js';
 import { can, state, person } from '../state.js';
+import { noteLanguages } from '../domain/corrections.js';
+import { noteFields, notesView, readNotes } from './article-corrections.js';
 import { removeRecovery } from '../editor/recovery.js';
 import { api } from '../api/index.js';
 import { getEditorCtx, save, proposeCorrection, submitForReview, showErrors } from './article-edit.js';
@@ -46,7 +48,7 @@ export function statusNotices(me, article, editable) {
     out.push(html`<div class="notice notice--warn">${icon('edit')}<span><strong>${t('wf.correction.title')}</strong> ${t('wf.correction.body')}</span></div>`);
   }
   if (article.corrections?.length) {
-    out.push(html`<details class="corrections"><summary>${t('wf.corrections', { n: fmtNum(article.corrections.length) })}</summary><ul>${article.corrections.slice().reverse().map((c) => html`<li><time datetime="${c.at}">${fmtDateTime(c.at)}</time> · ${who(c.by)}${c.approvedBy ? html` · ${t('corr.approvedBy', { name: who(c.approvedBy) })}` : ''}<br><span dir="auto">${c.note}</span></li>`)}</ul></details>`);
+    out.push(html`<details class="corrections"><summary>${t('wf.corrections', { n: fmtNum(article.corrections.length) })}</summary><ul>${article.corrections.slice().reverse().map((c) => html`<li><time datetime="${c.at}">${fmtDateTime(c.at)}</time> · ${who(c.by)}${c.approvedBy ? html` · ${t('corr.approvedBy', { name: who(c.approvedBy) })}` : ''}<br>${notesView(c.notes)}</li>`)}</ul></details>`);
   }
   return html`${out}`;
 }
@@ -181,21 +183,25 @@ async function transition(req, { onFieldError } = {}) {
 export function correctionDialog() {
   return html`<dialog class="dialog" id="corr-dialog" aria-labelledby="corr-title"><form method="dialog" data-form="correction" novalidate>
     <h2 id="corr-title">${t('wf.correction.save')}</h2><p>${t('wf.correction.help')}</p>
-    <div class="field"><label class="field__label" for="corr-note">${t('wf.correction.note')}</label>
-    <textarea class="textarea" id="corr-note" name="note" rows="3" dir="auto" maxlength="${WF_LIMITS.correctionMax}" required aria-describedby="corr-err"></textarea>
-    <p class="field__error" id="corr-err" hidden>${icon('alert')}<span>${t('val.correctionNote')}</span></p></div>
+    <div id="corr-fields"></div>
     <div class="dialog__actions"><button class="btn btn--primary" type="submit" value="ok">${t('wf.correction.publish')}</button>
     <button class="btn btn--ghost" type="submit" value="cancel" formnovalidate>${t('move.cancel')}</button></div>
   </form></dialog>`;
 }
-export function openCorrection() { const d = $('#corr-dialog'); d.querySelector('form').reset(); $('#corr-err').hidden = true; d.showModal(); }
-export async function submitCorrection(form, submitter) {
+let noteLangs = [];
+/** `languages`: whose readers see the correction (domain/corrections.js noteLanguages). */
+export function openCorrection(languages) {
+  noteLangs = languages;
+  render($('#corr-fields'), noteFields('corr-note', languages));
+  $('#corr-dialog').showModal();
+}
+export async function submitCorrection(_form, submitter) {
   const d = $('#corr-dialog');
   if (submitter?.value !== 'ok') { d.close(); return; }
-  const note = form.note.value.trim();
-  if (note.length < WF_LIMITS.correctionMin) { $('#corr-err').hidden = false; form.note.setAttribute('aria-invalid', 'true'); form.note.focus(); return; }
+  const notes = readNotes('corr-note', noteLangs);
+  if (!notes) return;
   d.close();
-  await proposeCorrection(note);
+  await proposeCorrection(notes);
 }
 
 // ---------------------------------------------------------------- version history
@@ -205,7 +211,7 @@ export function historyList(versions) {
   return html`<ol class="history">${versions.slice(0, 20).map((v, i) => html`<li>
     <span class="history__head"><strong>${t('ver.number', { n: fmtNum(v.number) })}</strong> · ${t(KIND[v.kind] || 'ver.kind.edit')}${i === 0 ? html` · <em>${t('ver.current')}</em>` : ''}</span>
     <time datetime="${v.createdAt}">${fmtDateTime(v.createdAt)}</time> · ${nameOf(person(v.createdBy))}${v.approvedBy ? html` · ${t('corr.approvedBy', { name: nameOf(person(v.approvedBy)) })}` : ''}
-    ${v.correctionNote ? html`<br><span dir="auto">${t('ver.note')}: ${v.correctionNote}</span>` : ''}
+    ${v.correctionNotes ? html`<br>${t('ver.note')}: ${notesView(v.correctionNotes)}` : ''}
     <br><span class="muted" dir="ltr" lang="en">${v.summary}</span>
     <br><button type="button" class="btn btn--ghost btn--sm" data-action="ver-view" data-id="${v.id}" aria-haspopup="dialog" aria-label="${t('ver.viewN', { n: fmtNum(v.number) })}">${t('ver.view')}</button>
   </li>`)}</ol>`;
@@ -214,6 +220,12 @@ export function versionDialog() {
   return html`<dialog class="dialog dialog--wide" id="ver-dialog" aria-labelledby="ver-title"><form method="dialog" data-form="version" novalidate></form></dialog>`;
 }
 let viewing = null;
+/** Restoring changes the live languages whose text differs from the version. */
+function restoreNoteLangs(article, snapshot) {
+  const text = (x) => JSON.stringify([x.headline, x.standfirst, x.keyPoints, x.bodyHtml]);
+  const changed = snapshot.translations.filter((old) => isLive(article, old.language) && text(old) !== text(article.translations.find((x) => x.language === old.language)));
+  return noteLanguages(article, changed.map((x) => x.language));
+}
 export async function viewVersion(versionId) {
   const c = getEditorCtx();
   const v = await api.getVersion(c.id, versionId);
@@ -231,9 +243,7 @@ export async function viewVersion(versionId) {
       <aside class="ver-kp"><strong>${t('ed.keyPoints')}</strong><ul>${(fa.keyPoints || []).map((k) => html`<li>${k || '—'}</li>`)}</ul></aside>
       <div class="ver-body">${raw(sanitizeHtml(fa.bodyHtml || ''))}</div>
     </div>
-    ${canRestore && needNote ? html`<div class="field"><label class="field__label" for="ver-note">${t('wf.correction.note')}</label>
-      <textarea class="textarea" id="ver-note" name="note" rows="2" dir="auto" aria-describedby="ver-err"></textarea>
-      <p class="field__error" id="ver-err" hidden>${icon('alert')}<span>${t('val.correctionNote')}</span></p></div>` : ''}
+    ${canRestore && needNote ? noteFields('ver-note', restoreNoteLangs(c.article, v.snapshot)) : ''}
     ${canRestore ? html`<p class="field__hint">${t(needNote ? 'ver.restoreCorrection' : 'ver.restoreHelp')}</p>` : ''}
     <div class="dialog__actions">${canRestore ? html`<button class="btn btn--primary" type="submit" value="restore">${t('ver.restore')}</button>` : ''}
       <button class="btn btn--ghost" type="submit" value="close">${t('ver.close')}</button></div>`);
@@ -245,9 +255,9 @@ export async function submitVersion(form, submitter) {
   const c = getEditorCtx();
   const body = {};
   if (c.article.status === 'published') {
-    const note = form.note.value.trim();
-    if (note.length < WF_LIMITS.correctionMin) { $('#ver-err').hidden = false; form.note.setAttribute('aria-invalid', 'true'); form.note.focus(); return; }
-    body.correctionNote = note;
+    const notes = readNotes('ver-note', restoreNoteLangs(c.article, viewing.snapshot));
+    if (!notes) return;
+    body.correctionNotes = notes;
   }
   if (c.dirty && !c.correction) { if (!(await save())) return; }
   try {
@@ -259,7 +269,7 @@ export async function submitVersion(form, submitter) {
   dlg.close();
   c.dirty = false;
   removeRecovery(localStorage, state.me?.id, c.id);
-  const done = body.correctionNote ? t('wf.done.correction') : t('ver.restored', { n: fmtNum(viewing.number) });
+  const done = body.correctionNotes ? t('wf.done.correction') : t('ver.restored', { n: fmtNum(viewing.number) });
   toast(done, 'success');
   announce(done);
   window.dispatchEvent(new HashChangeEvent('hashchange'));

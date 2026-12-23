@@ -2,20 +2,44 @@
 // and "continue with this text" after a correction was sent back. Rules: domain/corrections.js.
 import { html, raw, icon, render, $ } from '../ui/dom.js';
 import { t, nameOf, fmtDateTime } from '../i18n/index.js';
-import { correctionActions } from '../domain/corrections.js';
-import { WF_LIMITS } from '../domain/workflow.js';
+import { correctionActions, checkNotes } from '../domain/corrections.js';
+import { WF_LIMITS, checkCorrectionNote } from '../domain/workflow.js';
 import { toast } from '../ui/components.js';
 import { state, person } from '../state.js';
 import { api } from '../api/index.js';
 
 const DIR = { fa: 'rtl', en: 'ltr', de: 'ltr' };
+const LANGS = Object.keys(DIR);
+
+/** One public note per language whose readers see the correction. Ids: <prefix>-<lang>. */
+export const noteFields = (prefix, languages) => html`${languages.map((l) => {
+  const id = `${prefix}-${l}`;
+  return html`<div class="field"><label class="field__label" for="${id}">${t(languages.length > 1 ? 'wf.correction.noteIn' : 'wf.correction.note', { lang: t(`lang.${l}`) })}</label>
+    <textarea class="textarea" id="${id}" name="note-${l}" rows="${languages.length > 1 ? 2 : 3}" lang="${l}" dir="${DIR[l]}" maxlength="${WF_LIMITS.correctionMax}" required aria-describedby="${id}-err"></textarea>
+    <p class="field__error" id="${id}-err" hidden>${icon('alert')}<span>${t('val.correctionNote')}</span></p></div>`;
+})}`;
+/** The notes, or null after marking what is missing and moving the focus there. */
+export function readNotes(prefix, languages) {
+  const notes = Object.fromEntries(languages.map((l) => [l, $(`#${prefix}-${l}`).value.trim()]));
+  for (const l of languages) {
+    const missing = Boolean(checkCorrectionNote(notes[l]));
+    $(`#${prefix}-${l}-err`).hidden = !missing;
+    $(`#${prefix}-${l}`).setAttribute('aria-invalid', String(missing));
+  }
+  const first = Object.keys(checkNotes(notes, languages))[0];
+  if (first) { $(`#${prefix}-${first.split('.')[1]}`).focus(); return null; }
+  return notes;
+}
+export const notesView = (notes) => html`${LANGS.filter((l) => notes?.[l]).map((l, i) => html`${i ? raw('<br>') : ''}<span lang="${l}" dir="${DIR[l]}">${notes[l]}</span>`)}`;
+const notesText = (notes) => LANGS.map((l) => notes?.[l]).filter(Boolean).join(' / ');
+
 let shown = null; // { id, revision, correction }
 
 /** What waits for a second person, or came back. `canContinue` = the current screen can load the sent-back text. */
 export function correctionNotice(me, article, { canContinue = false } = {}) {
   const c = article.pendingCorrection;
   if (!c) return '';
-  const vars = { name: nameOf(person(c.proposedBy)), time: fmtDateTime(c.proposedAt), note: c.note };
+  const vars = { name: nameOf(person(c.proposedBy)), time: fmtDateTime(c.proposedAt), note: notesText(c.notes) };
   const compare = html`<button type="button" class="btn btn--secondary btn--sm" data-action="corr-view" data-id="${article.id}" data-correction="${c.id}" data-revision="${article.revision}" aria-haspopup="dialog">${t('corr.compare')}</button>`;
   if (c.status === 'open') {
     const decide = correctionActions(me, c).includes('approve');
@@ -70,7 +94,7 @@ export async function openReview({ id, correction: correctionId, revision }) {
   const cell = (row, side) => html`<div class="corr-side corr-side--${side}"><p class="corr-side__label">${t(`corr.${side}`)}</p><div class="ver-body"${row.lang ? html` lang="${row.lang}" dir="${DIR[row.lang]}"` : html` dir="auto"`}>${row[side] || '—'}</div></div>`;
   render(dlg.querySelector('form'), html`<h2 id="corr-view-title">${t('corr.title')}</h2>
     <p class="muted">${t('corr.by', { name: nameOf(person(c.proposedBy)), time: fmtDateTime(c.proposedAt) })}</p>
-    <p dir="auto"><strong>${t('ver.note')}:</strong> ${c.note}</p>
+    <p dir="auto"><strong>${t('ver.note')}:</strong> ${notesView(c.notes)}</p>
     <div class="corr-diff" tabindex="0" role="region" aria-labelledby="corr-view-title">${rows.map((r) => html`<section class="corr-row"><h3>${r.label}</h3><div class="corr-cols">${cell(r, 'before')}${cell(r, 'after')}</div></section>`)}</div>
     ${acts.includes('send_back') ? html`<div class="field"><label class="field__label" for="corr-comment">${t('corr.comment')}</label>
       <textarea class="textarea" id="corr-comment" name="comment" rows="2" dir="auto" maxlength="${WF_LIMITS.commentMax}" aria-describedby="corr-comment-err"></textarea>

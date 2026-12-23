@@ -9,5 +9,6 @@
     <Project Path="tests/ParawNews.Admin.Api.Tests/ParawNews.Admin.Api.Tests.csproj" />
     <Project Path="tests/ParawNews.Core.Tests/ParawNews.Core.Tests.csproj" />
     <Project Path="tests/ParawNews.Data.Tests/ParawNews.Data.Tests.csproj" />
+    <Project Path="tests/ParawNews.Public.Api.Tests/ParawNews.Public.Api.Tests.csproj" />
   </Folder>
 </Solution>

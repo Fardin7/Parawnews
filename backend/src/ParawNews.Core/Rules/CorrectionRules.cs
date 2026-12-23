@@ -24,6 +24,24 @@ public static class CorrectionRules
         return article.OpenCorrection is null ? null : Violation.Conflict("correction_open");
     }
 
+    /// <summary>
+    /// Languages whose readers are told about the correction, so a note is needed in each: the changed texts, or every
+    /// live language when only shared details (sources, images, author name) change.
+    /// </summary>
+    public static IReadOnlyList<Language> NoteLanguages(Article article, IEnumerable<Language> changedTexts)
+    {
+        var changed = changedTexts.Distinct().Order().ToList();
+        return changed.Count > 0 ? changed : [.. Languages.All.Where(l => ArticleRules.IsLive(article, l))];
+    }
+
+    /// <summary>Null = every needed note is there. Otherwise the message key per missing note.</summary>
+    public static Violation? CheckNotes(LocalizedText? notes, IEnumerable<Language> languages)
+    {
+        var errors = languages.Select(l => (Language: l, Key: ArticleRules.CheckCorrectionNote(notes?[l]))).Where(x => x.Key is not null)
+            .ToDictionary(x => $"notes.{x.Language.Code()}", x => x.Key!);
+        return errors.Count > 0 ? Violation.Invalid(errors) : null;
+    }
+
     public static Violation? Blocked(Actor actor, CorrectionProposal correction, CorrectionAction action)
     {
         if (correction.Status != CorrectionStatus.Open) return Violation.Conflict("transition_not_allowed");

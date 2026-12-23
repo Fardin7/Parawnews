@@ -31,6 +31,18 @@ The yellow **Prototype tools** bar on every page switches between Homepage A and
 node build.mjs            # regenerates dist/ (109 pages: 36 per language + root)
 ```
 
+## Build the site with real stories
+
+Start both APIs with the `shared` profile (see `../backend/README.md`), then:
+
+```bash
+npm run build:live        # reads http://localhost:5090/api/v1, writes dist-live/
+npm test                  # tests of this build
+```
+
+Another API: `node build-live.mjs --api=https://<address>/api/v1` or the environment variable `PARAWNEWS_API`; another folder: `--out=`.
+If the API cannot be read, nothing changes and the exit code is 1. All pages still carry `noindex` until the launch.
+
 | You want to change… | Edit | Then |
 |---|---|---|
 | UI strings, About/Contact copy | `src/i18n/{en,de,fa}.json` | `node build.mjs` |
@@ -45,7 +57,10 @@ node build.mjs            # regenerates dist/ (109 pages: 36 per language + root
 ## Structure
 
 ```
-build.mjs                 static generator: each template rendered once per language
+build.mjs                 sample site: each template rendered once per language
+build-live.mjs            the same site with the stories of the Public API
+lib/                      site.mjs (pages + assets, both builds), public-api.mjs (reading), live-content.mjs (answers -> content files)
+test/                     tests of the live build
 src/templates/            helpers, layout (head/header/footer), components, pages
 src/i18n/                 en / de / fa UI strings (dir, locale, time zone per language)
 src/content/              sample data (stories, sections, places, authors, breaking)

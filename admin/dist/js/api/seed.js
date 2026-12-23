@@ -145,6 +145,25 @@ export function migrateDb(db) {
   if (db?.schemaVersion === 2) migrate2to3(db);
   if (db?.schemaVersion === 3) migrate3to4(db);
   if (db?.schemaVersion === 4) migrate4to5(db);
+  if (db?.schemaVersion === 5) migrate5to6(db);
+  return db;
+}
+
+/**
+ * Schema 5 -> 6: correction notes per language (v0.12.0). The old note had no language: it moves to the language it was
+ * written for when only one text was corrected, otherwise to Persian (the source).
+ */
+export function migrate5to6(db) {
+  const move = (x, from, to, lang = 'fa') => { if (x[from] !== undefined) { x[to] = { [lang]: x[from] }; delete x[from]; } };
+  for (const a of db.articles) {
+    for (const c of a.correctionProposals || []) move(c, 'note', 'notes', c.languages?.length === 1 ? c.languages[0] : 'fa');
+    for (const c of a.corrections || []) {
+      const proposal = (a.correctionProposals || []).find((p) => p.status === 'approved' && p.decidedAt === c.at);
+      move(c, 'note', 'notes', proposal ? Object.keys(proposal.notes)[0] : 'fa');
+    }
+  }
+  for (const v of db.versions || []) move(v, 'correctionNote', 'correctionNotes');
+  db.schemaVersion = 6;
   return db;
 }
 
@@ -232,7 +251,7 @@ export function buildSeed(content, now = new Date()) {
       sources: (s.sources || [SAMPLE_SOURCE]).map((src, i) => ({ id: `${s.id}-src${i + 1}`, label: { fa: src.fa, en: src.en, de: src.de }, confidential: false })),
       images: [{ mediaId: `m-${s.id}`, role: 'lead' }],
       publishedAt: s.published, createdAt: s.published, createdBy: s.author, updatedAt: s.corrected || s.published,
-      corrections: s.corrected ? [{ at: s.corrected, by: 'a2', note: s.en.correction || '', approvedBy: 'u-maria' }] : [],
+      corrections: s.corrected ? [{ at: s.corrected, by: 'a2', notes: Object.fromEntries(LANGS.map((l) => [l, s[l].correction || ''])), approvedBy: 'u-maria' }] : [],
       correctedAt: s.corrected || undefined, revision: s.corrected ? 3 : 2,
     };
     if (isB) {
@@ -279,7 +298,7 @@ export function buildSeed(content, now = new Date()) {
   audit.sort((x, y) => y.at.localeCompare(x.at));
 
   return {
-    schemaVersion: 5,
+    schemaVersion: 6,
     seededAt: nowIso,
     users,
     roles: seedRoles(),

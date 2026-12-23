@@ -74,7 +74,7 @@ internal static class ArticleEndpoints
             return summary.ToDto(articleId) with { Snapshot = snapshot.ToDto() };
         }).WithName("getVersion").ForEveryoneSignedIn();
         article.MapPost("/versions/{versionId}/restore", async (Id articleId, Id versionId, RestoreBody? body, Revision revision, Actor actor, VersionService versions, Presenter present, CancellationToken ct) =>
-            await present.ShowAsync(await versions.RestoreAsync(actor, articleId, versionId, body?.CorrectionNote, revision, ct), ct))
+            await present.ShowAsync(await versions.RestoreAsync(actor, articleId, versionId, (body?.CorrectionNotes).ToText(), revision, ct), ct))
             .WithName("restoreVersion").Needs(Permissions.ArticleEditAny);
     }
 

@@ -2,6 +2,18 @@
 
 A record of every decision, newest first. "Why" is noted so another developer can take the project over.
 
+## v0.2.0 – 2026-12-23: the site can be built from the Public API
+- `npm run build:live` reads the Public API of `backend/` and writes `dist-live/` (not committed) with the same templates as the sample site.
+  *Why built and not loaded in the browser:* readers keep fast pages that work without JavaScript, also when the API is down
+  (`backend/docs/adr/0005-public-content-and-site-build.md`).
+- If the API cannot be read completely, the build stops with exit code 1 and the last good pages stay.
+- The live site has no prototype bar, sample banner, style guide, Homepage B or "For you" strip (that strip is a fixed sample list). The ticker shows on
+  the homepage when the chief editor confirmed an item. The newest story is the lead.
+- Templates accept stories without picture, location or author, categories without stories, locations outside the sample map (list only), and stories
+  that exist in one language only: the language switch then leads to the front page of the other language.
+- `src/content/site.json` (`live: false`) and the text key `chiefEditor` are new. Both builds share `lib/site.mjs`.
+- *Verified:* `dist/` is byte-identical (109 pages). 12 tests (`npm test`), 0 broken links on the live site, no sideways scrolling at 360 px.
+
 ## Unreleased – 2026-12-12: image size chosen in the admin editor
 - `06-pages.css`: `.figure[data-width="20"]` … `"95"` (steps of 5) set the figure width in % of the text column,
   centred, from 600 px up. Phones keep full-width images. *Why:* editors can now resize images in the admin panel and

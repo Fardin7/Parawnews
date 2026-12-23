@@ -1,9 +1,9 @@
 // Page templates. Each is written once and rendered for en / de / fa.
-import { esc, html, icon, fill, STORIES, SECTIONS, PLACES, BREAKING, I18N, byPlace, bySection, storyUrl, imgUrl } from './helpers.mjs';
+import { esc, html, icon, fill, STORIES, SECTIONS, PLACES, BREAKING, I18N, byPlace, bySection, storyUrl, imgUrl, imgAlt, LIVE } from './helpers.mjs';
 import { layout } from './layout.mjs';
 import { card, lead, slot, mapCompact, mapFull, placeList, forYou, sectionBlock, newsletter } from './components.mjs';
 
-const LEAD = () => STORIES.find((s) => s.lead);
+const LEAD = () => STORIES.find((s) => s.lead) ?? STORIES[0]; // undefined: no story in this language yet
 
 /* ======================= Homepage A: lead + compact map side by side ======================= */
 export function homeA(ctx, { breaking = false } = {}) {
@@ -11,27 +11,27 @@ export function homeA(ctx, { breaking = false } = {}) {
   const body = html`<div class="container">
   <h1 class="vh">ParawNews – ${esc(ctx.t.home)}</h1>
   <div class="grid hero">
-    <div class="lg-span-8">${lead(ctx, L)}</div>
+    <div class="lg-span-8">${L ? lead(ctx, L) : ''}</div>
     <div class="lg-span-4">${mapCompact(ctx)}</div>
   </div>
   ${slot(ctx, 'ad', 'home-after-hero')}
-  ${forYou(ctx, { excludeId: L.id })}
+  ${forYou(ctx, { excludeId: L?.id })}
   ${SECTIONS.slice(0, 3).map((s) => sectionBlock(ctx, s))}
   ${slot(ctx, 'ad', 'home-mid-sections')}
   ${SECTIONS.slice(3).map((s) => sectionBlock(ctx, s))}
 </div>
 ${newsletter(ctx)}`;
-  return layout(ctx, { title: breaking ? ctx.t.breakingState : '', body, withTicker: breaking, current: 'home', canonicalPage: 'index.html' });
+  return layout(ctx, { title: breaking ? ctx.t.breakingState : '', body, withTicker: breaking || LIVE, current: 'home', canonicalPage: 'index.html' });
 }
 
 /* ======================= Homepage B: news-first, wide map band ======================= */
 export function homeB(ctx) {
   const L = LEAD();
-  const latest = STORIES.filter((s) => s.id !== L.id).slice(0, 4);
+  const latest = STORIES.filter((s) => s.id !== L?.id).slice(0, 4);
   const body = html`<div class="container">
   <h1 class="vh">ParawNews – ${esc(ctx.t.home)}</h1>
   <div class="grid hero">
-    <div class="lg-span-8">${lead(ctx, L)}</div>
+    <div class="lg-span-8">${L ? lead(ctx, L) : ''}</div>
     <section class="lg-span-4" aria-labelledby="top-title">
       <h2 class="top-list__head" id="top-title">${esc(ctx.t.latest)}</h2>
       <div class="top-list">${latest.map((s, i) => card(ctx, s, { variant: i === 0 ? 'default' : 'text', h: 3 }))}</div>
@@ -43,7 +43,7 @@ export function homeB(ctx) {
     <p class="muted" style="margin:var(--sp-2) 0 0">${esc(ctx.t.mapIntro)}</p>
     ${mapFull(ctx, 'band-map', { defaultPlace: 'kermanshah', withChips: true })}
   </section>
-  ${forYou(ctx, { excludeId: L.id })}
+  ${forYou(ctx, { excludeId: L?.id })}
   <div class="blocks-2col">${SECTIONS.map((s) => sectionBlock(ctx, s, { compact: true }))}</div>
 </div>
 ${newsletter(ctx)}`;
@@ -68,7 +68,7 @@ function keyPoints(ctx, points) {
 }
 function figure(ctx, s, L) {
   return html`<figure class="figure figure--wide">
-  <img src="${imgUrl(s)}" alt="${esc(ctx.t.imageAltPrefix + ' ' + L.caption.replace(/\s*\(.*\)\.?$/, ''))}" width="1600" height="900" fetchpriority="high" decoding="async">
+  <img src="${imgUrl(s)}" alt="${esc(imgAlt(ctx, s))}" width="1600" height="900" fetchpriority="high" decoding="async">
   <figcaption><span>${esc(L.caption)}</span><span class="credit">${esc(ctx.t.imageCredit)}</span></figcaption>
 </figure>`;
 }
@@ -89,7 +89,8 @@ function follow(ctx, s) {
 </section>`;
 }
 function related(ctx, s) {
-  const rel = STORIES.filter((x) => x.id !== s.id && (x.section === s.section || x.place === s.place)).slice(0, 3);
+  const rel = STORIES.filter((x) => x.id !== s.id && (x.section === s.section || (s.place && x.place === s.place))).slice(0, 3);
+  if (!rel.length) return '';
   return html`<section class="related" aria-labelledby="rel-title">
   <div class="section-head"><h2 id="rel-title">${esc(ctx.t.related)}</h2></div>
   <div class="section-block__grid">${rel.map((x) => card(ctx, x))}</div>
@@ -97,7 +98,7 @@ function related(ctx, s) {
 }
 
 export function article(ctx, s) {
-  return articleView(ctx, s);
+  return articleView(ctx, s, s.view);
 }
 
 /**
@@ -177,8 +178,7 @@ export function categories(ctx) {
   <ul class="cat-grid">${SECTIONS.map((sec) => {
     const latest = bySection(sec.id)[0];
     return html`<li class="cat" id="${sec.id}"><h2>${esc(sec.name[ctx.lang])}</h2><p>${esc(sec.desc[ctx.lang])}</p>
-      <p class="tag tag--neutral" style="margin:var(--sp-2) 0 0">${esc(ctx.tr('latestIn', { section: sec.name[ctx.lang] }))}</p>
-      ${card(ctx, latest, { h: 3 })}</li>`;
+${latest ? `      <p class="tag tag--neutral" style="margin:var(--sp-2) 0 0">${esc(ctx.tr('latestIn', { section: sec.name[ctx.lang] }))}</p>\n      ${card(ctx, latest, { h: 3 })}` : ''}</li>`;
   })}</ul>
 </div>`;
   return layout(ctx, { title: ctx.t.categoriesTitle, body, current: 'categories' });
@@ -197,11 +197,14 @@ export function mapPage(ctx) {
   return layout(ctx, { title: ctx.t.mapTitle, body, current: 'map' });
 }
 
+/** The region is optional: without it the comma before it goes too. */
+const placeIntro = (ctx, p) => fill(p.region[ctx.lang] ? ctx.t.placeIntro : ctx.t.placeIntro.replace(/[,،]\s*\{region\}/, ''), { place: p.name[ctx.lang], region: p.region[ctx.lang] });
+
 export function placePage(ctx, p) {
   const stories = byPlace(p.id);
   const body = html`<div class="container">
   <a class="more-link" href="map.html#place=${p.id}">${icon('back', { dir: true })} ${esc(ctx.t.backToMap)}</a>
-  <header class="page-head"><h1>${esc(ctx.tr('placeTitle', { place: p.name[ctx.lang] }))}</h1><p>${esc(ctx.tr('placeIntro', { place: p.name[ctx.lang], region: p.region[ctx.lang] }))}</p></header>
+  <header class="page-head"><h1>${esc(ctx.tr('placeTitle', { place: p.name[ctx.lang] }))}</h1><p>${esc(placeIntro(ctx, p))}</p></header>
   <div class="section-block__grid">${stories.map((s) => card(ctx, s, { h: 2, standfirst: true }))}</div>
 </div>`;
   return layout(ctx, { title: ctx.tr('placeTitle', { place: p.name[ctx.lang] }), body, current: 'map' });
@@ -247,7 +250,7 @@ export function contact(ctx) {
 
 /* ======================= Search (sample, client-side) ======================= */
 export function search(ctx) {
-  const index = STORIES.map((s) => ({ h: s[ctx.lang].headline, s: s[ctx.lang].standfirst, sec: ctx.secName(s.section), place: ctx.placeName(s.place), date: ctx.dateShort(s.published), url: storyUrl(s) }));
+  const index = STORIES.map((s) => ({ h: s[ctx.lang].headline, s: s[ctx.lang].standfirst, sec: ctx.secName(s.section), place: s.place ? ctx.placeName(s.place) : '', date: ctx.dateShort(s.published), url: storyUrl(s) }));
   const body = html`<div class="container">
   <header class="page-head"><h1>${esc(ctx.t.searchTitle)}</h1><p>${esc(ctx.t.searchHint)}</p></header>
   <form class="search-form search-form--block" role="search" action="search.html" method="get" style="max-width:36rem">
@@ -337,11 +340,11 @@ export function hub() {
 <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="assets/css/main.css"></head>
 <body><main class="hub"><div class="hub__card">
 <div style="display:flex;align-items:center;gap:12px"><svg class="brand__mark" style="width:48px;height:48px" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#C8102E"/><path d="M10 45 L25 24 L32 33 L38 26 L54 45 Z" fill="#fff"/></svg><span class="brand__word"><span class="brand__name" style="font-size:2.25rem">ParawNews</span><span class="brand__rule"></span></span></div>
-<h1 style="font-size:var(--fs-2xl)">Front-end prototype · v0.1</h1>
-<p class="muted" style="margin:0">Choose a language. All content is sample content.</p>
+${LIVE ? '<h1 class="vh">Choose a language</h1>' : `<h1 style="font-size:var(--fs-2xl)">Front-end prototype · v0.1</h1>
+<p class="muted" style="margin:0">Choose a language. All content is sample content.</p>`}
 <ul class="hub__langs">${langs}</ul>
-<h2 style="font-size:var(--fs-md)">Review shortcuts (English)</h2>
+${LIVE ? '' : `<h2 style="font-size:var(--fs-md)">Review shortcuts (English)</h2>
 <ul class="hub__links"><li><a href="en/index.html">Homepage A</a></li><li><a href="en/home-b.html">Homepage B</a></li><li><a href="en/breaking.html">Breaking state</a></li><li><a href="en/breaking-article.html">Breaking article</a></li><li><a href="en/article-c1.html">Article</a></li><li><a href="en/map.html">Full map</a></li><li><a href="en/categories.html">All sections</a></li><li><a href="en/styleguide.html">Style guide</a></li><li><a href="fa/index.html?slots=1" lang="fa">فارسی + slots</a></li></ul>
-</div></main></body></html>
+`}</div></main></body></html>
 `;
 }

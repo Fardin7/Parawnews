@@ -121,8 +121,8 @@ test('newsroom journey: reporter writes -> editor sends back -> resubmit -> appr
   await page.fill('#ed-headline', 'بازگشایی پل تاریخی کرمانشاه پس از مرمت دوساله (نمونه)');
   await page.click('[data-action="ed-correct"]');
   await ok(page, 'corr-dialog');
-  assert.equal(await page.isVisible('#corr-err'), true, 'note required');
-  await page.fill('#corr-note', 'مدت مرمت به عنوان افزوده شد.');
+  assert.equal(await page.isVisible('#corr-note-fa-err'), true, 'note required');
+  await page.fill('#corr-note-fa', 'مدت مرمت به عنوان افزوده شد.');
   await page.evaluate(() => document.querySelector('[data-wf="unpublish"]')?.setAttribute('data-stale', ''));
   await ok(page, 'corr-dialog');
   await waitDb(page, (d, i) => (d.articles.find((x) => x.id === i).correctionProposals || []).length > 0, id);

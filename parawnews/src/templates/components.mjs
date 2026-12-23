@@ -1,12 +1,12 @@
 // Reusable UI components. Every component is direction-neutral (logical CSS);
 // only the map uses physical coordinates, because geography must not mirror.
-import { esc, html, icon, PLACES, STORIES, SECTIONS, byPlace, bySection, storyUrl, imgUrl } from './helpers.mjs';
+import { esc, html, icon, PLACES, STORIES, SECTIONS, byPlace, bySection, storyUrl, imgUrl, imgAlt, hasImage, LIVE } from './helpers.mjs';
 
 /* ---------------- story card ---------------- */
 export function card(ctx, s, { variant = 'default', standfirst = false, h = 3, eager = false } = {}) {
   const L = s[ctx.lang];
-  const media = variant === 'text' ? '' :
-    `<figure class="card__media"><img src="${imgUrl(s)}" alt="${esc(ctx.t.imageAltPrefix + ' ' + L.caption.replace(/\s*\(.*\)\.?$/, ''))}" width="1600" height="900" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"></figure>`;
+  const media = variant === 'text' || !hasImage(s) ? '' :
+    `<figure class="card__media"><img src="${imgUrl(s)}" alt="${esc(imgAlt(ctx, s))}" width="1600" height="900" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"></figure>`;
   const body = html`<h${h} class="card__title"><a href="${storyUrl(s)}">${esc(L.headline)}</a></h${h}>
     ${standfirst ? `<p class="card__standfirst">${esc(L.standfirst)}</p>` : ''}
     <div class="card__meta"><a class="tag" href="categories.html#${s.section}">${esc(ctx.secName(s.section))}</a><time datetime="${s.published}">${esc(ctx.dateShort(s.published))}</time></div>`;
@@ -18,8 +18,7 @@ export function card(ctx, s, { variant = 'default', standfirst = false, h = 3, e
 export function lead(ctx, s, { split = false } = {}) {
   const L = s[ctx.lang];
   return html`<article class="lead${split ? ' lead--split' : ''}">
-  <figure class="card__media"><img src="${imgUrl(s)}" alt="${esc(ctx.t.imageAltPrefix + ' ' + L.caption.replace(/\s*\(.*\)\.?$/, ''))}" width="1600" height="900" fetchpriority="high" decoding="async"></figure>
-  <a class="tag" href="categories.html#${s.section}" style="position:relative;z-index:2;width:fit-content">${esc(ctx.secName(s.section))} · ${esc(ctx.placeName(s.place))}</a>
+${hasImage(s) ? `  <figure class="card__media"><img src="${imgUrl(s)}" alt="${esc(imgAlt(ctx, s))}" width="1600" height="900" fetchpriority="high" decoding="async"></figure>\n` : ''}  <a class="tag" href="categories.html#${s.section}" style="position:relative;z-index:2;width:fit-content">${esc(ctx.secName(s.section))}${s.place ? ` · ${esc(ctx.placeName(s.place))}` : ''}</a>
   <h2 class="lead__title"><a href="${storyUrl(s)}">${esc(L.headline)}</a></h2>
   <p class="lead__standfirst">${esc(L.standfirst)}</p>
   <div class="card__meta"><time datetime="${s.published}">${esc(ctx.dateLong(s.published))}</time><span>${esc(ctx.tr('minRead', { n: ctx.num(s.readMin) }))}</span></div>
@@ -40,7 +39,7 @@ function placePanels(ctx, mapId, { closeable = true } = {}) {
     return html`<div class="map-panel__place" data-place-panel="${p.id}" hidden>
       <div class="map-panel__head">
         <div><h3 id="${hid}" tabindex="-1">${esc(ctx.tr('storiesFrom', { place: p.name[ctx.lang] }))}</h3>
-        <p class="map-panel__region" style="margin:0">${esc(p.region[ctx.lang])} · ${esc(ctx.tr('storyCount', { n: ctx.num(byPlace(p.id).length) }))}</p></div>
+        <p class="map-panel__region" style="margin:0">${p.region[ctx.lang] ? `${esc(p.region[ctx.lang])} · ` : ''}${esc(ctx.tr('storyCount', { n: ctx.num(byPlace(p.id).length) }))}</p></div>
         ${closeable ? `<button class="icon-btn" type="button" data-panel-close>${icon('close')}<span class="vh">${esc(ctx.t.closePanel)}</span></button>` : ''}
       </div>
       <ul class="map-panel__list">${stories.map((s) => `<li><a href="${storyUrl(s)}">${esc(s[ctx.lang].headline)}</a><div class="card__meta"><span class="tag">${esc(ctx.secName(s.section))}</span><time datetime="${s.published}">${esc(ctx.dateShort(s.published))}</time></div></li>`)}</ul>
@@ -52,7 +51,7 @@ function placePanels(ctx, mapId, { closeable = true } = {}) {
 function markers(ctx, mapId, focusable) {
   // compact map: markers are pointer shortcuts only (chips below are the keyboard/SR path)
   const a11y = focusable ? '' : ' tabindex="-1" aria-hidden="true"';
-  return html`<ul class="map__markers"${focusable ? ` aria-label="${esc(ctx.t.locationsList)}"` : ' aria-hidden="true"'}>${PLACES.map((p) => {
+  return html`<ul class="map__markers"${focusable ? ` aria-label="${esc(ctx.t.locationsList)}"` : ' aria-hidden="true"'}>${PLACES.filter((p) => p.x != null).map((p) => {
     const name = p.name[ctx.lang];
     const labelStart = p.labelSide === 'start' ? ' map__label--start' : ''; // avoid label collisions
     return `<li style="--x:${p.x}%;--y:${p.y}%"><button class="map__marker" type="button" data-place="${p.id}" data-map-id="${mapId}" aria-expanded="false" aria-controls="${mapId}-panel"${a11y}><span class="map__dot"></span><span class="map__label${labelStart}">${esc(name)}</span>${focusable ? `<span class="vh"> – ${esc(ctx.tr('storyCount', { n: ctx.num(byPlace(p.id).length) }))}</span>` : ''}</button></li>`;
@@ -106,6 +105,7 @@ export function placeList(ctx) {
 /* ---------------- personalised strip ---------------- */
 const READER = { en: { place: 'berlin', section: 'tech' }, de: { place: 'munich', section: 'sports' }, fa: { place: 'kermanshah', section: 'culture' } };
 export function forYou(ctx, { excludeId } = {}) {
+  if (LIVE) return ''; // a fixed list of sample stories: nothing to show before there is a real, consented service
   const r = READER[ctx.lang];
   const picks = STORIES.filter((s) => s.id !== excludeId && (s.place === r.place || s.section === r.section)).slice(0, 4);
   return html`<section class="section for-you" aria-labelledby="for-you-title">
@@ -120,6 +120,7 @@ export function forYou(ctx, { excludeId } = {}) {
 /* ---------------- section blocks ---------------- */
 export function sectionBlock(ctx, sec, { compact = false } = {}) {
   const items = bySection(sec.id).slice(0, 3);
+  if (!items.length) return '';
   const name = sec.name[ctx.lang];
   return html`<section class="section-block" aria-labelledby="sec-${sec.id}">
   <div class="section-head"><h2 id="sec-${sec.id}"><a href="categories.html#${sec.id}">${esc(name)}</a></h2>

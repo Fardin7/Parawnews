@@ -7,7 +7,7 @@
   "menu": "منو", "close": "بستن", "mainNav": "بخش‌ها", "langNav": "زبان",
   "search": "جستجو", "searchLabel": "جستجو در ParawNews", "searchPlaceholder": "جستجوی خبر", "login": "ورود",
   "home": "صفحهٔ اصلی", "allCategories": "همهٔ بخش‌ها", "map": "نقشه", "about": "دربارهٔ ما", "contact": "تماس",
-  "breaking": "خبر فوری", "confirmedBy": "تأییدشده توسط", "dismiss": "پنهان کردن خبر فوری", "liveUpdates": "آخرین تحولات", "updatedAt": "به‌روزرسانی",
+  "breaking": "خبر فوری", "confirmedBy": "تأییدشده توسط", "chiefEditor": "سردبیر", "dismiss": "پنهان کردن خبر فوری", "liveUpdates": "آخرین تحولات", "updatedAt": "به‌روزرسانی",
   "published": "انتشار", "by": "نویسنده:", "minRead": "{n} دقیقه مطالعه", "correctedOn": "اصلاح‌شده در {date}",
   "keyPoints": "نکات کلیدی", "keyPointsNote": "نوشتهٔ خبرنگار", "sources": "منابع", "sourcesNote": "این گزارش بر چه منابعی تکیه دارد.",
   "follow": "دنبال کردن این خبر", "followTopic": "دنبال کردن موضوع: {topic}", "followRegion": "دنبال کردن منطقه: {place}", "followNote": "جای‌نگهدار طراحی؛ امکان دنبال کردن هنوز فعال نیست.",

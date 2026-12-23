@@ -37,7 +37,7 @@ const articles = seed.articles.map((a) => ({
   })),
   sources: a.sources.map((s, position) => ({ id: id(s.id), position, label: words(s.label), url: s.url, isConfidential: s.confidential, note: s.note })),
   images: a.images.map((i, position) => ({ position, mediaId: id(i.mediaId), role: i.role })),
-  corrections: a.corrections.map((c, n) => ({ id: id(`${a.id}-correction${n}`), at: c.at, byId: id(c.by), approvedById: id(c.approvedBy), note: c.note })),
+  corrections: a.corrections.map((c, n) => ({ id: id(`${a.id}-correction${n}`), at: c.at, byId: id(c.by), approvedById: id(c.approvedBy), notes: words(c.notes) })),
   isBreaking: a.isBreaking,
   breaking: a.breaking ? {
     flaggedById: id(a.breaking.flaggedBy), flaggedAt: a.breaking.flaggedAt, confirmedById: id(a.breaking.confirmedBy), confirmedAt: a.breaking.confirmedAt,

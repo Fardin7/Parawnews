@@ -7,7 +7,7 @@ using ParawNews.Core.Security;
 
 namespace ParawNews.Core.Services;
 
-public sealed record ProposeCorrection(string? Note)
+public sealed record ProposeCorrection(LocalizedText? Notes)
 {
     /// <summary>Only languages readers can see. Any other language is still ordinary translation work.</summary>
     public IReadOnlyDictionary<Language, SaveTranslation> Texts { get; init; } = new Dictionary<Language, SaveTranslation>();
@@ -54,40 +54,43 @@ public sealed class CorrectionService(ArticleService articles, IUnitOfWork unit,
             if (language != Languages.Source && text.SourceLabels is { Count: > 0 }) labels[language] = text.SourceLabels;
         }
         var content = new CorrectionContent(texts, labels, input.Tags, input.IsBylineHidden, input.Sources, input.Images, ArticleRules.CanSeeConfidentialSources(actor, article));
-        return await SaveAsync(actor, article, content, input.Note, null, ct);
+        return await SaveAsync(actor, article, content, input.Notes, null, ct);
     }
 
     /// <summary>
     /// Restoring an old version of a published story. Covers what readers see; categories, type and location are changed
     /// without a correction, and languages that are not live stay as they are.
     /// </summary>
-    internal async Task<Article> ProposeRestoreAsync(Actor actor, Article article, ArticleVersion version, ArticleSnapshot old, string? note, CancellationToken ct)
+    internal async Task<Article> ProposeRestoreAsync(Actor actor, Article article, ArticleVersion version, ArticleSnapshot old, LocalizedText? notes, CancellationToken ct)
     {
         CorrectionRules.BlockedToPropose(actor, article).ThrowIfRefused();
         var texts = old.Texts.Where(x => ArticleRules.IsLive(article, x.Key) && !x.Value.SameAs(TextSnapshot.Of(article.Translation(x.Key)))).ToDictionary(x => x.Key, x => x.Value);
         var content = new CorrectionContent(texts, new Dictionary<Language, IReadOnlyDictionary<Guid, string>>(), old.Tags, old.IsBylineHidden,
             [.. old.Sources.Select(s => new SourceInput(s.Id, s.Label, s.Url, s.IsConfidential, s.Note))],
             [.. old.Images.Select(i => new ImageInput(i.MediaId, i.Role))], ArticleRules.CanSeeConfidentialSources(actor, article));
-        return await SaveAsync(actor, article, content, note, version, ct);
+        return await SaveAsync(actor, article, content, notes, version, ct);
     }
 
-    private async Task<Article> SaveAsync(Actor actor, Article article, CorrectionContent content, string? note, ArticleVersion? restored, CancellationToken ct)
+    private async Task<Article> SaveAsync(Actor actor, Article article, CorrectionContent content, LocalizedText? notes, ArticleVersion? restored, CancellationToken ct)
     {
-        if (ArticleRules.CheckCorrectionNote(note) is { } key) throw new DomainException(Violation.Invalid("note", key));
         var draft = Copy(article);
         var changed = Apply(draft, content);
         if (changed.Count == 0) throw new DomainException(Violation.Conflict("nothing_changed"));
+        var languages = content.Texts.Keys.Union(content.SourceLabels.Keys).Order().ToList();
+        var noteLanguages = CorrectionRules.NoteLanguages(article, languages);
+        CorrectionRules.CheckNotes(notes, noteLanguages).ThrowIfRefused();
+        // A note for a language that does not change would tell its readers about a correction they cannot find.
+        notes = noteLanguages.Aggregate(new LocalizedText(), (kept, l) => kept.With(l, notes![l].Trim()));
         foreach (var language in content.Texts.Keys) ArticleService.RequireCompleteText(draft.Translation(language));
 
-        var languages = content.Texts.Keys.Union(content.SourceLabels.Keys).Order().ToList();
         article.CorrectionProposals.Add(new CorrectionProposal
         {
-            Id = Guid.CreateVersion7(), ArticleId = article.Id, ProposedById = actor.UserId, ProposedAt = clock.GetUtcNow(), Note = note!.Trim(),
+            Id = Guid.CreateVersion7(), ArticleId = article.Id, ProposedById = actor.UserId, ProposedAt = clock.GetUtcNow(), Notes = notes,
             Languages = languages.Count > 0 ? languages : [Languages.Source], ContentJson = content.ToJson(), RestoredFromId = restored?.Id,
         });
         history.Touch(article);
         var summary = restored is null ? $"Waiting for a second person. Changes: {string.Join(", ", changed)}" : $"Waiting for a second person. Restores version {restored.Number}";
-        audit.Write(actor, "correction.propose", "article", article.Id.ToString(), summary, note);
+        audit.Write(actor, "correction.propose", "article", article.Id.ToString(), summary, ForAudit(notes));
         await unit.SaveChangesAsync(ct);
         return await articles.GetAsync(actor, article.Id, ct);
     }
@@ -147,13 +150,16 @@ public sealed class CorrectionService(ArticleService articles, IUnitOfWork unit,
         }
         article.Corrections.Add(new ArticleCorrection
         {
-            Id = Guid.CreateVersion7(), ArticleId = article.Id, At = now, ById = correction.ProposedById, ApprovedById = actor.UserId, Note = correction.Note,
+            Id = Guid.CreateVersion7(), ArticleId = article.Id, At = now, ById = correction.ProposedById, ApprovedById = actor.UserId, Notes = correction.Notes,
         });
         article.CorrectedAt = now;
         await history.AddVersionAsync(actor, article, correction.RestoredFromId is null ? VersionKind.Correction : VersionKind.Restore,
-            $"Correction: {string.Join(", ", changed)}", correction.Note, correction.RestoredFromId, correction.ProposedById, actor.UserId, ct);
-        audit.Write(actor, "correction.approve", "article", article.Id.ToString(), "Correction approved and published", correction.Note);
+            $"Correction: {string.Join(", ", changed)}", correction.Notes, correction.RestoredFromId, correction.ProposedById, actor.UserId, ct);
+        audit.Write(actor, "correction.approve", "article", article.Id.ToString(), "Correction approved and published", ForAudit(correction.Notes));
     }
+
+    private static string ForAudit(LocalizedText notes) =>
+        string.Join(" / ", Languages.All.Where(l => notes[l].Length > 0).Select(l => $"{l.Code()}: {notes[l]}"));
 
     private static CorrectionProposal Find(Article article, Guid id) =>
         article.CorrectionProposals.FirstOrDefault(p => p.Id == id) ?? throw new DomainException(Violation.NotFound());

@@ -7,7 +7,7 @@
   "menu": "Menu", "close": "Close", "mainNav": "Sections", "langNav": "Language",
   "search": "Search", "searchLabel": "Search ParawNews", "searchPlaceholder": "Search stories", "login": "Sign in",
   "home": "Home", "allCategories": "All sections", "map": "Map", "about": "About", "contact": "Contact",
-  "breaking": "Breaking", "confirmedBy": "Confirmed by", "dismiss": "Hide breaking news", "liveUpdates": "Latest updates", "updatedAt": "Updated",
+  "breaking": "Breaking", "confirmedBy": "Confirmed by", "chiefEditor": "the chief editor", "dismiss": "Hide breaking news", "liveUpdates": "Latest updates", "updatedAt": "Updated",
   "published": "Published", "by": "By", "minRead": "{n} min read", "correctedOn": "Corrected on {date}",
   "keyPoints": "Key points", "keyPointsNote": "Written by the journalist", "sources": "Sources", "sourcesNote": "How we know what we report in this story.",
   "follow": "Follow this story", "followTopic": "Follow topic: {topic}", "followRegion": "Follow region: {place}", "followNote": "Design placeholder - following is not yet available.",

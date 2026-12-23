@@ -45,7 +45,7 @@ public class StoryTests
         _ = (await lena.PostAsync($"{path}/transitions", new { action = "publish_languages", languages = new[] { "en" } })).Ok;
 
         // A correction: readers keep the old text until a second person approves.
-        var proposed = await lena.PostAsync($"{path}/corrections", new { note = "The opening day was wrong.", translations = new[] { new { language = "fa", headline = "پل تازهٔ کرمانشاه یکشنبه باز شد" } } });
+        var proposed = await lena.PostAsync($"{path}/corrections", new { notes = new { fa = "The opening day was wrong." }, translations = new[] { new { language = "fa", headline = "پل تازهٔ کرمانشاه یکشنبه باز شد" } } });
         var correction = $"{path}/corrections/{proposed.Ok["pendingCorrection"]!["id"]}";
         Assert.Equal("پل تازهٔ کرمانشاه باز شد", (string)proposed.Ok["headline"]!["fa"]!);
         Assert.Equal("پل تازهٔ کرمانشاه یکشنبه باز شد", (string)(await maria.GetAsync(correction)).Ok["after"]!["translations"]![0]!["headline"]!);
@@ -53,7 +53,7 @@ public class StoryTests
         Assert.Equal("پل تازهٔ کرمانشاه باز شد", (string)(await neda.GetAsync(path)).Ok["headline"]!["fa"]!);
         var corrected = (await maria.PostAsync($"{correction}/transitions", new { action = "approve" })).Ok;
         Assert.Equal("پل تازهٔ کرمانشاه یکشنبه باز شد", (string)corrected["headline"]!["fa"]!);
-        Assert.Equal("The opening day was wrong.", (string)corrected["corrections"]![0]!["note"]!);
+        Assert.Equal("The opening day was wrong.", (string)corrected["corrections"]![0]!["notes"]!["fa"]!);
         Assert.Equal(["en"], corrected["needsCheck"]!.AsArray().Select(l => (string)l!)); // the live English text may be outdated now
 
         _ = (await maria.PostAsync($"{path}/transitions", new { action = "unpublish", reason = "The bridge closed again" })).Ok;

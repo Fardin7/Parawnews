@@ -40,7 +40,7 @@ public sealed record CorrectedText(
     Language Language, string? Headline = null, string? Standfirst = null, IReadOnlyList<string>? KeyPoints = null, string? BodyHtml = null, IReadOnlyDictionary<string, string>? SourceLabels = null);
 public sealed record TranslationTransitionBody(TranslationAction Action, string? Comment = null);
 public sealed record CorrectionInput(
-    string? Note = null, IReadOnlyList<CorrectedText>? Translations = null, IReadOnlyList<string>? Tags = null, bool? BylineHidden = null, IReadOnlyList<SourceBody>? Sources = null, IReadOnlyList<ImageBody>? Images = null);
+    LocalizedPatch? Notes = null, IReadOnlyList<CorrectedText>? Translations = null, IReadOnlyList<string>? Tags = null, bool? BylineHidden = null, IReadOnlyList<SourceBody>? Sources = null, IReadOnlyList<ImageBody>? Images = null);
 public sealed record CorrectionTransitionBody(CorrectionAction Action, string? Comment = null);
-public sealed record RestoreBody(string? CorrectionNote = null);
+public sealed record RestoreBody(LocalizedPatch? CorrectionNotes = null);
 public sealed record MediaPatch(LocalizedPatch? Alt = null, LocalizedPatch? Caption = null, string? Credit = null, MediaStatus? Status = null);

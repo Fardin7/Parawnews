@@ -122,7 +122,7 @@ internal sealed class ArticleCorrectionConfiguration : IEntityTypeConfiguration<
     public void Configure(EntityTypeBuilder<ArticleCorrection> b)
     {
         b.Property(x => x.Id).ValueGeneratedNever();
-        b.Property(x => x.Note).HasMaxLength(ArticleRules.CorrectionNoteMax);
+        b.Localized(x => x.Notes, ArticleRules.CorrectionNoteMax);
     }
 }
 
@@ -132,7 +132,7 @@ internal sealed class CorrectionProposalConfiguration : IEntityTypeConfiguration
     {
         b.Property(x => x.Id).ValueGeneratedNever();
         b.HasIndex(x => new { x.ArticleId, x.Status });
-        b.Property(x => x.Note).HasMaxLength(ArticleRules.CorrectionNoteMax);
+        b.Localized(x => x.Notes, ArticleRules.CorrectionNoteMax);
         b.Property(x => x.DecisionComment).HasMaxLength(WorkflowRules.CommentMax);
         b.PrimitiveCollection(x => x.Languages).ElementType().HasConversion<string>();
         b.HasOne<User>().WithMany().HasForeignKey(x => x.ProposedById).OnDelete(DeleteBehavior.Restrict);
@@ -147,7 +147,7 @@ internal sealed class ArticleVersionConfiguration : IEntityTypeConfiguration<Art
         b.HasIndex(x => new { x.ArticleId, x.Number }).IsUnique();
         b.HasOne<Article>().WithMany().HasForeignKey(x => x.ArticleId);
         b.HasOne<User>().WithMany().HasForeignKey(x => x.CreatedById).OnDelete(DeleteBehavior.Restrict);
-        b.Property(x => x.CorrectionNote).HasMaxLength(ArticleRules.CorrectionNoteMax);
+        b.Localized(x => x.CorrectionNotes, ArticleRules.CorrectionNoteMax);
     }
 }
 

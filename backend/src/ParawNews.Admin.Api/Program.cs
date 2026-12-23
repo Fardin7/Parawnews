@@ -17,7 +17,7 @@ services.AddSingleton<IRichTextSanitizer, PolicySanitizer>();
 services.AddSingleton(new ConnectedFeatures(signIn.Provider == SignInProvider.Microsoft
     ? new HashSet<string> { "serverPermissions", "realAuth", "externalSignIn", "twoFactorAuth" }
     : new HashSet<string> { "serverPermissions" }));
-services.AddParawNewsDatabase().AddParawNewsRepositories().AddParawNewsEditorialServices();
+services.AddParawNewsDatabase(LocalDatabase.File(configuration, environment.ContentRootPath, environment.EnvironmentName)).AddParawNewsRepositories().AddParawNewsEditorialServices();
 services.AddScoped<ArticleEndpoints.Presenter>();
 
 services.ConfigureHttpJsonOptions(o => Json.Configure(o.SerializerOptions));
@@ -37,6 +37,7 @@ if (signIn.Provider == SignInProvider.Development)
 var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
+    await LocalDatabase.CreateAsync(scope.ServiceProvider);
     await scope.ServiceProvider.GetRequiredService<DatabaseSeeder>().SeedAsync();
 #if DEBUG
     if (signIn.Provider == SignInProvider.Development) await ParawNews.Admin.Api.Development.SampleData.LoadAsync(scope.ServiceProvider);

@@ -22,7 +22,7 @@ public class HostTests
         await using var pub = new WebApplicationFactory<PublicApi::Program>();
         Assert.Equal(HttpStatusCode.OK, (await admin.CreateClient().GetAsync("/health")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await pub.CreateClient().GetAsync("/health")).StatusCode);
-        using var scope = pub.Services.CreateScope();
+        using var scope = admin.Services.CreateScope();
         Assert.Equal(6, scope.ServiceProvider.GetRequiredService<ParawNewsDbContext>().Places.Count());
     }
 
@@ -32,15 +32,6 @@ public class HostTests
     {
         await using var admin = new WebApplicationFactory<AdminApi::Program>().WithWebHostBuilder(b => b.ConfigureServices(s => s.AddSingleton<IStartupFilter, ForgottenEndpoint>()));
         Assert.Equal(HttpStatusCode.Unauthorized, (await admin.CreateClient().GetAsync("/forgotten")).StatusCode);
-    }
-
-    [Fact]
-    public async Task The_public_host_has_nothing_that_can_write_or_reveal_drafts()
-    {
-        await using var pub = new WebApplicationFactory<PublicApi::Program>();
-        using var scope = pub.Services.CreateScope();
-        foreach (var type in new[] { typeof(ArticleService), typeof(WorkflowService), typeof(AccountService), typeof(IArticleRepository), typeof(IUserRepository), typeof(IAuditLog), typeof(IUnitOfWork) })
-            Assert.Null(scope.ServiceProvider.GetService(type));
     }
 
     [Fact]

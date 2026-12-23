@@ -4,11 +4,9 @@ using ParawNews.Core.Security;
 
 namespace ParawNews.Core.Rules;
 
-public sealed record TickerItem(string Slug, string Label, DateTimeOffset? PublishedAt, DateTimeOffset ConfirmedAt);
-
 /// <summary>
 /// The fast lane, never unchecked: whoever edits the story flags it, the chief editor confirms, and the ticker shows it
-/// only while it is confirmed AND the story is live in that language.
+/// only while it is confirmed AND the story is live in that language (IPublishedContent.BreakingAsync).
 /// </summary>
 public static class BreakingRules
 {
@@ -40,12 +38,4 @@ public static class BreakingRules
         if (!article.IsBreaking) return Violation.Conflict("not_breaking");
         return TextRules.CheckLength(reason, TextRules.ReasonMin, TextRules.ReasonMax, "val.reason") is { } key ? Violation.Invalid("reason", key) : null;
     }
-
-    /// <summary>What the ticker shows in one language: the newest confirmed item, or null (ticker hidden).</summary>
-    public static TickerItem? Ticker(IEnumerable<Article> articles, Language language) => articles
-        .Where(a => a.IsBreaking && a.Breaking.ConfirmedAt is not null && ArticleRules.IsLive(a, language)
-            && !string.IsNullOrWhiteSpace(a.Breaking.TickerLabel[language]))
-        .OrderByDescending(a => a.Breaking.ConfirmedAt)
-        .Select(a => new TickerItem(a.Slug, a.Breaking.TickerLabel[language].Trim(), a.PublishedAt, a.Breaking.ConfirmedAt!.Value))
-        .FirstOrDefault();
 }

@@ -20,7 +20,7 @@ import { validatePlaceInput, placeRecord } from '../domain/places.js';
 
 const DB_KEY = 'pn.admin.db.v1';
 const SESSION_KEY = 'pn.admin.session';
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 6;
 const LANGS = ['fa', 'en', 'de'];
 const STATUSES = ['draft', 'in_review', 'approved', 'scheduled', 'published', 'unpublished'];
 const OPEN_STATUSES = ['draft', 'in_review', 'approved'];
@@ -161,18 +161,19 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
   }
   const sendToReview = (t) => { t.status = 'awaiting_review'; delete t.reviewerId; delete t.reviewedAt; };
   /** Saves a correction for a second person. `content` holds complete texts; readers see nothing yet. */
-  function propose(a, u, content, note, extra = {}) {
-    const { problem, changed, languages } = checkProposal(u, a, content, note);
+  function propose(a, u, content, input, extra = {}) {
+    const { problem, changed, languages, notes } = checkProposal(u, a, content, input);
     if (problem) throw new ApiError(problem.status, problem.code, `Cannot propose: ${problem.code}`, problem.errors ? { errors: problem.errors } : undefined);
     a.correctionProposals = a.correctionProposals || [];
     db.counters.correction = (db.counters.correction || 0) + 1;
-    const c = { id: `cp-${db.counters.correction}`, status: 'open', proposedBy: u.id, proposedAt: now().toISOString(), note: note.trim(), languages, ...extra, content: clone(content) };
+    const c = { id: `cp-${db.counters.correction}`, status: 'open', proposedBy: u.id, proposedAt: now().toISOString(), notes, languages, ...extra, content: clone(content) };
     a.correctionProposals.push(c);
     a.revision += 1; a.updatedAt = c.proposedAt;
-    audit(u, 'correction.propose', 'article', a.id, `Waiting for a second person. Changes: ${changed.join(', ')}`, c.note);
+    audit(u, 'correction.propose', 'article', a.id, `Waiting for a second person. Changes: ${changed.join(', ')}`, auditNotes(c.notes));
     save(db);
     return view(a, u);
   }
+  const auditNotes = (notes) => LANGS.filter((l) => notes[l]).map((l) => `${l}: ${notes[l]}`).join(' / ');
   function findArticle(id, user) {
     const a = db.articles.find((x) => x.id === id);
     if (!a || !canViewArticle(user, a)) throw notFound('Article'); // 404, not 403: don't reveal existence
@@ -961,7 +962,7 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       if (input.images?.some((im) => !db.media.some((m) => m.id === im.mediaId))) errors.images = 'val.images';
       if (Object.keys(errors).length) throw validation(errors);
       const content = { texts, sourceLabels, tags: input.tags, bylineHidden: input.bylineHidden, sources: input.sources, images: input.images, mayChangeConfidential: canSeeConfidential(u, a) };
-      return propose(a, u, content, input.note);
+      return propose(a, u, content, input.notes);
     }),
     /** The story as readers see it now, and as it would be with the correction. */
     getCorrection: op((id, correctionId) => {
@@ -989,10 +990,10 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
         const changed = applyCorrection(a, c.content, { nextId: () => `${a.id}-s${++db.counters.source}` });
         if (c.content.texts.fa) sourceTextChanged(a, u); // first mark English and German, then clear the ones corrected here
         for (const l of Object.keys(c.content.texts)) Object.assign(a.translations.find((t) => t.language === l), { updatedAt: ts, updatedBy: c.proposedBy, reviewerId: u.id, reviewedAt: ts, sourceChangedAt: undefined });
-        a.corrections = [...(a.corrections || []), { at: ts, by: c.proposedBy, approvedBy: u.id, note: c.note }];
+        a.corrections = [...(a.corrections || []), { at: ts, by: c.proposedBy, approvedBy: u.id, notes: c.notes }];
         a.correctedAt = ts;
-        pushVersion(a, { id: c.proposedBy }, c.restoredFrom ? 'restore' : 'correction', `Correction: ${changed.join(', ')}`, { correctionNote: c.note, approvedBy: u.id, ...(c.restoredFrom ? { restoredFrom: c.restoredFrom } : {}) });
-        audit(u, 'correction.approve', 'article', a.id, 'Correction approved and published', c.note);
+        pushVersion(a, { id: c.proposedBy }, c.restoredFrom ? 'restore' : 'correction', `Correction: ${changed.join(', ')}`, { correctionNotes: c.notes, approvedBy: u.id, ...(c.restoredFrom ? { restoredFrom: c.restoredFrom } : {}) });
+        audit(u, 'correction.approve', 'article', a.id, 'Correction approved and published', auditNotes(c.notes));
       } else if (req.action === 'send_back') {
         c.decisionComment = req.comment.trim();
         audit(u, 'correction.sendBack', 'article', a.id, 'Correction sent back; readers keep the current text', c.decisionComment);
@@ -1026,7 +1027,7 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
           const { headline, standfirst, keyPoints, bodyHtml } = t;
           if (isLive(a, t.language) && ['headline', 'standfirst', 'keyPoints', 'bodyHtml'].some((k) => JSON.stringify(t[k]) !== JSON.stringify(cur[k]))) texts[t.language] = { headline, standfirst, keyPoints, bodyHtml };
         }
-        return propose(a, u, { texts, sourceLabels: {}, tags: snap.tags || [], bylineHidden: snap.bylineHidden, sources: snap.sources, images: snap.images, mayChangeConfidential: canSeeConfidential(u, a) }, body.correctionNote, { restoredFrom: v.id });
+        return propose(a, u, { texts, sourceLabels: {}, tags: snap.tags || [], bylineHidden: snap.bylineHidden, sources: snap.sources, images: snap.images, mayChangeConfidential: canSeeConfidential(u, a) }, body.correctionNotes, { restoredFrom: v.id });
       }
       // Content only; status, workflow dates and history stay as they are (history is never rewritten).
       for (const t of a.translations) {

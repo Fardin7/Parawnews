@@ -9,9 +9,11 @@ namespace ParawNews.Core.Tests;
 public class CorrectionTests
 {
     private const string Note = "The date was wrong and is corrected.";
+    /// <summary>A note in all three languages; only the ones readers need are kept.</summary>
+    private static readonly LocalizedText Notes = new(Note, Note + " (en)", Note + " (de)");
 
     private static ProposeCorrection Headline(string text, Language language = Language.Fa) =>
-        new(Note) { Texts = new Dictionary<Language, SaveTranslation> { [language] = new() { Headline = text } } };
+        new(Notes) { Texts = new Dictionary<Language, SaveTranslation> { [language] = new() { Headline = text } } };
 
     /// <summary>Published in Persian and English; written by the reporter, English approved by the editor.</summary>
     private static async Task<Guid> Bilingual(Newsroom room)
@@ -54,9 +56,9 @@ public class CorrectionTests
         var story = await room.Decide(Newsroom.Chief, id, CorrectionAction.Approve);
         Assert.Equal(("Right", true, "a", room.Clock.Now), (story.Translation(Language.Fa).Headline, story.IsBylineHidden, story.Tags.Single(), story.CorrectedAt));
         var entry = Assert.Single(story.Corrections);
-        Assert.Equal((Note, Newsroom.Editor, Newsroom.Chief, room.Clock.Now), (entry.Note, entry.ById, entry.ApprovedById, entry.At));
+        Assert.Equal((new LocalizedText(Note), Newsroom.Editor, Newsroom.Chief, room.Clock.Now), (entry.Notes, entry.ById, entry.ApprovedById, entry.At));
         var version = (await room.Versions(id)).MaxBy(v => v.Number)!;
-        Assert.Equal((VersionKind.Correction, Newsroom.Editor, (Guid?)Newsroom.Chief, Note), (version.Kind, version.CreatedById, version.ApprovedById, version.CorrectionNote));
+        Assert.Equal((VersionKind.Correction, Newsroom.Editor, (Guid?)Newsroom.Chief, new LocalizedText(Note)), (version.Kind, version.CreatedById, version.ApprovedById, version.CorrectionNotes));
         Assert.Equal(["correction.approve", "correction.propose"], (await room.Audit("correction")).Select(e => e.Action));
         await Expect.Refused("transition_not_allowed", () => room.Decide(Newsroom.Chief, id, CorrectionAction.Approve));
     }
@@ -76,7 +78,7 @@ public class CorrectionTests
     {
         using var room = await Newsroom.OpenAsync();
         var id = await room.Published(Newsroom.Reporter);
-        await Expect.Refused("validation", () => room.Propose(Newsroom.Editor, id, Headline("x") with { Note = "typo" }), "note", "val.correctionNote");
+        await Expect.Refused("validation", () => room.Propose(Newsroom.Editor, id, Headline("x") with { Notes = new("typo", Note) }), "notes.fa", "val.correctionNote");
         await Expect.Refused("nothing_changed", () => room.Propose(Newsroom.Editor, id, Headline("Headline fa")));
         await Expect.Refused("preconditions_failed", () => room.Propose(Newsroom.Editor, id, Headline(" ")), "headline", "val.headline");
         await Expect.Refused("validation", () => room.Propose(Newsroom.Editor, id, Headline(new string('x', 201))), "headline", "val.tooLong");
@@ -84,8 +86,28 @@ public class CorrectionTests
         await Expect.Refused("forbidden", () => room.Propose(Newsroom.Reporter, id, Headline("x")));
         var draft = await room.ReadyDraft(Newsroom.Reporter);
         await Expect.Refused("transition_not_allowed", () => room.Propose(Newsroom.Editor, draft, Headline("x")));
-        await room.Propose(Newsroom.Editor, id, new(Note) { Texts = new Dictionary<Language, SaveTranslation> { [Language.Fa] = new() { BodyHtml = "<p>New<script></p>" } } });
+        await room.Propose(Newsroom.Editor, id, new(Notes) { Texts = new Dictionary<Language, SaveTranslation> { [Language.Fa] = new() { BodyHtml = "<p>New<script></p>" } } });
         Assert.DoesNotContain("<script>", (await room.Decide(Newsroom.Chief, id, CorrectionAction.Approve)).Translation(Language.Fa).BodyHtml);
+    }
+
+    [Fact]
+    public async Task Every_language_readers_see_changing_needs_its_own_note_and_no_other_gets_one()
+    {
+        using var room = await Newsroom.OpenAsync();
+        var id = await Bilingual(room);
+        async Task<LocalizedText> Correct(ProposeCorrection correction)
+        {
+            room.Clock.Now += TimeSpan.FromMinutes(1);
+            await room.Propose(Newsroom.Editor, id, correction);
+            return (await room.Decide(Newsroom.Chief, id, CorrectionAction.Approve)).Corrections.MaxBy(c => c.At)!.Notes;
+        }
+        Assert.Equal(new("", Notes.En), await Correct(Headline("Right", Language.En)));
+        await Expect.Refused("validation", () => room.Propose(Newsroom.Editor, id, Headline("Wrong note", Language.En) with { Notes = new(Note) }), "notes.en", "val.correctionNote");
+
+        // Shared details: readers of every live language see them. German is not live.
+        var details = new ProposeCorrection(Notes) { IsBylineHidden = true };
+        await Expect.Refused("validation", () => room.Propose(Newsroom.Editor, id, details with { Notes = new(Note) }), "notes.en", "val.correctionNote");
+        Assert.Equal(new(Notes.Fa, Notes.En), await Correct(details));
     }
 
     [Fact]
@@ -146,10 +168,10 @@ public class CorrectionTests
         await room.Decide(Newsroom.Chief, id, CorrectionAction.Approve);
         room.Clock.Now += TimeSpan.FromMinutes(1);
         var editor = await room.As(Newsroom.Editor);
-        Task<Article> Restore(Guid version, string? note) => room.Ask<VersionService, Article>(s => s.RestoreAsync(editor, id, version, note));
-        await Expect.Refused("validation", () => Restore(old.Id, null), "note", "val.correctionNote");
-        await Expect.Refused("preconditions_failed", () => Restore(first.Id, Note)); // the first version was empty
-        Assert.Equal("Worse", (await Restore(old.Id, Note)).Translation(Language.Fa).Headline);
+        Task<Article> Restore(Guid version, LocalizedText? note) => room.Ask<VersionService, Article>(s => s.RestoreAsync(editor, id, version, note));
+        await Expect.Refused("validation", () => Restore(old.Id, null), "notes.fa", "val.correctionNote");
+        await Expect.Refused("preconditions_failed", () => Restore(first.Id, Notes)); // the first version was empty
+        Assert.Equal("Worse", (await Restore(old.Id, Notes)).Translation(Language.Fa).Headline);
         var story = await room.Decide(Newsroom.Chief, id, CorrectionAction.Approve);
         Assert.Equal(("Headline fa", 2), (story.Translation(Language.Fa).Headline, story.Corrections.Count));
         var version = (await room.Versions(id)).MaxBy(v => v.Number)!;
@@ -194,7 +216,7 @@ public class CorrectionTests
     {
         using var room = await Newsroom.OpenAsync();
         var id = await Bilingual(room);
-        await room.Propose(Newsroom.Editor, id, new(Note) { Texts = new Dictionary<Language, SaveTranslation> { [Language.Fa] = new() { Headline = "Right" }, [Language.En] = new() { Headline = "Right too" } } });
+        await room.Propose(Newsroom.Editor, id, new(Notes) { Texts = new Dictionary<Language, SaveTranslation> { [Language.Fa] = new() { Headline = "Right" }, [Language.En] = new() { Headline = "Right too" } } });
         var story = await room.Decide(Newsroom.Chief, id, CorrectionAction.Approve);
         Assert.Null(story.Translation(Language.En).SourceChangedAt);
         Assert.Equal(TranslationStatus.Approved, story.Translation(Language.En).Status);

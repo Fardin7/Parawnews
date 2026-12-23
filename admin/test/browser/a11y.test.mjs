@@ -64,7 +64,7 @@ for (const lang of ['fa', 'en']) for (const width of [360, 1366]) {
       await page.fill('#ed-headline', 'عنوان اصلاح‌شده برای آزمون');
       await page.click('[data-action="ed-correct"]'); await page.waitForSelector('#corr-dialog[open]');
       await check(page, `${lang} ${width} correction note`, out); views++;
-      await page.fill('#corr-note', 'عنوان اصلاح شد.'); await page.click('#corr-dialog button[value=ok]');
+      await page.fill('#corr-note-fa', 'عنوان اصلاح شد.'); await page.click('#corr-dialog button[value=ok]');
       await page.waitForSelector('#corr-notice');
       await check(page, `${lang} ${width} correction waiting`, out); views++;
       await page.click('[data-action="logout"]'); await page.waitForSelector('[data-form="login"]');

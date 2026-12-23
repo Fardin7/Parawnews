@@ -10,7 +10,7 @@ Versions are fixed in `Directory.Packages.props`. No paid licence, no telemetry 
 | HtmlSanitizer (with AngleSharp 1.11.3 and AngleSharp.Css 1.6.1, MIT) | 11.0.103 | MIT | Admin API |
 | Microsoft.AspNetCore.Authentication.OpenIdConnect (with Microsoft.IdentityModel, MIT) | 10.0.16 | MIT | Admin API |
 | Microsoft.Bcl.Cryptography | 10.0.16 | MIT | Admin API; only to replace a vulnerable version |
-| Microsoft.EntityFrameworkCore.Sqlite (with SQLite, public domain, and SQLitePCLRaw, Apache-2.0) | 10.0.16 | MIT | tests only |
+| Microsoft.EntityFrameworkCore.Sqlite (with SQLite, public domain, and SQLitePCLRaw, Apache-2.0) | 10.0.16 | MIT | local development and tests |
 | Microsoft.AspNetCore.Mvc.Testing | 10.0.16 | MIT | tests only |
 | Microsoft.NET.Test.Sdk | 17.14.1 | MIT | tests only |
 | xunit, xunit.runner.visualstudio | 2.9.3, 3.1.4 | Apache-2.0 | tests only |

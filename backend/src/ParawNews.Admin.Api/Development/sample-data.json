@@ -1273,7 +1273,11 @@
      "at": "2026-11-12T09:15:00Z",
      "byId": "84d0c2f8-4bba-8e36-810b-6f1677d5b69d",
      "approvedById": "7cf59583-dc37-8218-8db9-1764b5ac6347",
-     "note": "An earlier version of this article gave the wrong quarter for the terminal opening."
+     "notes": {
+      "fa": "در نسخهٔ قبلی این گزارش، فصل افتتاح پایانه نادرست ذکر شده بود.",
+      "en": "An earlier version of this article gave the wrong quarter for the terminal opening.",
+      "de": "In einer früheren Version wurde das falsche Quartal für die Terminaleröffnung genannt."
+     }
     }
    ],
    "isBreaking": false,

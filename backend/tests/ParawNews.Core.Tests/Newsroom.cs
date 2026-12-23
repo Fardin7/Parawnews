@@ -3,9 +3,11 @@ using Microsoft.Extensions.DependencyInjection;
 using ParawNews.Core.Abstractions;
 using ParawNews.Core.Common;
 using ParawNews.Core.Entities;
+using ParawNews.Core.Publishing;
 using ParawNews.Core.Security;
 using ParawNews.Core.Services;
 using ParawNews.Data;
+using ParawNews.Data.Repositories;
 using ParawNews.Data.Seed;
 
 namespace ParawNews.Core.Tests;
@@ -22,18 +24,23 @@ public sealed class Newsroom : IDisposable
     private readonly ServiceProvider _services;
     public TestClock Clock { get; } = new();
 
-    private Newsroom()
+    private Newsroom(string? file)
     {
-        _services = new ServiceCollection()
+        var database = Guid.NewGuid().ToString();
+        var services = new ServiceCollection()
             .AddSingleton<TimeProvider>(Clock)
             .AddSingleton<IRichTextSanitizer, FakeSanitizer>()
-            .AddParawNewsDatabase(Guid.NewGuid().ToString()).AddParawNewsRepositories().AddParawNewsEditorialServices()
-            .BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
+            .AddParawNewsDatabase(file).AddParawNewsRepositories().AddParawNewsEditorialServices()
+            .AddScoped<IPublishedContent, PublishedContent>();
+        if (file is null) services.AddDbContext<ParawNewsDbContext>(o => o.UseInMemoryDatabase(database));
+        _services = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
     }
 
-    public static async Task<Newsroom> OpenAsync()
+    /// <param name="file">A SQLite file that another host reads too; null = in memory.</param>
+    public static async Task<Newsroom> OpenAsync(string? file = null)
     {
-        var room = new Newsroom();
+        var room = new Newsroom(file);
+        using (var scope = room._services.CreateScope()) await LocalDatabase.CreateAsync(scope.ServiceProvider);
         await room.Do<DatabaseSeeder>(s => s.SeedAsync());
         await room.Do<ParawNewsDbContext>(async db =>
         {

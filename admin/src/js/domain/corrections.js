@@ -96,22 +96,33 @@ export function applyCorrection(article, content, { nextId = () => 'new' } = {})
 }
 
 /**
- * Checks a new correction. Returns { problem } or { changed, languages }.
+ * Languages whose readers are told about the correction, so a note is needed in each: the changed texts, or every live
+ * language when only shared details (sources, images, author name) change.
+ */
+export const noteLanguages = (article, textLanguages) => LANGS.filter((l) => (textLanguages.length ? textLanguages.includes(l) : isLive(article, l)));
+/** { 'notes.<lang>': i18n key } for every missing or too short note; empty = fine. */
+export const checkNotes = (notes, languages) => Object.fromEntries(languages.map((l) => [`notes.${l}`, checkCorrectionNote(notes?.[l])]).filter(([, key]) => key));
+/** Only the notes that are needed: any other would tell readers about a correction they cannot find. */
+export const keepNotes = (notes, languages) => Object.fromEntries(languages.map((l) => [l, notes[l].trim()]));
+
+/**
+ * Checks a new correction. Returns { problem } or { changed, languages, notes }.
  * `content` is complete text per language (already merged with what the story has).
  */
-export function checkProposal(user, article, content, note) {
+export function checkProposal(user, article, content, notes) {
   const block = proposeBlockReason(user, article);
   if (block) return { problem: correctionProblem(block) };
   const langs = LANGS.filter((l) => content.texts?.[l] || content.sourceLabels?.[l]);
   if (langs.some((l) => !isLive(article, l))) return { problem: { status: 409, code: 'language_not_live' } };
-  const noteKey = checkCorrectionNote(note);
-  if (noteKey) return { problem: { status: 400, code: 'validation', errors: { note: noteKey } } };
   const copy = structuredClone(article);
   const changed = applyCorrection(copy, content);
   if (!changed.length) return { problem: { status: 409, code: 'nothing_changed' } };
+  const needed = noteLanguages(article, langs);
+  const errors = checkNotes(notes, needed);
+  if (Object.keys(errors).length) return { problem: { status: 400, code: 'validation', errors } };
   for (const l of langs) {
     const errors = validateTranslation(copy.translations.find((t) => t.language === l));
     if (Object.keys(errors).length) return { problem: { status: 422, code: 'preconditions_failed', errors } };
   }
-  return { changed, languages: langs.length ? langs : ['fa'] };
+  return { changed, languages: langs.length ? langs : ['fa'], notes: keepNotes(notes, needed) };
 }

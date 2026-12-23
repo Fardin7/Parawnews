@@ -7,9 +7,9 @@ Read this first. It exists so a new session does not have to re-explore the repo
 
 ParawNews (brand spelling fixed, domain **paranews.com**, no tagline — "Voice of Kermanshah" is removed) is a professional multi-section news site for readers in Iran, Germany and worldwide. Sections: Politics, Economy, Culture, Sports, Tech, Local/Regional. This repo is the **first front-end release** (v0.1.x): static HTML/CSS/minimal JS in **English, German (LTR) and Persian (RTL)**, desktop/tablet/mobile, hosted locally. Signature feature: an **interactive map** where clicking a place shows its local stories. Brand owner/client: Hedi. Principles: trust first, calm, no ads shown, no autoplay, WCAG 2.2 AA, no analytics/tracking.
 
-**Admin panel (editor CMS)** lives in `admin/` (v0.11.x, all 6 phases done + image resize + categories/content types + locations + dynamic roles/permissions + corrections with a second person; runs with the mock or the real Admin API): Persian-first newsroom panel for reporters, editors, chief editor (Maria) and administrators, with a mock data layer and a client generated from `contracts/openapi.yaml` for the C#/.NET back end in `backend/`. Brief + phase plan: `admin/README.md`, decisions: `admin/docs/adr/`, handover: `admin/docs/{ACCEPTANCE,SECURITY,ACCESSIBILITY}.md`.
+**Admin panel (editor CMS)** lives in `admin/` (v0.12.x, all 6 phases done + image resize + categories/content types + locations + dynamic roles/permissions + corrections with a second person and a note per language; runs with the mock or the real Admin API): Persian-first newsroom panel for reporters, editors, chief editor (Maria) and administrators, with a mock data layer and a client generated from `contracts/openapi.yaml` for the C#/.NET back end in `backend/`. Brief + phase plan: `admin/README.md`, decisions: `admin/docs/adr/`, handover: `admin/docs/{ACCEPTANCE,SECURITY,ACCESSIBILITY}.md`.
 
-**Back end** lives in `backend/` (v0.2.x, phases 1 and 2 of 4 done: shared core + complete Admin API with sign-in; Microsoft Entra ID chosen as identity provider but not connected, Public API still empty): .NET 10, Admin API + Public API on one core. Read `backend/README.md`, then `backend/docs/{adr,OPEN-QUESTIONS.md}`. Every phase needs Fardin's approval of its plan first.
+**Back end** lives in `backend/` (v0.3.x, phases 1 to 3 of 4 done: shared core, complete Admin API with sign-in, read-only Public API from which the public site is built; Microsoft Entra ID chosen as identity provider but not connected): .NET 10, Admin API + Public API on one core. Read `backend/README.md`, then `backend/docs/{adr,OPEN-QUESTIONS.md}`. Every phase needs Fardin's approval of its plan first.
 
 **Out of scope for now:** analytics, paywall logic, AI summaries, TTS, automatic translation, live blog. **Framework choice is open** (decided in a separate expert meeting) — do not introduce one without asking.
 
@@ -29,7 +29,10 @@ admin/                     see the admin/ block below
 ```
 parawnews/
   build.mjs              zero-dep static generator: renders every template once per language -> dist/
-  package.json           scripts only (build, serve, contrast, images); NO dependencies, no npm install needed
+  build-live.mjs         same site from the Public API (backend/) -> dist-live/ (not committed); all or nothing
+  lib/                   site.mjs (assets + page list, both builds), public-api.mjs (reads the API, retries), live-content.mjs (pure: answers -> content files)
+  test/                  node:test of the live build with a stand-in API
+  package.json           scripts only (build, build:live, test, serve, contrast, images); NO dependencies, no npm install needed
   README.md              run/edit instructions, page list, verification done
   CHANGELOG.md           detailed decision log (newest first, with "why")
   docs/SPEC.md           tokens, contrast ratios, type scale, breakpoints, component states, RTL, a11y,
@@ -51,6 +54,7 @@ parawnews/
                          body text + sources come from shared i18n templates (e.g. t.sourceTpl), not per story
     sections.json        6 sections {id, name{}, desc{}}
     places.json          6 places (berlin, cologne, munich, kermanshah, tehran, shiraz) {lat, lon, x, y (% on SVG map), name{}, region{}}
+    site.json            {live:false}; the live build writes true -> no prototype bar, sample banner, sample-only pages or "For you"
     authors.json, breaking.json (one item; shown ONLY if confirmedBy + confirmedAt are set)
   src/assets/css/02-base … 06-pages.css   concatenated after ../shared/css/01-tokens.css into dist/assets/css/main.css
   src/assets/js/main.js  progressive enhancement only: mobile menu, ticker dismiss, map panel/bottom sheet
@@ -117,7 +121,7 @@ admin/
                          movedOrder, checkReorder); places.js (locations: validatePlaceInput, parseCoord (Persian digits),
                          mapPosition (lat/lon -> % on the sample SVG map or null), placeRecord, placeLabel)
   test/                  node:test: permissions, feature-flags, mock-adapter (+ contract conformance), mock-editor, editor-rules,
-                         workflow, translations, breaking, media, accounts, access, preview, hardening, figure, taxonomy, places, corrections, http-adapter, i18n, contrast; test/browser/ real-api (panel against backend/, needs .NET SDK) + Playwright editor + taxonomy + access +
+                         workflow, translations, breaking, media, accounts, access, preview, hardening, figure, taxonomy, places, corrections, http-adapter, i18n, contrast; test/browser/ real-api (panel -> both APIs -> built public site, needs .NET SDK) + Playwright editor + taxonomy + access +
                          workflow + languages + phase5 + e2e (journey, roles, nc controls, sign-out, idle, no external requests) + a11y (axe-core
                          sweep, keyboard) (harness.mjs serves dist, records page.errors + page.external; skipped if Playwright/axe-core missing);
                          test/fixtures/ Word + Google Docs paste HTML
@@ -127,17 +131,19 @@ admin/
 ```
 backend/                 .NET 10 solution (ParawNews.slnx); versions in Directory.Packages.props; warnings are errors
   src/ParawNews.Core/    no web, no database: Common/ (Language, LocalizedText, Violation/DomainException), Security/ (Permissions = 27 codes,
-                         SeedRoles, Actor), Entities/, Abstractions/ (repositories, IAuditLog append + read only, IRichTextSanitizer),
+                         SeedRoles, Actor), Entities/, Publishing/ (IPublishedContent + everything that may leave the house), Abstractions/ (repositories, IAuditLog append + read only, IRichTextSanitizer),
                          Rules/ (pure; C# twin of admin/src/js/domain), Services/ (load, check, change, version, audit, save)
   src/ParawNews.Data/    ParawNewsDbContext (refuses changes to audit log and versions), Configurations/, Repositories/, Seed/;
-                         AddParawNewsDatabase is the only place that names an engine (in memory)
+                         AddParawNewsDatabase / AddParawNewsPublishedContent are the only place that names an engine (in memory, or the SQLite file of Database:File in
+                         Development); Repositories/PublishedContent.cs = the ONE reader of public content
   src/ParawNews.Admin.Api/   port 5080, fallback policy = closed, all 56 operations: Endpoints/ (address + permission + service call),
                          Contract/ (DTOs + mapping), Security/ (cookie session, OpenID Connect, policies, CSRF, limits, headers, PolicySanitizer), Http/ (JSON, problems),
                          Development/ (sign-in without password + sample-data.json; Debug builds only)
-  src/ParawNews.Public.Api/  port 5090, registers no repository and no service that writes; only /health so far
+  src/ParawNews.Public.Api/  port 5090, five GET operations under /api/v1/public; registers no repository and no service that writes; 60 s answer cache
   tests/ParawNews.Core.Tests/  Newsroom.cs = test newsroom on an in-memory database; PanelParityTests compares with fixtures/js-rules.json
   tests/ParawNews.Admin.Api.Tests/  running API; every call checked against contracts/openapi.yaml (Newsroom.cs = factory + Person helper)
   tests/ParawNews.Data.Tests/  mapping on SQLite in memory, both hosts
+  tests/ParawNews.Public.Api.Tests/  Site.cs (newsroom + running API on one SQLite file), visibility and leak tests, contract
   tools/export-js-rules.mjs    panel rules -> tests/fixtures/js-rules.json; export-sample-data.mjs: panel seed -> Development/sample-data.json
 ```
 
@@ -163,7 +169,9 @@ backend/                 .NET 10 solution (ParawNews.slnx); versions in Director
 **Admin panel — built (v0.9.0):** dynamic locations (third tab "Locations", menu "Categories, types & locations"): FA/EN/DE names, optional region per language, slug (= permanent id), latitude/longitude (Persian digits accepted) with an "inside/outside the sample map" hint, up/down reorder, (de)activate (stories keep it; last active protected); editing updates the copy on every story; pickers show active locations with region; list location filter; story location is classification (no correction note); chief + admin manage (`place.manage`); browser data migrated schema 2 -> 3. 135 unit + 43 browser tests, axe 0 violations.
 **Admin panel — built (v0.10.0):** dynamic roles and permissions (menu "Users and roles", tabs Users / Roles / Direct grants + profile page): fixed list of 27 permission codes in 7 areas (proposed list + correction.approve, workflow.override, breaking.withdraw, source.confidential.view); roles as data (seed reporter/editor/chief/admin, create with FA/EN/DE names, edit with "This changes permissions for N users" confirmation, (de)activate, no delete); one role per user + direct grants with reason and optional expiry, removal with reason, expired shown; effective permissions = role + active grants (mock computes, `GET /me/permissions`, `can(code)` in state.js); dangerous user.manage/role.manage/article.delete.hard locked to the Administrator role; invite-only users (invited → active → deactivated, reasons, last active admin protected); direct grants report; login "Sign in with Google" disabled "Not connected yet" + invite-only text + 2FA note; demo journalist Kian (+media.manage) in the role switcher; audit events for all of it; browser data migrated schema 3 -> 4. 154 unit tests pass; browser + axe tests written (43 + 6 access) but not yet run on this machine (Playwright/axe-core not installed); manual check in a browser: grant, role confirm, report, Kian vs Neda archive, FA/EN, 375 px.
 **Admin panel — built (v0.11.0):** corrections of published stories are proposals a second person approves (any other editor or the chief, never the author; story read-only and public text unchanged meanwhile; send back, continue, withdraw); changed Persian text reopens approved EN/DE and marks live ones "needs checking" (confirm button); Persian approval needs `fa` review language; roles carry `requiresTwoFactor`; generated API client, `npm run build:api` for the real Admin API, login for local API / "Sign in with Microsoft", activity report to the server; browser data schema 4 -> 5. 168 unit + 52 browser tests, axe 0 violations.
-**Back end — built (phase 2, v0.2.0):** Admin API with all admin operations; sign-in with Microsoft Entra ID (standard OpenID Connect, one tenant; `amr` = two factors, `xms_edov` = confirmed address, `oid` = permanent id; all in `Security/ExternalSignIn.cs`), sessions end after 40 min without use / 8 h, invite-only, two-factor per role, development sign-in that cannot run in production; policies from the 27 codes, deny by default; server-side sanitiser; upload checks then 501; rate limits, CORS, CSRF, security headers; 181 tests incl. contract comparison. **Not built:** connection to Microsoft (app registration), Public endpoints (phase 3), file storage, email, SQL Server on Windows + migrations (phase 4).
+**Admin panel — built (v0.12.0):** one public correction note per changed language (only shared details changed = every live language), same for restoring; preview shows the note of its language; browser data schema 5 -> 6. 170 unit + 52 browser tests.
+**Back end — built (phase 3, v0.3.0):** Public API (stories paged, story, breaking, category tree, locations) with one visibility rule, 410 for taken-down and 404 for drafts; shared SQLite file for development (launch profile `shared`); public site built from it (`npm run build:live` in `parawnews/`, v0.2.0 there); 203 tests. Unpublishing takes effect with the next site build + up to 60 s.
+**Back end — built (phase 2, v0.2.0):** Admin API with all admin operations; sign-in with Microsoft Entra ID (standard OpenID Connect, one tenant; `amr` = two factors, `xms_edov` = confirmed address, `oid` = permanent id; all in `Security/ExternalSignIn.cs`), sessions end after 40 min without use / 8 h, invite-only, two-factor per role, development sign-in that cannot run in production; policies from the 27 codes, deny by default; server-side sanitiser; upload checks then 501; rate limits, CORS, CSRF, security headers; 181 tests incl. contract comparison. **Not built:** connection to Microsoft (app registration), file storage, email, SQL Server on Windows + migrations (phase 4).
 **Back end — built (phase 1, v0.1.0):** all domain rules and services behind interfaces, EF Core mapping, seed (roles, permissions, 6 categories, 3 types, 6 locations, feature flags; no accounts), both hosts with `/health`, 99 tests incl. parity with the panel's rules. Differs from the mock on purpose: approving Persian needs `fa` in the reviewer's review languages.
 **Admin panel — not built (needs a decision or people):** Microsoft connection, storage, email, translation, screen-reader + usability sessions (see `admin/docs/ACCEPTANCE.md`).
 
@@ -182,16 +190,17 @@ backend/                 .NET 10 solution (ParawNews.slnx); versions in Director
 - **JS is progressive enhancement**; every page and link works without it.
 - **No analytics/tracking scripts**, no autoplay, no visible ads. Images are sample illustrations labelled "SAMPLE IMAGE"; never copy real articles/photos.
 - **Admin panel:** screens get data ONLY via `admin/src/js/api` (method names = OpenAPI operationIds; keep the contract and the mock in sync, a test enforces it). Every permission check goes through `config/permissions.js`; every unfinished feature through `feature-flags.js` + `notConnected()` (never hide it, never fake success). UI strings in `i18n/fa.js` AND `en.js`. Use `html```/`raw()` from `ui/dom.js` (escapes by default). No hard delete on normal screens. Unpublished text never goes to an external service.
-- **Admin workflow:** every status change goes through `domain/workflow.js` (`checkTransition`), in the UI and the mock alike; add new actions to `TRANSITIONS` + the contract enum + i18n `wf.*`. English/German statuses change only via `TR_TRANSITIONS` (`transitionTranslation`); only approved languages publish, and `publishedLanguages` decides which are live (correction mode). Published stories change only via `proposeCorrection` (note required) + approval by a second person (`domain/corrections.js`, no override); never rewrite or delete versions.
+- **Admin workflow:** every status change goes through `domain/workflow.js` (`checkTransition`), in the UI and the mock alike; add new actions to `TRANSITIONS` + the contract enum + i18n `wf.*`. English/German statuses change only via `TR_TRANSITIONS` (`transitionTranslation`); only approved languages publish, and `publishedLanguages` decides which are live (correction mode). Published stories change only via `proposeCorrection` (a note per changed language, `noteLanguages`) + approval by a second person (`domain/corrections.js`, no override); never rewrite or delete versions.
 - **Images in articles:** width only as `data-width` 20–95 (steps of 5) on `<figure>` — keep `shared/sanitize-policy.json`, `editor/sanitize.js` `isFigureWidth`, `admin/src/css/05-editor.css` and `parawnews/src/assets/css/06-pages.css` in step (`test/figure.test.mjs` checks). Never inline styles.
 - **Admin editor:** rich text only through `editor/sanitize.js` (policy in `shared/sanitize-policy.json`); paste through `editor/paste.js`; never edit `src/vendor/` by hand (`npm run vendor`); keep CSP strict (no inline style/script, `injectCSS: false`). Review rules live in `domain/article-rules.js` so UI and mock agree.
 - **Admin breaking / media / accounts:** ticker confirmation only through `confirmBreaking` (chief) and removal through `withdrawBreaking` (reason); rules in `domain/breaking.js`. Media text/upload rules in `domain/media-rules.js`; uploads never fake success (`fileStorage`). Account guards in `domain/accounts.js`. Hard delete exists only as admin API calls with a reason — never add a button for it.
 - **Admin hardening:** unsaved-text copies only via `editor/recovery.js` (never confidential sources); screens with unsaved state export `flush()` so sign-out can save first; confidential sources only where `canSeeConfidential` (mock redacts); keep the panel free of requests to other hosts (e2e test fails otherwise) and run the axe sweep (`a11y.test.mjs`) for new screens/dialogs (add them to its PLAN).
 - **Admin permissions:** permission codes only from `PERMISSION_LIST` in `config/permissions.js` (= contract `PermissionCode` enum; test); never check role names in screens or rules, check codes via `can(code)` (state.js) or `can(user, code)`; rules in `domain/access.js` + `domain/accounts.js` (UI and mock); dangerous codes stay Administrator-only; grants/removals/role edits/role changes/deactivation need a reason and are audited; never delete grants, roles or users.
-- **Admin categories / content types:** rules only in `domain/taxonomy.js` (UI and mock); never delete, only deactivate; ids never change after creation (slug may); category pickers use `sectionOptions()` + `sectionPath()` (selectable + already-chosen) and type pickers `typeOptions()`; article `typeId`, `sectionIds` and `place` are classification (no correction note). Mock DB schema is 5 — bump it with a migration step in `api/seed.js` `migrateDb` (chained 1 -> 2 -> 3 -> 4 -> 5), never a silent reseed.
+- **Admin categories / content types:** rules only in `domain/taxonomy.js` (UI and mock); never delete, only deactivate; ids never change after creation (slug may); category pickers use `sectionOptions()` + `sectionPath()` (selectable + already-chosen) and type pickers `typeOptions()`; article `typeId`, `sectionIds` and `place` are classification (no correction note). Mock DB schema is 6 — bump it with a migration step in `api/seed.js` `migrateDb` (chained 1 -> … -> 6), never a silent reseed.
 - **Admin locations:** rules only in `domain/places.js` (reuses taxonomy name/slug rules); same never-delete / permanent-id rules; pickers use `placeOptions()` + `placeLabelOf()`; a location edit refreshes `article.place` copies; `x`/`y` on the sample map come from `mapPosition()` (fitted to `parawnews/tools/make-map.mjs`; update both if the map extent changes).
 - **Admin preview:** must use the public templates (`articleView` in `parawnews/src/templates/pages.mjs`); `article()` output must stay byte-identical (unit test). Keep `helpers.mjs`'s single `load()` line or update `admin/build.mjs`. Preview reads SAVED data only; confidential sources and hidden bylines never appear.
 - **Back end:** rules only in `Core/Rules` + `Core/Services`, never in a controller or in `ParawNews.Data`; every service method takes the `Actor` first; check permission codes, not role names; refuse with `Violation` codes from the contract; every write is audited, without email addresses or confidential sources. A rule change in the panel or the back end is made in both (`node backend/tools/export-js-rules.mjs`, then `dotnet test`). Contract first: change `contracts/openapi.yaml`, then `Endpoints/` + `Contract/`, the mock, and `npm run client` in `admin/`; every endpoint gets `.Needs(code)` or `.ForEveryoneSignedIn()`. After a change of the panel's seed: `node backend/tools/export-sample-data.mjs`. No secrets in the repo; no package with a commercial licence.
+- **Published content:** the rule is only in `Core/Rules/PublicationRules.cs`; never add a query on stories to the Public API outside `PublishedContent.cs`. Public templates must also work with live data: story without picture/place/author, missing language, empty category; use `storyUrl`, `imgUrl`, `imgAlt`, `hasImage`, and keep `dist/` unchanged unless the design changes.
 - **Editorial rules in code:** breaking ticker renders only when editor-confirmed and is hidden otherwise; Key points box labelled "Written by the journalist" (AI draft is phase 2, not built).
 
 ## 5. Run / build
@@ -200,6 +209,7 @@ backend/                 .NET 10 solution (ParawNews.slnx); versions in Director
 cd parawnews
 node build.mjs                          # Node >= 18, regenerates dist/ (expect "built 109 pages")
 python -m http.server 8080 -d dist      # or: npx serve dist  -> http://localhost:8080
+npm run build:live && npm test          # site from the Public API (backend/ running with the shared profile) -> dist-live/; tests
 node tools/contrast.mjs                 # WCAG contrast check
 node tools/make-illustrations.mjs && node build.mjs   # regenerate sample images
 ```
@@ -222,6 +232,7 @@ Back end (.NET 10 SDK):
 cd backend
 dotnet test
 dotnet run --project src/ParawNews.Admin.Api    # http://localhost:5080/health, sample accounts, any password   (Public.Api: 5090)
+dotnet run --project src/ParawNews.Admin.Api --launch-profile shared    # both APIs on backend/.data/parawnews.db; Admin first, then Public.Api
 ```
 Always rebuild and commit `dist/` together with `src/` changes (a rebuild of an unchanged `src/` produces no diff).
 
@@ -235,6 +246,8 @@ Always rebuild and commit `dist/` together with `src/` changes (a rebuild of an 
 
 Newest first. One line per feature/change: `date · version · what · where`. Details go in `parawnews/CHANGELOG.md`.
 
+- 2026-12-23 · backend v0.3.0, parawnews v0.2.0 · Public API with only published, approved content; public site built from it; shared development database; contract 0.12.0 · `backend/src/ParawNews.Public.Api/`, `backend/src/ParawNews.Data/Repositories/PublishedContent.cs`, `parawnews/{build-live.mjs,lib,test}`
+- 2026-12-23 · admin v0.12.0 · One correction note per changed language · `admin/src/js/{domain/corrections.js,screens/article-corrections.js,api/*}`
 - 2026-12-23 · backend v0.2.0 · Admin API: all admin operations, sign-in with Microsoft (OpenID Connect) or development accounts, policies, sanitiser, hardening, 181 tests · `backend/src/ParawNews.Admin.Api/`, `backend/tests/ParawNews.Admin.Api.Tests/`
 - 2026-12-23 · admin v0.11.0 · Corrections approved by a second person, EN/DE reopened when Persian changes, generated client + build for the real API; contract 0.11.0 · `admin/src/js/{domain/corrections.js,screens/article-corrections.js,api/*}`, `contracts/openapi.yaml`
 - 2026-12-23 · backend v0.1.0 · Back end phase 1: shared core with all domain rules, EF Core model, seed, two API hosts, 99 tests; contract 0.10.1 (was invalid YAML) · `backend/`, `contracts/openapi.yaml`

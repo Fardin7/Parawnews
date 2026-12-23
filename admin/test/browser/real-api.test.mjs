@@ -1,21 +1,24 @@
 // The panel against the real Admin API (backend/) instead of the mock: every screen for every role, and one story from
-// the first draft to an approved correction. Starts the API itself, with its development sign-in and sample data.
+// the first draft to an approved correction and off the site again, as readers see it on the site built from the Public API
+// (parawnews/build-live.mjs). Starts both APIs itself, on one database file, with development sign-in and sample data.
 // Needs Playwright (see README) and the .NET 10 SDK; skipped when one is missing.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildLive } from '../../../parawnews/build-live.mjs';
 import { loadPlaywright, start } from './harness.mjs';
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 const skip = !loadPlaywright() ? 'Playwright not installed (see README: browser tests)'
   : spawnSync('dotnet', ['--version']).status !== 0 ? '.NET SDK not installed (see backend/README.md)' : false;
 const NEDA = 'neda@paranews.example', LENA = 'lena@paranews.example', MARIA = 'maria@paranews.example', ADMIN = 'admin@paranews.example';
-let env, api, folder, apiOrigin;
+let env, folder, data, apiOrigin, publicOrigin;
+const hosts = [];
 
 const freePort = () => new Promise((done) => { const s = createServer().listen(0, 'localhost', () => { const { port } = s.address(); s.close(() => done(port)); }); });
 
@@ -25,23 +28,39 @@ before(async () => {
   folder = join(mkdtempSync(join(tmpdir(), 'parawnews-panel-')), '/');
   execFileSync('node', [here('../../build.mjs'), `--api=${apiOrigin}/api/v1`, `--out=${folder}`]);
   env = await start({ dist: folder, host: 'localhost' });
-  const project = here('../../../backend/src/ParawNews.Admin.Api');
+  data = mkdtempSync(join(tmpdir(), 'parawnews-data-'));
+  publicOrigin = `http://localhost:${await freePort()}`;
+  await host('Admin', apiOrigin, { Cors__Origins__0: env.base.slice(0, -1), RateLimits__SignInsPerMinute: '100' }); // first: it creates the file
+  await host('Public', publicOrigin, { Cache__Seconds: '0' });
+});
+async function host(name, origin, settings) {
+  const project = here(`../../../backend/src/ParawNews.${name}.Api`);
   execFileSync('dotnet', ['build', project, '-v', 'q'], { stdio: 'inherit' });
-  api = spawn('dotnet', [join(project, 'bin/Debug/net10.0/ParawNews.Admin.Api.dll')], {
+  hosts.push(spawn('dotnet', [join(project, `bin/Debug/net10.0/ParawNews.${name}.Api.dll`)], {
     cwd: project, stdio: 'ignore',
-    env: { ...process.env, ASPNETCORE_ENVIRONMENT: 'Development', ASPNETCORE_URLS: apiOrigin, Cors__Origins__0: env.base.slice(0, -1), RateLimits__SignInsPerMinute: '100' },
-  });
+    env: { ...process.env, ASPNETCORE_ENVIRONMENT: 'Development', ASPNETCORE_URLS: origin, Database__File: join(data, 'news.db'), ...settings },
+  }));
   for (let i = 0; ; i++) {
-    if (await fetch(`${apiOrigin}/health`).then((r) => r.ok, () => false)) break;
-    if (i > 100) throw new Error('The API did not start');
+    if (await fetch(`${origin}/health`).then((r) => r.ok, () => false)) return;
+    if (i > 100) throw new Error(`The ${name} API did not start`);
     await new Promise((r) => setTimeout(r, 200));
   }
-});
+}
 after(async () => {
-  api?.kill();
+  await Promise.all(hosts.map((h) => new Promise((done) => { h.once('exit', done); h.kill(); })));
   await env?.close();
-  if (folder) rmSync(folder, { recursive: true, force: true });
+  for (const f of [folder, data]) if (f) rmSync(f, { recursive: true, force: true });
 });
+
+/** The Persian page of a story on a freshly built site, or null, and whether the front page and the search know the headline. */
+async function onSite(slug, headline) {
+  const out = join(data, 'site');
+  await buildLive({ api: `${publicOrigin}/api/v1`, out });
+  const file = join(out, `fa/article-${slug}.html`);
+  const listed = ['index', 'search'].map((p) => readFileSync(join(out, `fa/${p}.html`), 'utf8').includes(headline));
+  assert.equal(listed[0], listed[1]);
+  return { page: existsSync(file) ? readFileSync(file, 'utf8') : null, listed: listed[0] };
+}
 
 /** A browser of its own, signed in through the form. */
 async function person(email) {
@@ -95,7 +114,7 @@ test('every screen works for every role', { skip }, async () => {
   }
 });
 
-test('a story from the first draft to an approved correction', { skip }, async () => {
+test('a story from the first draft to an approved correction and off the site again, as readers see it', { skip }, async () => {
   const [neda, lena, maria] = [await person(NEDA), await person(LENA), await person(MARIA)];
   await open(neda, '#/articles/new');
   await neda.selectOption('#na-section', 'local');
@@ -119,26 +138,43 @@ test('a story from the first draft to an approved correction', { skip }, async (
   await open(lena, `#/articles/${id}`);
   await wf(lena, 'approve');
   if (await lena.isVisible('#wf-dialog[open]')) await ok(lena, 'wf-dialog');
-  await until(lena, path, (a) => a.status === 'approved');
+  const { slug } = await until(lena, path, (a) => a.status === 'approved');
+  const OLD = 'بازگشایی پل تاریخی کرمانشاه (نمونه)', NEW = 'بازگشایی پل خسرو در کرمانشاه (نمونه)', NOTE = 'نام پل در عنوان اصلاح شد.';
+  assert.deepEqual(await onSite(slug, OLD), { page: null, listed: false }, 'approved is not published');
   await wf(lena, 'publish');
   await ok(lena, 'wf-dialog');
   await until(lena, path, (a) => a.status === 'published');
+  let site = await onSite(slug, OLD);
+  assert.ok(site.listed && site.page.includes('پل پس از دو سال') && site.page.includes('اطلاعیهٔ رسمی میراث فرهنگی'));
 
   // Lena corrects; readers keep the old headline until Maria approves.
   await open(lena, '#/articles');
   await open(lena, `#/articles/${id}`);
   await lena.fill('#ed-headline', 'بازگشایی پل خسرو در کرمانشاه (نمونه)');
   await lena.click('[data-action="ed-correct"]');
-  await lena.fill('#corr-note', 'نام پل در عنوان اصلاح شد.');
+  await lena.fill('#corr-note-fa', 'نام پل در عنوان اصلاح شد.');
   await ok(lena, 'corr-dialog');
   const waiting = await until(lena, path, (a) => a.pendingCorrection?.status === 'open');
-  assert.equal(waiting.headline.fa, 'بازگشایی پل تاریخی کرمانشاه (نمونه)');
+  assert.equal(waiting.headline.fa, OLD);
+  site = await onSite(slug, NEW);
+  assert.ok(!site.listed && site.page.includes(OLD) && !site.page.includes(NEW) && !site.page.includes(NOTE));
 
   await open(maria, `#/articles/${id}`);
   await maria.click('[data-action="corr-view"]');
   await maria.click('#corr-view-dialog button[value=approve]');
   const corrected = await until(maria, path, (a) => a.corrections.length === 1);
-  assert.equal(corrected.headline.fa, 'بازگشایی پل خسرو در کرمانشاه (نمونه)');
+  assert.equal(corrected.headline.fa, NEW);
+  site = await onSite(slug, NEW);
+  assert.ok(site.listed && site.page.includes(NOTE) && !site.page.includes(OLD));
+
+  await open(maria, '#/articles');
+  await open(maria, `#/articles/${id}`);
+  await wf(maria, 'unpublish');
+  await maria.fill('#wf-text', 'منبع تأیید نشده است.');
+  await ok(maria, 'wf-dialog');
+  await until(maria, path, (a) => a.status === 'unpublished');
+  assert.equal((await fetch(`${publicOrigin}/api/v1/public/articles/${slug}?lang=fa`)).status, 410);
+  assert.deepEqual(await onSite(slug, NEW), { page: null, listed: false });
 
   for (const page of [neda, lena, maria]) { assert.deepEqual(errorsOf(page), []); await page.context().close(); }
 });

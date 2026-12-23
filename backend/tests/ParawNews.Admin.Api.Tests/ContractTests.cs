@@ -4,6 +4,8 @@ using Microsoft.Extensions.DependencyInjection;
 using ParawNews.Admin.Api.Security;
 using ParawNews.Core.Entities;
 
+using ParawNews.ContractTesting;
+
 namespace ParawNews.Admin.Api.Tests;
 
 public sealed class ContractTests(Newsroom newsroom) : IClassFixture<Newsroom>

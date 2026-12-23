@@ -3,7 +3,12 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
     <ProjectReference Include="../ParawNews.Core/ParawNews.Core.csproj" />
   </ItemGroup>
-  <ItemGroup><InternalsVisibleTo Include="ParawNews.Data.Tests" /></ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ParawNews.Core.Tests" />
+    <InternalsVisibleTo Include="ParawNews.Data.Tests" />
+    <InternalsVisibleTo Include="ParawNews.Public.Api.Tests" />
+  </ItemGroup>
 </Project>

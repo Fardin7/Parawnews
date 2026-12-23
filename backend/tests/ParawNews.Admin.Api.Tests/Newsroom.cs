@@ -10,6 +10,8 @@ using Microsoft.Extensions.DependencyInjection;
 using ParawNews.Core.Entities;
 using ParawNews.Data;
 
+using ParawNews.ContractTesting;
+
 namespace ParawNews.Admin.Api.Tests;
 
 /// <summary>The real API with the sample newsroom, in memory. Every call through it is also checked against the contract.</summary>
