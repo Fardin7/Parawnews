@@ -1,3 +1,4 @@
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
@@ -36,28 +37,37 @@ public sealed class ParawNewsDbContext(DbContextOptions<ParawNewsDbContext> opti
     {
         try { await SaveChangesAsync(ct); }
         catch (DbUpdateConcurrencyException) { throw new DomainException(Violation.Stale()); }
+        // Two people wrote the same next version of a story. Which of the two checks notices it depends on the order in which SQL Server gets the changes.
+        catch (DbUpdateException e) when (e.InnerException is SqlException { Number: 2601 or 2627 } sql && sql.Message.Contains("IX_ArticleVersions_ArticleId_Number", StringComparison.Ordinal))
+        {
+            throw new DomainException(Violation.Stale());
+        }
     }
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
-        RefuseHistoryChanges();
+        RefuseForbiddenChanges();
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
-        RefuseHistoryChanges();
+        RefuseForbiddenChanges();
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
     /// <summary>Second lock behind IAuditLog: the audit log is append-only and a version is never edited.</summary>
-    private void RefuseHistoryChanges()
+    private void RefuseForbiddenChanges()
     {
         ChangeTracker.DetectChanges();
         if (ChangeTracker.Entries<AuditLogEntry>().Any(e => e.State is EntityState.Modified or EntityState.Deleted))
             throw new InvalidOperationException("The audit log is append-only.");
         if (ChangeTracker.Entries<ArticleVersion>().Any(e => e.State is EntityState.Modified))
             throw new InvalidOperationException("Versions are never changed; restore copies them into a new version.");
+        // Third lock behind SourceVault: a readable confidential source never reaches the database.
+        if (ChangeTracker.Entries<Source>().Any(e => e.State is EntityState.Added or EntityState.Modified
+            && e.Entity is { IsConfidential: true } s && (s.Label.HasAny || s.Url is not null || s.Note is not null)))
+            throw new InvalidOperationException("Confidential sources must be sealed first.");
     }
 
     private sealed class UtcConverter() : ValueConverter<DateTimeOffset, DateTime>(

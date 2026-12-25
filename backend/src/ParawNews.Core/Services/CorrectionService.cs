@@ -53,7 +53,7 @@ public sealed class CorrectionService(ArticleService articles, IUnitOfWork unit,
             if (!after.SameAs(before)) texts[language] = after;
             if (language != Languages.Source && text.SourceLabels is { Count: > 0 }) labels[language] = text.SourceLabels;
         }
-        var content = new CorrectionContent(texts, labels, input.Tags, input.IsBylineHidden, input.Sources, input.Images, ArticleRules.CanSeeConfidentialSources(actor, article));
+        var content = new CorrectionContent(texts, labels, input.Tags, input.IsBylineHidden, articles.SealInput(article, input.Sources), input.Images, ArticleRules.CanSeeConfidentialSources(actor, article));
         return await SaveAsync(actor, article, content, input.Notes, null, ct);
     }
 
@@ -66,7 +66,7 @@ public sealed class CorrectionService(ArticleService articles, IUnitOfWork unit,
         CorrectionRules.BlockedToPropose(actor, article).ThrowIfRefused();
         var texts = old.Texts.Where(x => ArticleRules.IsLive(article, x.Key) && !x.Value.SameAs(TextSnapshot.Of(article.Translation(x.Key)))).ToDictionary(x => x.Key, x => x.Value);
         var content = new CorrectionContent(texts, new Dictionary<Language, IReadOnlyDictionary<Guid, string>>(), old.Tags, old.IsBylineHidden,
-            [.. old.Sources.Select(s => new SourceInput(s.Id, s.Label, s.Url, s.IsConfidential, s.Note))],
+            [.. old.Sources.Select(s => s.ToInput())],
             [.. old.Images.Select(i => new ImageInput(i.MediaId, i.Role))], ArticleRules.CanSeeConfidentialSources(actor, article));
         return await SaveAsync(actor, article, content, notes, version, ct);
     }
@@ -165,7 +165,7 @@ public sealed class CorrectionService(ArticleService articles, IUnitOfWork unit,
         article.CorrectionProposals.FirstOrDefault(p => p.Id == id) ?? throw new DomainException(Violation.NotFound());
 
     /// <summary>Puts the correction on a story (or on a copy, to look at it). Returns what changed.</summary>
-    private static List<string> Apply(Article article, CorrectionContent content)
+    private List<string> Apply(Article article, CorrectionContent content)
     {
         var changed = new List<string>();
         foreach (var (language, text) in content.Texts.OrderBy(x => x.Key))
@@ -174,7 +174,7 @@ public sealed class CorrectionService(ArticleService articles, IUnitOfWork unit,
             changed.Add(ArticleRules.DescribeChange(language, TextSnapshot.Of(t), text));
             (t.Headline, t.Standfirst, t.KeyPoints, t.BodyHtml) = (text.Headline, text.Standfirst, [.. text.KeyPoints], text.BodyHtml);
         }
-        changed.AddRange(ArticleService.ApplyDetails(article,
+        changed.AddRange(articles.ApplyDetails(article,
             new UpdateArticle { Tags = content.Tags, IsBylineHidden = content.IsBylineHidden, Sources = content.Sources, Images = content.Images }, content.MayChangeConfidential));
         foreach (var (language, labels) in content.SourceLabels)
             if (ArticleService.ApplySourceLabels(article, language, labels)) changed.Add($"{language.Code()}: source names");
@@ -189,7 +189,7 @@ public sealed class CorrectionService(ArticleService articles, IUnitOfWork unit,
         {
             ArticleId = a.Id, Language = t.Language, Status = t.Status, Headline = t.Headline, Standfirst = t.Standfirst, KeyPoints = [.. t.KeyPoints], BodyHtml = t.BodyHtml,
         })],
-        Sources = [.. a.Sources.Select(s => new Source { Id = s.Id, ArticleId = a.Id, Position = s.Position, Label = s.Label, Url = s.Url, IsConfidential = s.IsConfidential, Note = s.Note })],
+        Sources = [.. a.Sources.Select(s => new Source { Id = s.Id, ArticleId = a.Id, Position = s.Position, Label = s.Label, Url = s.Url, IsConfidential = s.IsConfidential, Note = s.Note, Sealed = s.Sealed })],
         Images = [.. a.Images.Select(i => new ArticleImage { ArticleId = a.Id, MediaId = i.MediaId, Position = i.Position, Role = i.Role })],
     };
 }

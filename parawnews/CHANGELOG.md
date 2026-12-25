@@ -2,6 +2,11 @@
 
 A record of every decision, newest first. "Why" is noted so another developer can take the project over.
 
+## v0.2.1 – 2026-12-25: shorter story addresses
+
+- Built from the Public API, a story is now `article-5458f855e4.html` and no longer `article-article-5458f855e4.html`. *Why now:* addresses must not change
+  after the site is online.
+
 ## v0.2.0 – 2026-12-23: the site can be built from the Public API
 - `npm run build:live` reads the Public API of `backend/` and writes `dist-live/` (not committed) with the same templates as the sample site.
   *Why built and not loaded in the browser:* readers keep fast pages that work without JavaScript, also when the API is down

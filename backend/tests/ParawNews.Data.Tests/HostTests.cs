@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using ParawNews.Core.Abstractions;
 using ParawNews.Core.Services;
@@ -24,6 +25,20 @@ public class HostTests
         Assert.Equal(HttpStatusCode.OK, (await pub.CreateClient().GetAsync("/health")).StatusCode);
         using var scope = admin.Services.CreateScope();
         Assert.Equal(6, scope.ServiceProvider.GetRequiredService<ParawNewsDbContext>().Places.Count());
+    }
+
+    /// <summary>A test once emptied a table of a developer's real database, because the host found its address in the user secrets.</summary>
+    [Fact]
+    public async Task Tests_never_use_the_database_of_the_developer()
+    {
+        await using var admin = new WebApplicationFactory<AdminApi::Program>();
+        await using var pub = new WebApplicationFactory<PublicApi::Program>();
+        foreach (var services in new[] { admin.Services, pub.Services })
+        {
+            Assert.Equal("", services.GetRequiredService<IConfiguration>().GetConnectionString(DatabaseTarget.ConnectionName));
+            using var scope = services.CreateScope();
+            Assert.EndsWith("InMemory", scope.ServiceProvider.GetRequiredService<ParawNewsDbContext>().Database.ProviderName);
+        }
     }
 
     /// <summary>Deny by default: an endpoint somebody adds without thinking about access is closed.</summary>

@@ -118,13 +118,39 @@ public class AccessTests
     }
 
     [Fact]
+    public async Task The_first_administrator_is_invited_on_the_server_only_while_there_is_none()
+    {
+        using var room = await Newsroom.OpenAsync();
+        Task<User> First(string email) => room.Ask<AccountSetup, User>(s => s.InviteFirstAdministratorAsync(new("مدیر", "Admin"), email));
+        await Expect.Refused("administrator_exists", () => First("boss@example.org"));
+
+        await room.Do<ParawNews.Data.ParawNewsDbContext>(async db =>
+        {
+            db.Users.Remove((await db.Users.FindAsync(Newsroom.Admin))!);
+            await db.SaveChangesAsync();
+        });
+        await Expect.Refused("validation", () => First("no address"), "email", "val.user.email");
+        await Expect.Refused("validation", () => First($"{Newsroom.Chief:N}@example.org"), "email", "val.user.emailTaken");
+        var user = await First("bos@example.org");
+        Assert.Equal((UserStatus.Invited, "admin"), (user.Status, user.RoleId));
+        var corrected = await First("boss@example.org"); // a typing mistake does not lock everybody out
+        Assert.Equal((user.Id, "boss@example.org"), (corrected.Id, await room.Email(corrected)));
+        var entries = await room.Audit("user.firstAdministrator");
+        Assert.Equal(2, entries.Count);
+        Assert.DoesNotContain(entries, e => e.Summary.Contains('@'));
+
+        await room.Ask<SessionService, User>(s => s.SignInAsync(new("boss@example.org", "issuer|1", true)));
+        await Expect.Refused("administrator_exists", () => First("other@example.org"));
+    }
+
+    [Fact]
     public async Task An_invited_person_cannot_act_and_the_email_is_not_in_the_audit_log()
     {
         using var room = await Newsroom.OpenAsync();
         var admin = await room.As(Newsroom.Admin);
         Task<AccountView> Invite(string email, string role = "reporter") => room.Ask<AccountService, AccountView>(s => s.InviteAsync(admin, new(new("نام", "Name"), email, role)));
         var user = (await Invite("  New.Person@Example.org ")).User;
-        Assert.Equal((UserStatus.Invited, "new.person@example.org"), (user.Status, user.Email));
+        Assert.Equal((UserStatus.Invited, "new.person@example.org"), (user.Status, await room.Email(user)));
         Assert.Null(await room.Ask<AccessService, Actor?>(s => s.FindActorAsync(user.Id)));
         await Expect.Refused("validation", () => Invite("NEW.person@example.org"), "email", "val.user.emailTaken");
         await Expect.Refused("validation", () => Invite("not an address"), "email", "val.user.email");

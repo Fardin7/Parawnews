@@ -42,12 +42,20 @@ public static class Problems
         return http.Response.WriteAsJsonAsync(Of(status, null), options: null, contentType: "application/problem+json");
     }
 
+    /// <summary>Kind of error and place in the code. Not the message: SQL Server repeats data in it.</summary>
+    private static string Describe(Exception exception)
+    {
+        var kinds = new List<string>();
+        for (var e = exception; e is not null; e = e.InnerException) kinds.Add(e is Microsoft.Data.SqlClient.SqlException sql ? $"{e.GetType().Name} {sql.Number}" : e.GetType().Name);
+        return $"{string.Join(" <- ", kinds)}{Environment.NewLine}{exception.StackTrace}";
+    }
+
     public sealed class Handler(ILogger<Handler> logger) : IExceptionHandler
     {
         public async ValueTask<bool> TryHandleAsync(HttpContext http, Exception exception, CancellationToken ct)
         {
             if (exception is OperationCanceledException && http.RequestAborted.IsCancellationRequested) return true;
-            if (exception is not BadHttpRequestException) logger.LogError(exception, "Unexpected error in {Endpoint}", http.GetEndpoint()?.DisplayName);
+            if (exception is not BadHttpRequestException) logger.LogError("Unexpected error in {Route}, request {RequestId}: {Error}", (http.Features.Get<IExceptionHandlerFeature>()?.Endpoint as RouteEndpoint)?.RoutePattern.RawText, http.TraceIdentifier, Describe(exception));
             await WriteAsync(http, (exception as BadHttpRequestException)?.StatusCode ?? 500);
             return true;
         }

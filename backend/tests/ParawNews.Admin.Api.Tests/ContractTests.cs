@@ -13,7 +13,7 @@ public sealed class ContractTests(Newsroom newsroom) : IClassFixture<Newsroom>
     private List<RouteEndpoint> Endpoints()
     {
         _ = newsroom.Server;
-        return [.. newsroom.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().Where(e => e.RoutePattern.RawText != "/health")];
+        return [.. newsroom.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().Where(e => !e.RoutePattern.RawText!.StartsWith("/health"))];
     }
 
     /// <summary>Nothing missing, nothing extra, the same address, the same permission.</summary>

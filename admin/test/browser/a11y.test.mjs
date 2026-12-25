@@ -19,7 +19,7 @@ after(async () => { await env?.close(); });
 const PLAN = {
   'neda@paranews.example': [['#/dashboard'], ['#/articles'], ['#/articles/new'], ['#/articles/d1'], ['#/articles/d1', '[data-action="ed-pick-lead"]'],
     ['#/articles/d1', '[data-tb="link"]'], ['#/media'], ['#/media', '[data-action="med-upload"]'], ['#/articles/d1/preview?lang=fa&device=mobile'], ['#/users']],
-  'lena@paranews.example': [['#/dashboard'], ['#/articles?status=in_review'], ['#/articles', '[data-action="move-section"]'], ['#/articles/d2'],
+  'lena@paranews.example': [['#/dashboard'], ['#/articles?status=in_review'], ['#/articles', '[data-action="move-section"]'], ['#/articles/d2'], ['#/articles/d2', '[data-action="ed-show-conf"]'],
     ['#/articles/d2', '[data-wf="send_back"]'], ['#/articles/d7', '[data-wf="schedule"]'], ['#/articles/d7', '[data-wf="publish"]'], ['#/articles/c1'],
     ['#/articles/c1', '[data-wf="unpublish"]'], ['#/articles/c1', '[data-action="ver-view"]'], ['#/articles/d2/lang/en'], ['#/articles/d7/lang/de'],
     ['#/articles/d7/lang/de', '[data-tr="approve"]'], ['#/settings'], ['#/settings/audit'], ['#/sections/types'], ['#/sections/places']],
@@ -94,7 +94,7 @@ for (const lang of ['fa', 'en']) for (const width of [360, 1366]) {
         if (open) {
           if (open === '[data-tb="link"]') { await page.click('.ed-body > p'); await page.keyboard.press('Home'); await page.keyboard.down('Shift'); await page.keyboard.press('End'); await page.keyboard.up('Shift'); }
           await page.locator(open).first().click();
-          await page.waitForSelector('dialog[open]');
+          await page.waitForSelector(open.includes('show-conf') ? '#conf-l-0' : 'dialog[open]');
         }
         await page.waitForTimeout(150);
         await check(page, `${lang} ${width} ${who.split('@')[0]} ${route} ${open || ''}`, out); views++;

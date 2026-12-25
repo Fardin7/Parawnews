@@ -26,6 +26,10 @@ internal static class SampleData
             Converters = { new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower), new MovedDates(age) },
         })!;
 
+        var (emails, vault) = (services.GetRequiredService<EmailVault>(), services.GetRequiredService<SourceVault>());
+        foreach (var (user, row) in newsroom.Users.Zip(json.RootElement.GetProperty("users").EnumerateArray())) emails.Set(user, row.GetProperty("email").GetString()!);
+        foreach (var article in newsroom.Articles) article.Sources.ForEach(s => vault.Protect(article.Id, s));
+
         db.AddRange(newsroom.Users);
         db.AddRange(newsroom.Grants);
         db.AddRange(newsroom.Sections);

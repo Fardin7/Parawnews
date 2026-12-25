@@ -9,8 +9,10 @@ public sealed class User
 {
     public Guid Id { get; set; }
     public LocalizedText DisplayName { get; set; } = new();
-    /// <summary>Sensitive: administrators only. Stored trimmed and lowercase, unique. Never written to logs or the audit log.</summary>
-    public string Email { get; set; } = "";
+    /// <summary>Sensitive: administrators only, encrypted (EmailVault). Never written to logs or the audit log.</summary>
+    public string SealedEmail { get; set; } = "";
+    /// <summary>Finds the account at sign-in without knowing the address. Unique.</summary>
+    public string EmailFingerprint { get; set; } = "";
     /// <summary>The account's id at the identity provider, set at the first sign-in there. From then on the address alone is not enough.</summary>
     public string? ExternalSubjectId { get; set; }
     public string RoleId { get; set; } = "";

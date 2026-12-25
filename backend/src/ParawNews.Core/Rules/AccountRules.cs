@@ -13,11 +13,11 @@ public static partial class AccountRules
     /// <summary>One account per address: stored trimmed and lowercase.</summary>
     public static string NormalizeEmail(string? email) => (email ?? "").Trim().ToLowerInvariant();
 
-    public static string? CheckEmail(string? email, IEnumerable<User> others)
+    public static string? CheckEmail(string? email, bool isTaken)
     {
         var e = NormalizeEmail(email);
         if (e.Length > EmailMax || !EmailShape().IsMatch(e)) return "val.user.email";
-        return others.Any(u => NormalizeEmail(u.Email) == e) ? "val.user.emailTaken" : null;
+        return isTaken ? "val.user.emailTaken" : null;
     }
 
     public static void CheckDisplayName(LocalizedText name, FieldErrors errors)

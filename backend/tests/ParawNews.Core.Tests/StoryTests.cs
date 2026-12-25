@@ -74,7 +74,8 @@ public class StoryTests
         var seen = await room.Update(Newsroom.Admin, id, new() { Sources = [new(null, new("منبع تازه")), new(null, new("پنهان"), null, true)] });
         Assert.Equal("منبع تازه", Assert.Single(seen.Sources).Label.Fa);
         var stored = (await room.Read(id)).Sources;
-        Assert.Equal(["منبع محرمانه"], stored.Where(s => s.IsConfidential).Select(s => s.Label.Fa));
+        Assert.Single(stored, s => s.IsConfidential);
+        Assert.Equal(["منبع محرمانه"], (await room.Show(Newsroom.Editor, id)).Select(s => s.Label.Fa));
     }
 
     // ---- creating and details

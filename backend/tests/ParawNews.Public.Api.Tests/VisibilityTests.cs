@@ -77,7 +77,7 @@ public class VisibilityTests
         var people = new[] { Newsroom.Reporter, Newsroom.Editor, Newsroom.Chief };
         await site.Room.Do<ParawNewsDbContext>(async db =>
         {
-            foreach (var user in db.Users.Where(u => people.Contains(u.Id))) (user.DisplayName, user.Email) = (new(Marker, Marker, Marker), $"{Marker}{user.Id:N}@example.org");
+            foreach (var user in db.Users.Where(u => people.Contains(u.Id))) (user.DisplayName, user.SealedEmail) = (new(Marker, Marker, Marker), Marker);
             foreach (var isPublic in new[] { true, false })
             {
                 var story = Story(isPublic ? "public" : "hidden", isPublic ? "" : Marker);
@@ -97,7 +97,7 @@ public class VisibilityTests
                 story.Sources =
                 [
                     new() { Id = Guid.NewGuid(), Label = new("شهرداری", "City", Marker), Note = Marker },
-                    new() { Id = Guid.NewGuid(), Label = new(Marker, Marker, Marker), Url = $"https://{Marker}.example", Note = Marker, IsConfidential = true, Position = 1 },
+                    new() { Id = Guid.NewGuid(), Sealed = Marker, IsConfidential = true, Position = 1 },
                 ];
                 story.Images = [new() { MediaId = Newsroom.Image }];
                 story.Corrections = [new() { Id = Guid.NewGuid(), At = Newsroom.Start, ById = Newsroom.Editor, ApprovedById = Newsroom.Chief, Notes = new("اصلاح شد", "Corrected", Marker) }];

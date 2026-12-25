@@ -1,7 +1,7 @@
 # ParawNews admin panel (editor CMS), front end
 
 The newsroom panel where reporters write, editors review and the chief editor confirms. Persian first (RTL), English UI too.
-**Status: v0.12.0: all 6 phases + image resize, categories & content types, locations, dynamic roles & permissions, corrections with a second person and a note per language. Runs with the built-in mock or with the real Admin API (`backend/`).** See
+**Status: v0.13.1: all 6 phases + image resize, categories & content types, locations, dynamic roles & permissions, corrections with a second person and a note per language. Runs with the built-in mock or with the real Admin API (`backend/`).** See
 [CHANGELOG](CHANGELOG.md), the phase plan below and the handover documents:
 
 - [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md): each acceptance criterion of the brief and the test that proves it
@@ -17,12 +17,12 @@ Needs Node 22+ (build and tests) and any static server.
 ```bash
 cd admin
 node build.mjs                        # -> admin/dist  ("built N files")
-python -m http.server 8081 -d dist    # open http://localhost:8081
+python -m http.server 8081 --bind 127.0.0.1 -d dist    # open http://localhost:8081
 npm test                              # unit tests (node:test, no install needed)
 npm run test:browser                  # browser tests (needs Playwright + Chromium, and axe-core for the a11y sweep)
 ```
 
-Windows: `cd admin; node build.mjs; python -m http.server 8081 -d dist; start http://localhost:8081`
+Windows: `cd admin; node build.mjs; python -m http.server 8081 --bind 127.0.0.1 -d dist; start http://localhost:8081`
 
 Sign in with any **sample account** on the login page (or type its email and any password). Use the **Demo role**
 switcher in the yellow prototype bar to see what each role sees. **Reset sample data** restores the seed.
@@ -110,7 +110,7 @@ API contract: `../contracts/openapi.yaml`.
 - Unfinished integrations answer **501 `not_connected`**. Nothing pretends to succeed. Changing feature flags through the API answers
   **501 `not_in_mock_yet`** (flags live in `feature-flags.js` in this stage). If the browser storage is full
   it answers **507 `storage_full`** and the change is not kept (mock only).
-- Confidential sources are returned only to editors, the chief editor and the story's author, as the real API must do.
+- Editors, the chief editor and the story's author learn that there is a confidential source; what it says comes only from `showConfidentialSources`, which writes to the audit log. The real API does the same.
 - Nothing is sent over the network. For the real back end see "With the real Admin API" above. No screen changes.
 
 ## Feature flags ("Not connected yet")
@@ -181,6 +181,7 @@ The role switcher in the yellow bar lists one account per role plus every demo a
    expiry, effective permissions, direct grants report, invite-only accounts, sign-in button "Not connected yet" (Microsoft since v0.11.0)
 10. ✅ (v0.11.0) Corrections approved by a second person, English/German reopened when Persian changes, connection to the Admin API
 11. ✅ (v0.12.0) One public correction note per changed language
+12. ✅ (v0.13.0) Confidential sources stay closed until somebody opens them; every reading is in the audit log
 
 Signing out saves open work first and deletes your unsaved-text copies; after 30 minutes without input the panel signs
 out by itself (`APP_CONFIG.idleMinutes`).

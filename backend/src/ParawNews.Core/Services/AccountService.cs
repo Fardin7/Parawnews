@@ -13,7 +13,8 @@ public sealed record UpdateUser(LocalizedPatch? DisplayName = null, string? Role
 public sealed record NewGrant(string PermissionCode, string? Reason, DateTimeOffset? ExpiresAt = null);
 
 /// <summary>An account with what it may do right now.</summary>
-public sealed record AccountView(User User, IReadOnlyList<string> Permissions, IReadOnlyList<PermissionSource> Sources, int DirectCount);
+/// <param name="Email">Empty where the address is not needed (<see cref="AccountService.ListPeopleAsync"/>).</param>
+public sealed record AccountView(User User, string Email, IReadOnlyList<string> Permissions, IReadOnlyList<PermissionSource> Sources, int DirectCount);
 
 public sealed record UserQuery(string? RoleId = null, UserStatus? Status = null, bool? IsActive = null, bool? HasDirect = null, string? Search = null, int Page = 1, int PageSize = 20);
 
@@ -23,15 +24,15 @@ public sealed record GrantView(UserPermissionGrant Grant, GrantState State);
 public sealed record GrantQuery(IReadOnlyCollection<GrantState> States, string? PermissionCode = null, Guid? UserId = null, int Page = 1, int PageSize = 100);
 
 /// <summary>Accounts and direct permissions. Invite-only; nobody is deleted on normal screens.</summary>
-public sealed class AccountService(IUserRepository users, IRoleRepository roles, IUnitOfWork unit, AuditWriter audit, TimeProvider clock)
+public sealed class AccountService(IUserRepository users, EmailVault emails, IRoleRepository roles, IUnitOfWork unit, AuditWriter audit, TimeProvider clock)
 {
     // ---------------------------------------------------------------- reading
 
-    /// <summary>Everyone, for names in bylines and history. The caller must not pass on addresses from it.</summary>
+    /// <summary>Everyone, for names in bylines and history, without addresses.</summary>
     public async Task<IReadOnlyList<AccountView>> ListPeopleAsync(Actor actor, CancellationToken ct = default)
     {
         actor.RequireActive();
-        return await ViewsAsync(ct);
+        return [.. (await ViewsAsync(ct)).Select(v => v with { Email = "" })];
     }
 
     public async Task<PagedResult<AccountView>> ListAsync(Actor actor, UserQuery query, CancellationToken ct = default)
@@ -43,7 +44,7 @@ public sealed class AccountService(IUserRepository users, IRoleRepository roles,
             && (query.Status is null || v.User.Status == query.Status)
             && (query.IsActive is null || v.User.Status != UserStatus.Deactivated == query.IsActive)
             && (query.HasDirect is null || v.DirectCount > 0 == query.HasDirect)
-            && TextRules.NormalizeForSearch($"{v.User.DisplayName.Fa} {v.User.DisplayName.En} {v.User.DisplayName.De} {v.User.Email}").Contains(text, StringComparison.Ordinal));
+            && TextRules.NormalizeForSearch($"{v.User.DisplayName.Fa} {v.User.DisplayName.En} {v.User.DisplayName.De} {v.Email}").Contains(text, StringComparison.Ordinal));
         return PagedResult<AccountView>.Of([.. found], query.Page, query.PageSize);
     }
 
@@ -92,7 +93,7 @@ public sealed class AccountService(IUserRepository users, IRoleRepository roles,
     private AccountView View(User user, Role? role)
     {
         var now = clock.GetUtcNow();
-        return new(user, AccessRules.EffectivePermissions(user, role, now), AccessRules.Sources(user, role, now), user.Grants.Count(g => AccessRules.StateOf(g, now) == GrantState.Active));
+        return new(user, emails.Read(user), AccessRules.EffectivePermissions(user, role, now), AccessRules.Sources(user, role, now), user.Grants.Count(g => AccessRules.StateOf(g, now) == GrantState.Active));
     }
 
     // ---------------------------------------------------------------- changing
@@ -102,7 +103,7 @@ public sealed class AccountService(IUserRepository users, IRoleRepository roles,
         actor.Require(Permissions.UserManage);
         var errors = new FieldErrors();
         AccountRules.CheckDisplayName(input.DisplayName, errors);
-        if (AccountRules.CheckEmail(input.Email, await users.ListAsync(ct)) is { } e) errors["email"] = e;
+        if (AccountRules.CheckEmail(input.Email, (await users.ListAsync(ct)).Any(emails.Has(input.Email))) is { } e) errors["email"] = e;
         if (!AccountRules.CanHaveRole(await FindRole(input.RoleId, ct), null)) errors["roleId"] = "val.user.role";
         errors.ToViolation().ThrowIfRefused();
 
@@ -112,7 +113,6 @@ public sealed class AccountService(IUserRepository users, IRoleRepository roles,
         {
             Id = Guid.CreateVersion7(),
             DisplayName = name.De.Length == 0 ? name with { De = name.En } : name,
-            Email = AccountRules.NormalizeEmail(input.Email),
             RoleId = input.RoleId,
             Status = UserStatus.Invited,
             ReviewLanguages = Sorted(input.ReviewLanguages ?? []),
@@ -120,6 +120,7 @@ public sealed class AccountService(IUserRepository users, IRoleRepository roles,
             InvitedAt = now,
             InvitedById = actor.UserId,
         };
+        emails.Set(user, input.Email);
         users.Add(user);
         audit.Write(actor, "user.invite", "user", user.Id.ToString(), $"Invited as {user.RoleId}; no invitation email sent", input.Reason);
         await unit.SaveChangesAsync(ct);

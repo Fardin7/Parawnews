@@ -182,8 +182,8 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
 
   /** What leaves the "server": the open (or sent back) correction without its content, and no confidential sources without access. */
   const view = (a, u) => { const { correctionProposals: _proposals, ...rest } = redact(a, u); return { ...rest, pendingCorrection: proposalSummary(currentCorrection(a)) }; };
-  /** Confidential sources leave the "server" only for editors, the chief editor and the author. */
-  const redact = (a, u) => (canSeeConfidential(u, a) ? a : { ...a, sources: (a.sources || []).filter((x) => !x.confidential) });
+  /** Editors, the chief editor and the author see that there is a confidential source. What it says: showConfidentialSources. */
+  const redact = (a, u) => ({ ...a, sources: (a.sources || []).filter((x) => !x.confidential || canSeeConfidential(u, a)).map((x) => (x.confidential ? { id: x.id, confidential: true } : x)) });
 
   // Every public method: simulated latency, then a fresh read of storage (another tab may have written).
   const op = (fn) => async (...args) => { await sleep(latencyMs); db = load(); return clone(await fn(...args)); };
@@ -974,6 +974,29 @@ export function createMockAdapter({ storage, sessionStorage, seedContent, latenc
       const after = clone(a);
       applyCorrection(after, c.content);
       return { ...proposalSummary(c), before: part(a), after: part(after) };
+    }),
+    /** The only way to read confidential sources; every time is written to the audit log. */
+    showConfidentialSources: op((id, { versionId, correctionId } = {}) => {
+      const u = requireUser();
+      const a = findArticle(id, u);
+      if (!canSeeConfidential(u, a)) throw forbidden('source.confidential.view');
+      if (versionId && correctionId) throw validation({ versionId: 'val.unknown' });
+      let [story, where] = [a, ''];
+      if (versionId) {
+        const v = db.versions.find((x) => x.articleId === a.id && x.id === versionId);
+        if (!v) throw notFound('Version');
+        [story, where] = [v.snapshot, ` of version ${v.number}`];
+      }
+      if (correctionId) {
+        const c = (a.correctionProposals || []).find((x) => x.id === correctionId);
+        if (!c) throw notFound('Correction');
+        [story, where] = [clone(a), ' of a correction'];
+        applyCorrection(story, c.content);
+      }
+      const sources = story.sources.filter((x) => x.confidential);
+      audit(u, 'source.view', 'article', a.id, `Confidential sources${where} shown: ${sources.length}`);
+      save(db);
+      return sources;
     }),
     transitionCorrection: op((id, correctionId, req = {}, { revision } = {}) => {
       const u = requireUser();

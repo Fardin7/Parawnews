@@ -190,6 +190,8 @@ document.addEventListener('click', async (ev) => {
   else if (a === 'tr-preview') languages.openPreview();
   else if (a === 'ed-pick-lead') articleEdit.pickLead();
   else if (a === 'ed-remove-lead') articleEdit.removeLead();
+  else if (a === 'ed-show-conf') await articleEdit.showConfidential();
+  else if (a === 'corr-show-conf') await corrections.showConfidential();
   else if (a === 'ed-add-conf') articleEdit.addConfidential();
   else if (a === 'ed-remove-conf') articleEdit.removeConfidential(el.dataset.index);
   else if (a === 'ed-restore') articleEdit.restoreRecovery();

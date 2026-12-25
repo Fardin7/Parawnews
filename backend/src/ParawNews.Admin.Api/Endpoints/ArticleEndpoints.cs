@@ -40,6 +40,12 @@ internal static class ArticleEndpoints
             return Results.NoContent();
         }).WithName("hardDeleteArticle").Needs(Permissions.ArticleDeleteHard);
 
+        // POST, because it changes something: every look at a confidential source is written to the audit log. The author may
+        // look too and has no permission code for it, so the service decides.
+        article.MapPost("/confidential-sources", async (Id articleId, ShowSourcesBody? body, Actor actor, ConfidentialSourceService sources, CancellationToken ct) =>
+            (await sources.ShowAsync(actor, articleId, Given(body?.VersionId) is { } v ? Id.Of(v) : null, Given(body?.CorrectionId) is { } c ? Id.Of(c) : null, ct)).Select(Mapping.ToDto))
+            .WithName("showConfidentialSources").ForEveryoneSignedIn();
+
         article.MapPost("/transitions", async (Id articleId, TransitionBody body, Revision revision, Actor actor, WorkflowService workflow, Presenter present, CancellationToken ct) =>
             await present.ShowAsync(await workflow.TransitionAsync(actor, articleId, new(body.Action, body.Comment, body.Reason, body.ScheduledAt, body.Languages), revision, ct), ct))
             .WithName("transitionArticle").Needs(Permissions.ArticleSubmit, Permissions.ArticleApprove, Permissions.ArticleReview, Permissions.ArticleSchedule, Permissions.ArticlePublish, Permissions.ArticleUnpublish);

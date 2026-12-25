@@ -1,6 +1,6 @@
 {
   "name": "parawnews-admin",
-  "version": "0.12.0",
+  "version": "0.13.1",
   "private": true,
   "description": "ParawNews admin panel (editor CMS) front end. Mock data adapter behind contracts/openapi.yaml.",
   "type": "module",
@@ -9,9 +9,9 @@
   },
   "scripts": {
     "build": "node build.mjs",
-    "serve": "python -m http.server 8081 -d dist",
+    "serve": "python -m http.server 8081 --bind 127.0.0.1 -d dist",
     "build:api": "node build.mjs --api=http://localhost:5080/api/v1",
-    "serve:api": "python -m http.server 8081 -d dist-api",
+    "serve:api": "python -m http.server 8081 --bind 127.0.0.1 -d dist-api",
     "client": "node scripts/generate-api-client.mjs",
     "test": "node --test \"test/*.test.mjs\"",
     "vendor": "node scripts/bundle-vendor.mjs",

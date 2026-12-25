@@ -7,13 +7,16 @@ var (services, configuration, environment) = (builder.Services, builder.Configur
 
 // Read-only host: one reader of published content. The repositories that can write and the editorial services are
 // deliberately NOT registered here, and there is no sign-in: nothing in this process knows an account.
-services.AddParawNewsPublishedContent(LocalDatabase.File(configuration, environment.ContentRootPath, environment.EnvironmentName));
+var database = DatabaseTarget.Of(configuration, environment.ContentRootPath, environment.EnvironmentName);
+services.AddParawNewsPublishedContent(database);
 services.ConfigureHttpJsonOptions(o => Json.Configure(o.SerializerOptions));
 services.AddExceptionHandler<Problems.Handler>();
-services.AddHealthChecks();
+services.AddHealthChecks().AddCheck<ServerSetup.DatabaseCheck>("database");
+builder.Logging.HideDatabaseMessages();
 services.AddProxySupport(configuration).AddRequestLimit(configuration).AddAnswerCache(configuration);
 
 var app = builder.Build();
+app.Logger.AnnounceDatabase(database);
 app.UseForwardedHeaders();
 app.UseSecurityHeaders();
 app.UseExceptionHandler(_ => { });
@@ -23,7 +26,8 @@ app.UseRouting();
 app.UseRateLimiter();
 app.UseOutputCache();
 
-app.MapHealthChecks("/health");
+app.MapHealthChecks("/health", new() { Predicate = _ => false }); // the process runs
+app.MapHealthChecks("/health/ready"); // and reaches its database
 app.MapGroup("/api/v1/public").MapPublishedContent();
 app.Run();
 

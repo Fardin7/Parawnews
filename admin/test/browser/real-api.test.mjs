@@ -38,7 +38,7 @@ async function host(name, origin, settings) {
   execFileSync('dotnet', ['build', project, '-v', 'q'], { stdio: 'inherit' });
   hosts.push(spawn('dotnet', [join(project, `bin/Debug/net10.0/ParawNews.${name}.Api.dll`)], {
     cwd: project, stdio: 'ignore',
-    env: { ...process.env, ASPNETCORE_ENVIRONMENT: 'Development', ASPNETCORE_URLS: origin, Database__File: join(data, 'news.db'), ...settings },
+    env: { ...process.env, ASPNETCORE_ENVIRONMENT: 'Development', ASPNETCORE_URLS: origin, Database__File: join(data, 'news.db'), ConnectionStrings__ParawNews: '', ...settings },
   }));
   for (let i = 0; ; i++) {
     if (await fetch(`${origin}/health`).then((r) => r.ok, () => false)) return;
@@ -56,7 +56,7 @@ after(async () => {
 async function onSite(slug, headline) {
   const out = join(data, 'site');
   await buildLive({ api: `${publicOrigin}/api/v1`, out });
-  const file = join(out, `fa/article-${slug}.html`);
+  const file = join(out, `fa/${slug}.html`);
   const listed = ['index', 'search'].map((p) => readFileSync(join(out, `fa/${p}.html`), 'utf8').includes(headline));
   assert.equal(listed[0], listed[1]);
   return { page: existsSync(file) ? readFileSync(file, 'utf8') : null, listed: listed[0] };
@@ -123,6 +123,7 @@ test('a story from the first draft to an approved correction and off the site ag
   await neda.waitForSelector('.ed-body');
   const id = neda.url().split('/').pop();
   const path = `/articles/${id}`;
+  const SECRET = 'کارمند شهرداری';
   await neda.fill('#ed-headline', 'بازگشایی پل تاریخی کرمانشاه (نمونه)');
   for (let i = 1; i <= 3; i++) { await neda.click(`.ed-kp__item:nth-of-type(${i})`); await neda.keyboard.type(`نکتهٔ کلیدی ${i} دربارهٔ پل`); }
   await neda.click('.ed-body > p');
@@ -132,10 +133,17 @@ test('a story from the first draft to an approved correction and off the site ag
   await until(neda, path, (a) => a.translations[0].bodyHtml.includes('پل پس از دو سال')); // autosave
   await neda.click('[data-action="ed-pick-lead"]');
   await neda.click('#media-dialog .media-pick >> nth=0');
+  await neda.click('[data-action="ed-add-conf"]');
+  await neda.fill('#conf-l-0', SECRET);
+  await neda.fill('#conf-n-0', 'نام محفوظ');
   await wf(neda, 'submit');
-  await until(neda, path, (a) => a.status === 'in_review');
+  await until(neda, path, (a) => a.status === 'in_review' && a.sources.some((s) => s.confidential && !s.label));
 
   await open(lena, `#/articles/${id}`);
+  await lena.click('[data-action="ed-show-conf"]');
+  assert.equal(await lena.inputValue('#conf-l-0'), SECRET);
+  const log = await stored(maria, '/audit-log?action=source.view');
+  assert.ok(log.items.length === 1 && !JSON.stringify(log).includes(SECRET));
   await wf(lena, 'approve');
   if (await lena.isVisible('#wf-dialog[open]')) await ok(lena, 'wf-dialog');
   const { slug } = await until(lena, path, (a) => a.status === 'approved');
@@ -145,6 +153,7 @@ test('a story from the first draft to an approved correction and off the site ag
   await ok(lena, 'wf-dialog');
   await until(lena, path, (a) => a.status === 'published');
   let site = await onSite(slug, OLD);
+  assert.ok(!site.page.includes(SECRET));
   assert.ok(site.listed && site.page.includes('پل پس از دو سال') && site.page.includes('اطلاعیهٔ رسمی میراث فرهنگی'));
 
   // Lena corrects; readers keep the old headline until Maria approves.
@@ -161,6 +170,8 @@ test('a story from the first draft to an approved correction and off the site ag
 
   await open(maria, `#/articles/${id}`);
   await maria.click('[data-action="corr-view"]');
+  await maria.click('[data-action="corr-show-conf"]');
+  await maria.waitForFunction((s) => document.querySelector('#corr-conf').textContent.split(s).length === 3, SECRET); // before and after
   await maria.click('#corr-view-dialog button[value=approve]');
   const corrected = await until(maria, path, (a) => a.corrections.length === 1);
   assert.equal(corrected.headline.fa, NEW);

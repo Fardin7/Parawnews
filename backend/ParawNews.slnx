@@ -3,6 +3,7 @@
     <Project Path="src/ParawNews.Admin.Api/ParawNews.Admin.Api.csproj" />
     <Project Path="src/ParawNews.Core/ParawNews.Core.csproj" />
     <Project Path="src/ParawNews.Data/ParawNews.Data.csproj" />
+    <Project Path="src/ParawNews.Maintenance/ParawNews.Maintenance.csproj" />
     <Project Path="src/ParawNews.Public.Api/ParawNews.Public.Api.csproj" />
   </Folder>
   <Folder Name="/tests/">
@@ -10,5 +11,6 @@
     <Project Path="tests/ParawNews.Core.Tests/ParawNews.Core.Tests.csproj" />
     <Project Path="tests/ParawNews.Data.Tests/ParawNews.Data.Tests.csproj" />
     <Project Path="tests/ParawNews.Public.Api.Tests/ParawNews.Public.Api.Tests.csproj" />
+    <Project Path="tests/ParawNews.SqlServer.Tests/ParawNews.SqlServer.Tests.csproj" />
   </Folder>
 </Solution>

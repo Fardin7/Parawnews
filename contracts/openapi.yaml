@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ParawNews Admin and Public API
-  version: 0.12.0
+  version: 0.13.0
   license: { name: Proprietary (ParawNews), identifier: LicenseRef-ParawNews }
   summary: Contract between the admin panel front end and the C#/.NET back ends.
   description: |
@@ -518,6 +518,28 @@ paths:
       responses:
         '204': { description: Deleted }
         '409': { description: 'Refused: own account, person with stories (in_use: deactivate instead) or a published story (unpublish first)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+  /articles/{articleId}/confidential-sources:
+    parameters:
+      - $ref: '#/components/parameters/articleId'
+    post:
+      tags: [Articles]
+      operationId: showConfidentialSources
+      summary: Read the confidential sources of a story
+      description: >-
+        The only operation that returns what a confidential source says. For holders of source.confidential.view and the
+        story author; everyone else gets 403. Every call writes one source.view entry to the audit log.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                versionId: { type: string, description: The sources as they were in this version }
+                correctionId: { type: string, description: The sources as they would be after this correction }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Source' } } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /articles/{articleId}/transitions:
     parameters: [{ $ref: '#/components/parameters/articleId' }]
     post:
@@ -1250,16 +1272,15 @@ components:
         lon: { type: number, minimum: -180, maximum: 180 }
     Source:
       type: object
-      required: [label]
       properties:
         id: { type: string, description: Always present in responses; leave it out for a new source }
         label:
           $ref: '#/components/schemas/LocalizedText'
-          description: On update, labels are merged per language with the stored source of the same id (an editor tab sends only its own language; an empty string clears one).
+          description: On update, labels are merged per language with the stored source of the same id (an editor tab sends only its own language; an empty string clears one). Missing in responses for a confidential source, like url and note (see showConfidentialSources). A confidential source sent with its id and without a label keeps what is stored.
         url: { type: string, format: uri, description: 'http(s) only' }
         confidential:
           type: boolean
-          description: 'Protected source. Returned only to holders of source.confidential.view (editors, chief editor) and to the story author; removed from responses (also version snapshots) for everyone else, administrators included. Writes by others keep the stored confidential sources unchanged. Never published, excluded from Publishing.Api, never written to browser storage.'
+          description: 'Protected source, stored encrypted. Listed only for holders of source.confidential.view (editors, chief editor) and to the story author; removed from responses (also version snapshots) for everyone else, administrators included. Writes by others keep the stored confidential sources unchanged. Never published, excluded from Publishing.Api, never written to browser storage.'
         note: { type: string, description: 'Internal note, never published' }
     ArticleImage:
       type: object

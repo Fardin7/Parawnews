@@ -62,7 +62,7 @@ public sealed class VersionService(ArticleService articles, CorrectionService co
             if (article.Sections.FirstOrDefault(s => s.SectionId == old.SectionIds[i]) is { } link) link.Position = i;
             else article.Sections.Add(new ArticleSection { ArticleId = article.Id, SectionId = old.SectionIds[i], Position = i });
         }
-        ArticleService.ReplaceSources(article, [.. old.Sources.Select(s => new SourceInput(s.Id, s.Label, s.Url, s.IsConfidential, s.Note))], ArticleRules.CanSeeConfidentialSources(actor, article));
+        articles.ReplaceSources(article, [.. old.Sources.Select(s => s.ToInput())], ArticleRules.CanSeeConfidentialSources(actor, article));
         ArticleService.ReplaceImages(article, old.Images);
 
         var summary = $"Restored version {version.Number}";

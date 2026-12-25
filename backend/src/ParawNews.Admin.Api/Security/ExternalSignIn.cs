@@ -46,6 +46,7 @@ public static class ExternalSignIn
             o.Events.OnTicketReceived = context => AcceptAsync(context, settings);
             o.Events.OnRemoteFailure = context =>
             {
+                Refused(context.HttpContext, "failed");
                 Return(context.Response, settings, "failed");
                 context.HandleResponse();
                 return Task.CompletedTask;
@@ -72,10 +73,14 @@ public static class ExternalSignIn
         }
         catch (DomainException refused)
         {
+            Refused(context.HttpContext, refused.Violation.Code);
             Return(context.Response, settings, refused.Violation.Code);
             context.HandleResponse();
         }
     }
+
+    private static void Refused(HttpContext http, string code) =>
+        Http.RequestLog.SignInRefused(http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("ParawNews.SignIn"), code, http.TraceIdentifier);
 
     private static void Return(HttpResponse response, SignInOptions settings, string code) => response.Redirect($"{settings.PanelUrl}?signin={code}");
 }

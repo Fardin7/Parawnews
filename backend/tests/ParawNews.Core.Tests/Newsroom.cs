@@ -21,18 +21,27 @@ public sealed class Newsroom : IDisposable
     public static readonly DateTimeOffset Start = new(2027, 1, 10, 8, 0, 0, TimeSpan.Zero);
     public static readonly Guid Reporter = Id(1), OtherReporter = Id(2), Editor = Id(3), GermanEditor = Id(4), Chief = Id(5), Admin = Id(6), Image = Id(100);
 
+    public static readonly string Key = SecretBox.NewKey();
+    public static readonly SecretBox Box = new(new Dictionary<string, string> { ["test"] = Key }, "test");
+
     private readonly ServiceProvider _services;
     public TestClock Clock { get; } = new();
+
+    /// <summary>Set by ParawNews.SqlServer.Tests, which runs the same tests on a real SQL Server.</summary>
+    public static Func<(DatabaseTarget Target, Action? Drop)>? NewDatabase { get; set; }
+    private readonly Action? _drop;
+    public DatabaseTarget Target { get; }
 
     private Newsroom(string? file)
     {
         var database = Guid.NewGuid().ToString();
+        (Target, _drop) = file is not null ? (DatabaseTarget.SqliteFile(file), null) : NewDatabase?.Invoke() ?? (DatabaseTarget.InMemory, null);
         var services = new ServiceCollection()
             .AddSingleton<TimeProvider>(Clock)
-            .AddSingleton<IRichTextSanitizer, FakeSanitizer>()
-            .AddParawNewsDatabase(file).AddParawNewsRepositories().AddParawNewsEditorialServices()
+            .AddSingleton<IRichTextSanitizer, FakeSanitizer>().AddSingleton(Box)
+            .AddParawNewsDatabase(Target).AddParawNewsRepositories().AddParawNewsEditorialServices()
             .AddScoped<IPublishedContent, PublishedContent>();
-        if (file is null) services.AddDbContext<ParawNewsDbContext>(o => o.UseInMemoryDatabase(database));
+        if (Target == DatabaseTarget.InMemory) services.AddDbContext<ParawNewsDbContext>(o => o.UseInMemoryDatabase(database));
         _services = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
     }
 
@@ -40,7 +49,7 @@ public sealed class Newsroom : IDisposable
     public static async Task<Newsroom> OpenAsync(string? file = null)
     {
         var room = new Newsroom(file);
-        using (var scope = room._services.CreateScope()) await LocalDatabase.CreateAsync(scope.ServiceProvider);
+        using (var scope = room._services.CreateScope()) await DatabaseStart.PrepareAsync(scope.ServiceProvider);
         await room.Do<DatabaseSeeder>(s => s.SeedAsync());
         await room.Do<ParawNewsDbContext>(async db =>
         {
@@ -58,9 +67,16 @@ public sealed class Newsroom : IDisposable
         return room;
     }
 
-    public static User Person(Guid id, string role, params Language[] reviews) => new()
+    public static User Person(Guid id, string role, params Language[] reviews)
     {
-        Id = id, DisplayName = new($"{role} {id:N}"[^8..], "Test person", "Testperson"), Email = $"{id:N}@example.org", RoleId = role, Status = UserStatus.Active,
+        var user = NewPerson(id, role, reviews);
+        new EmailVault(Box).Set(user, $"{id:N}@example.org");
+        return user;
+    }
+
+    private static User NewPerson(Guid id, string role, Language[] reviews) => new()
+    {
+        Id = id, DisplayName = new($"{role} {id:N}"[^8..], "Test person", "Testperson"), RoleId = role, Status = UserStatus.Active,
         ReviewLanguages = [.. reviews], CreatedAt = Start, FirstSignInAt = Start,
     };
 
@@ -81,6 +97,14 @@ public sealed class Newsroom : IDisposable
 
     public Task<Article> Read(Guid id) => Ask<IArticleRepository, Article>(async r => (await r.FindReadOnlyAsync(id))!);
     public Task<User> ReadUser(Guid id) => Ask<IUserRepository, User>(async r => (await r.FindAsync(id))!);
+    public Task<string> Email(User user) => Ask<EmailVault, string>(v => Task.FromResult(v.Read(user)));
+
+    public async Task<IReadOnlyList<ShownSource>> Show(Guid who, Guid id, Guid? version = null, Guid? correction = null)
+    {
+        var actor = await As(who);
+        return await Ask<ConfidentialSourceService, IReadOnlyList<ShownSource>>(s => s.ShowAsync(actor, id, version, correction));
+    }
+
     public Task<IReadOnlyList<ArticleVersion>> Versions(Guid id) => Ask<IArticleVersionRepository, IReadOnlyList<ArticleVersion>>(r => r.ListAsync(id));
 
     public async Task<IReadOnlyList<AuditLogEntry>> Audit(string? action = null) =>
@@ -185,7 +209,11 @@ public sealed class Newsroom : IDisposable
         return (await Ask<AccountService, GrantView>(s => s.GrantAsync(admin, user, new NewGrant(code, "Needed for the weekend", expires)))).Grant;
     }
 
-    public void Dispose() => _services.Dispose();
+    public void Dispose()
+    {
+        _services.Dispose();
+        _drop?.Invoke();
+    }
 
     public sealed class TestClock : TimeProvider
     {

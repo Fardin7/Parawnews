@@ -22,7 +22,7 @@ public class ReadingTests
     public async Task There_are_exactly_the_addresses_of_the_contract_and_they_only_read()
     {
         await using var site = await Site.OpenAsync();
-        var endpoints = site.Host.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().Where(e => e.RoutePattern.RawText != "/health").ToList();
+        var endpoints = site.Host.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().Where(e => !e.RoutePattern.RawText!.StartsWith("/health")).ToList();
         Assert.Equal(OpenApiContract.PublicOperations.Select(o => o.Id).Order(), endpoints.Select(e => e.Metadata.GetMetadata<IEndpointNameMetadata>()!.EndpointName).Order());
         Assert.All(endpoints, e => Assert.Equal(["GET"], e.Metadata.GetRequiredMetadata<HttpMethodMetadata>().HttpMethods));
         foreach (var path in new[] { "/articles", "/articles/x", "/breaking", "/sections", "/places" })

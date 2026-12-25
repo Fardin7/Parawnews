@@ -2,6 +2,46 @@
 
 Newest first, with the reason.
 
+## v0.5.0 – 2026-12-25: Phase 5, first run on Windows with a real SQL Server
+
+### Done
+- **Both APIs, the panel and the public site ran on a Windows PC with SQL Server 2025 Express.** Three Persian test stories were written, approved and published through the
+  Admin API, appeared in the Public API and on the site, and were still there after a restart of the Admin API.
+- The automated tests were not run there, also not the ones for SQL Server.
+- [LOCAL-SETUP.md](docs/LOCAL-SETUP.md): how to do the same again.
+- **Both APIs say at the start where stories are stored**, and warn when that is only memory. *Why:* after a restart they ran without SQL Server and nobody was told.
+- **Tests can no longer reach a developer's real database** (`tests/NoLocalDatabase.cs`). *Why:* the APIs read user secrets in development, and a test run emptied the feature flags of the local database. They were restored.
+
+### Found
+- SQL Server Express is called `localhost\SQLEXPRESS`; plain `localhost` fails with "error: 40". It comes without `sqlcmd`. Both are in the instructions now.
+- The Public API reads its connection string from user secrets too, so no setting has to be in a file of the project.
+
+### Order from here (Fardin)
+- First hosting at IONOS, then the questions about sign-in and encryption as the last step.
+
+## v0.4.0 – 2026-12-23: Phase 4, SQL Server and hardening
+
+### Built
+- **SQL Server** with a first migration and one script that can run again ([ADR 0006](docs/adr/0006-sql-server-and-migrations.md), [database/README.md](database/README.md)).
+  Not applied to any production database. The APIs check for missing migrations and never change tables.
+- **Three database accounts.** The Admin API cannot change audit entries or old versions; the Public API reads single public columns.
+- **Encryption** of confidential sources (also in versions and waiting corrections) and staff addresses, with replaceable keys ([ADR 0007](docs/adr/0007-encrypted-fields.md)).
+- **Reading a confidential source is an operation of its own** and always leaves an audit entry. Contract 0.13.0.
+- **`ParawNews.Maintenance`**: new key, first administrator, key replacement, encrypted and checked backup ([ADR 0008](docs/adr/0008-operation-without-paid-tools.md)).
+- Logs without personal data and without exception messages, a request number in every answer of the Admin API, `/health/ready`, session keys encrypted with a certificate.
+- [Threat model](docs/THREAT-MODEL.md), mapped to the OWASP Top 10:2025, for Elena's review.
+- Tests on a real SQL Server: every rule again, Persian text, many people saving at once, migrations, accounts, restore. Skipped when no server is given.
+
+### Changed
+- Outside development the Admin API needs a connection string, an encryption key and a place for its session keys, otherwise it does not start.
+- `LocalDatabase` is now `DatabaseTarget`.
+- An empty confidential source is not kept, and a source made public takes over nothing that was stored.
+
+### Found by the tests on SQL Server
+- Two audit entries of the same moment came back in the wrong order, because SQL Server sorts ids differently. Moments now always increase.
+- When several people saved a story at the same moment, some got an unexpected error instead of "somebody else saved first". Nothing was overwritten.
+- The generated script fails in `sqlcmd` without `-I`. This is in the instructions.
+
 ## v0.3.0 – 2026-12-23: Phase 3, Public API
 
 ### Built

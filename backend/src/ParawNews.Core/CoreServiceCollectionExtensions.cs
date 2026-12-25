@@ -7,17 +7,18 @@ namespace ParawNews.Core;
 
 public static class CoreServiceCollectionExtensions
 {
-    /// <summary>The write side. Only the Admin API registers it.</summary>
+    /// <summary>The write side. Only the Admin API registers it, together with the <see cref="Security.SecretBox"/> that holds the encryption keys.</summary>
     public static IServiceCollection AddParawNewsEditorialServices(this IServiceCollection services)
     {
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<IRichTextSanitizer, MissingSanitizer>();
         services.TryAddSingleton(new ConnectedFeatures(new HashSet<string>())); // a host says what it has connected
         return services
-            .AddScoped<AuditWriter>().AddScoped<AuditService>().AddScoped<AccessService>()
-            .AddScoped<AccountService>().AddScoped<RoleService>()
+            .AddSingleton<AuditClock>().AddScoped<AuditWriter>().AddScoped<AuditService>().AddScoped<AccessService>()
+            .AddScoped<AccountService>().AddScoped<AccountSetup>().AddScoped<RoleService>()
             .AddScoped<SectionService>().AddScoped<ContentTypeService>().AddScoped<PlaceService>()
             .AddScoped<ArticleHistory>().AddScoped<ArticleService>().AddScoped<WorkflowService>().AddScoped<CorrectionService>().AddScoped<VersionService>().AddScoped<MediaService>()
+            .AddSingleton<SourceVault>().AddSingleton<EmailVault>().AddScoped<ConfidentialSourceService>()
             .AddScoped<SessionService>().AddScoped<StoryCountService>().AddScoped<FeatureFlagService>();
     }
 

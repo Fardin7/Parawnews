@@ -4,14 +4,34 @@ using ParawNews.Core.Security;
 
 namespace ParawNews.Core.Services;
 
+/// <summary>
+/// Gives every entry of this process its own moment, so that the log keeps its order. The id cannot do that: SQL Server
+/// sorts unique ids by other bytes than the ones that hold the time.
+/// </summary>
+public sealed class AuditClock(TimeProvider clock)
+{
+    private readonly Lock _lock = new();
+    private DateTimeOffset _last;
+
+    public DateTimeOffset Next()
+    {
+        lock (_lock)
+        {
+            var now = clock.GetUtcNow();
+            // Only for entries at the same moment; a clock that is set back stays visible.
+            return _last = now <= _last && _last - now < TimeSpan.FromMilliseconds(1) ? _last.AddTicks(1) : now;
+        }
+    }
+}
+
 /// <summary>Writes who, when, what and why. Never pass an email address or a confidential source in the texts.</summary>
-public sealed class AuditWriter(IAuditLog log, TimeProvider clock)
+public sealed class AuditWriter(IAuditLog log, AuditClock clock)
 {
     public void Write(Actor actor, string action, string entityType, string entityId, string summary, string? reason = null) =>
         log.Append(new AuditLogEntry
         {
             Id = Guid.CreateVersion7(),
-            At = clock.GetUtcNow(),
+            At = clock.Next(),
             ActorId = actor.UserId,
             ActorRoleId = actor.RoleId,
             Action = action,

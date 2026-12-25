@@ -1,4 +1,3 @@
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,25 +10,15 @@ namespace ParawNews.Data;
 
 public static class DataServiceCollectionExtensions
 {
-    /// <summary>
-    /// The one place that names a database engine. Later: options.UseSqlServer(connectionString) and migrations.
-    /// Without a file the data belongs to one process and is lost when it stops. A SQLite file lets the Admin API and the
-    /// Public API see the same stories on a developer's computer; it is not encrypted, so it never holds real stories.
-    /// </summary>
-    public static IServiceCollection AddParawNewsDatabase(this IServiceCollection services, string? file = null)
-    {
-        services.AddDbContext<ParawNewsDbContext>(o => _ = file is null ? o.UseInMemoryDatabase("parawnews") : o.UseSqlite(new SqliteConnectionStringBuilder { DataSource = file }.ToString()));
-        return services.AddScoped<DatabaseSeeder>();
-    }
+    public static IServiceCollection AddParawNewsDatabase(this IServiceCollection services, DatabaseTarget target) => services
+        .AddDbContext<ParawNewsDbContext>(o => target.Configure(o)).AddScoped<DatabaseSeeder>();
 
     /// <summary>
-    /// Everything the Public API gets: one reader. The context refuses to save, and a file is opened read-only, so not
-    /// even a mistake in this process can change a story. It creates and fills no database; the Admin API does.
+    /// Everything the Public API gets: one reader. The context refuses to save, a file is opened read-only and the SQL Server
+    /// account may only read public fields (backend/database), so not even a mistake in this process can change a story.
     /// </summary>
-    public static IServiceCollection AddParawNewsPublishedContent(this IServiceCollection services, string? file = null) => services
-        .AddDbContext<ParawNewsDbContext>(o => _ = (file is null
-            ? o.UseInMemoryDatabase("parawnews")
-            : o.UseSqlite(new SqliteConnectionStringBuilder { DataSource = file, Mode = SqliteOpenMode.ReadOnly }.ToString())).AddInterceptors(new RefuseToSave()))
+    public static IServiceCollection AddParawNewsPublishedContent(this IServiceCollection services, DatabaseTarget target) => services
+        .AddDbContext<ParawNewsDbContext>(o => { target.Configure(o, readOnly: true); o.AddInterceptors(new RefuseToSave()); })
         .AddScoped<IPublishedContent, PublishedContent>();
 
     private sealed class RefuseToSave : SaveChangesInterceptor

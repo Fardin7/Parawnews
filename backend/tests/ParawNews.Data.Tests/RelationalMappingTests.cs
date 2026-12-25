@@ -30,7 +30,7 @@ public sealed class RelationalMappingTests : IDisposable
 
     private ParawNewsDbContext Open() => new(new DbContextOptionsBuilder<ParawNewsDbContext>().UseSqlite(_connection).Options);
 
-    private static User Person(Guid id, string email) => new() { Id = id, DisplayName = new("نام", "Name"), Email = email, RoleId = "editor", ReviewLanguages = [Language.Fa, Language.De] };
+    private static User Person(Guid id, string email) => new() { Id = id, DisplayName = new("نام", "Name"), SealedEmail = email, EmailFingerprint = email, RoleId = "editor", ReviewLanguages = [Language.Fa, Language.De] };
 
     private static Article NewStory(Guid id, string slug) => new()
     {

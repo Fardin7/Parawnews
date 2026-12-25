@@ -52,6 +52,13 @@ beforeEach(() => {
 const read = (file) => readFileSync(join(out, file), 'utf8');
 const build = () => buildLive({ api, out });
 
+test('an address does not say "article" twice', async () => {
+  site.stories = [story('article-5458f855e4', ['en'])];
+  await build();
+  assert.match(read('en/index.html'), /href="article-5458f855e4\.html"/);
+  assert.ok(existsSync(join(out, 'en/article-5458f855e4.html')));
+});
+
 test('a story has a page only in the languages in which it can be read, and the language switch knows it', async () => {
   site.stories = [story('only-fa', ['fa']), story('all', ['en', 'de', 'fa'])];
   await build();

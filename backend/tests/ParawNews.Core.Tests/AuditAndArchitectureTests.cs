@@ -68,7 +68,7 @@ public class AuditAndArchitectureTests
     {
         var services = typeof(ArticleService).Assembly.GetTypes()
             .Where(t => t is { IsClass: true, IsAbstract: false, Namespace: "ParawNews.Core.Services" } && t.Name.EndsWith("Service") && t != typeof(AccessService)).ToList();
-        Assert.Equal(14, services.Count);
+        Assert.Equal(15, services.Count);
         foreach (var method in services.SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Instance)).Where(m => m.DeclaringType != typeof(object) && m.Name != nameof(SessionService.SignInAsync)))
             Assert.True(method.GetParameters().FirstOrDefault()?.ParameterType == typeof(Security.Actor), $"{method.DeclaringType!.Name}.{method.Name}");
     }

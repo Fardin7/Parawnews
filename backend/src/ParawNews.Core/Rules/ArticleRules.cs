@@ -67,7 +67,7 @@ public static class ArticleRules
         CheckText(article.Translation(Languages.Source), errors);
         if (article.Sections.Count is < 1 or > SectionsMax) errors["sections"] = "val.sections";
         if (article.PlaceId is null) errors["place"] = "val.place";
-        if (!article.Sources.Any(s => s.Label.HasAny)) errors["sources"] = "val.sources";
+        if (!article.Sources.Any(s => s.IsConfidential || s.Label.HasAny)) errors["sources"] = "val.sources";
         if (images.Any(m => string.IsNullOrWhiteSpace(m.Alt.Fa) && string.IsNullOrWhiteSpace(m.Alt.En))) errors["images"] = "val.imageAlt";
         return errors;
     }

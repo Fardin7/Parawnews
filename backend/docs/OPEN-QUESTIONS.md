@@ -1,14 +1,22 @@
 # Open questions
 
+Order from here (Fardin, 2026-12-25): run it locally (done, [LOCAL-SETUP.md](LOCAL-SETUP.md)), then hosting at IONOS, then the questions about sign-in and encryption as the
+last step.
+
 ## For the team
 
-1. **Is there a Microsoft organisation (tenant) for the newsroom, and does it have Entra ID P1?** Without P1 the free security defaults do not ask
-   ordinary users for the second factor every time, and then the panel refuses an editor (ADR 0004). Until an app is registered nobody can sign in with Microsoft.
-2. **Hosting details:** whose Windows server (own, rented or Azure), in which country, and which edition of SQL Server. Needed for Phase 4.
-3. **Hedi: how should the public site show subcategories and content types?** Today a story appears under its main category and its type is not
-   shown. The API already delivers the whole category tree.
-4. **Hosting: how often is the public site rebuilt?** Five minutes is the proposal. A corrected or unpublished story stays public until the next
-   build, plus up to 60 seconds.
+1. **Elena: is the [threat model](THREAT-MODEL.md) accepted**, with the risks marked "left over"? In particular: should reporters need two-factor sign-in too, and may names of
+   authors with a hidden byline stay readable in the database?
+2. **Which IONOS server?** IONOS is chosen. It has to be a Windows VPS or server with administrator access, because SQL Server, IIS and the Windows Task Scheduler are needed;
+   simple web hosting is not enough. Ask IONOS whether the data centre is in Germany and whether BitLocker can be used.
+3. **Who keeps the encryption key and the backup key, and who is the second person?** A lost key means lost sources.
+4. **Is SQL Server 2025 Express the right edition?** It is installed on Fardin's PC at Fardin's request, and assumed for the server too, because it is free and large enough.
+5. **The Microsoft organisation (tenant).** There is none yet; a free one is wanted, for two or three reporters. Nobody can sign in on a real server without it.
+   The free security defaults do not ask everybody for the second factor every time (ADR 0004).
+6. **Who looks at the logs and the backup every week?** Nothing sends an alarm.
+7. **How often is the public site rebuilt?** Five minutes is the proposal. A corrected or unpublished story stays public until the next build, plus up to 60 seconds.
+
+Postponed by Fardin (2026-12-23): how the public site shows subcategories and content types.
 
 ## Answered by Fardin on 2026-12-23
 
@@ -23,12 +31,14 @@
 - The public site is built from the Public API, not read by the browser (Phase 3 plan). A correction shows only in the languages it changed.
 - The server ends a session by itself when nobody uses it: yes. Set to 40 minutes, so that the panel can save at 30.
 
+- Hosting: probably a German company, not Azure. Microsoft is only for the sign-in.
+- Encryption of confidential sources and staff addresses is built now, not only planned.
+
 ## Before go-live
 
-- **Run the domain rules and migrations against a real SQL Server** ([issue 3](https://github.com/Fardin7/Parawnews/issues/3)).
-  In-memory and SQLite differ from SQL Server in text comparison, cascade paths, precision and locking.
+The security list is in the [threat model](THREAT-MODEL.md#7-before-go-live). Also:
+
+- Run the [SQL Server tests](../README.md#tests-on-sql-server) once on the server that will be used, before it holds real data ([issue 3](https://github.com/Fardin7/Parawnews/issues/3)).
 - Connect Microsoft (README) and try two-factor sign-in with real accounts.
 - A timer that runs `npm run build:live` and an alarm when it fails (the old pages stay online then).
 - The pages still ask search engines not to list them (`noindex`), and About, privacy and imprint texts are placeholders.
-- Store the keys of the session cookie outside the server (ADR 0004).
-- The first administrator: there is no account in an empty database, and only an administrator can invite. Phase 4 needs a one-time way in.

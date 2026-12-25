@@ -4,11 +4,18 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
+    <!-- Only for writing migrations; not part of what is deployed. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
     <ProjectReference Include="../ParawNews.Core/ParawNews.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="ParawNews.Core.Tests" />
     <InternalsVisibleTo Include="ParawNews.Data.Tests" />
     <InternalsVisibleTo Include="ParawNews.Public.Api.Tests" />
+    <InternalsVisibleTo Include="ParawNews.SqlServer.Tests" />
   </ItemGroup>
 </Project>

@@ -13,18 +13,22 @@ var (services, configuration, environment) = (builder.Services, builder.Configur
 var signIn = configuration.GetSection("Authentication").Get<SignInOptions>() ?? new();
 
 services.AddSingleton<IRichTextSanitizer, PolicySanitizer>();
+services.AddSingleton(EncryptionSettings.Read(configuration, environment.EnvironmentName));
 // Only what really works here; see FeatureFlagService.
 services.AddSingleton(new ConnectedFeatures(signIn.Provider == SignInProvider.Microsoft
     ? new HashSet<string> { "serverPermissions", "realAuth", "externalSignIn", "twoFactorAuth" }
     : new HashSet<string> { "serverPermissions" }));
-services.AddParawNewsDatabase(LocalDatabase.File(configuration, environment.ContentRootPath, environment.EnvironmentName)).AddParawNewsRepositories().AddParawNewsEditorialServices();
+var database = DatabaseTarget.Of(configuration, environment.ContentRootPath, environment.EnvironmentName);
+services.AddParawNewsDatabase(database).AddParawNewsRepositories().AddParawNewsEditorialServices();
 services.AddScoped<ArticleEndpoints.Presenter>();
 
 services.ConfigureHttpJsonOptions(o => Json.Configure(o.SerializerOptions));
 services.AddExceptionHandler<Problems.Handler>();
-services.AddHealthChecks();
+services.AddHealthChecks().AddCheck<ServerSetup.DatabaseCheck>("database");
+builder.Logging.HideDatabaseMessages();
 services.AddProxySupport(configuration).AddPanelCors(configuration).AddLimits(configuration).AddAccessRules();
 
+services.AddSessionKeys(configuration, environment);
 var authentication = services.AddSession(environment);
 if (signIn.Provider == SignInProvider.Microsoft) authentication.AddExternalSignIn(signIn);
 if (signIn.Provider == SignInProvider.Development)
@@ -35,9 +39,10 @@ if (signIn.Provider == SignInProvider.Development)
 #endif
 
 var app = builder.Build();
+app.Logger.AnnounceDatabase(database);
 using (var scope = app.Services.CreateScope())
 {
-    await LocalDatabase.CreateAsync(scope.ServiceProvider);
+    await DatabaseStart.PrepareAsync(scope.ServiceProvider);
     await scope.ServiceProvider.GetRequiredService<DatabaseSeeder>().SeedAsync();
 #if DEBUG
     if (signIn.Provider == SignInProvider.Development) await ParawNews.Admin.Api.Development.SampleData.LoadAsync(scope.ServiceProvider);
@@ -45,6 +50,7 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.UseForwardedHeaders();
+app.UseRequestLog();
 app.UseSecurityHeaders();
 app.UseExceptionHandler(_ => { });
 app.UseStatusCodePages(context => Problems.WriteStatusAsync(context.HttpContext));
@@ -56,7 +62,8 @@ app.UseRateLimiter();
 app.UseAuthorization();
 app.UseCsrfProtection();
 
-app.MapHealthChecks("/health").AllowAnonymous();
+app.MapHealthChecks("/health", new() { Predicate = _ => false }).AllowAnonymous(); // the process runs
+app.MapHealthChecks("/health/ready").AllowAnonymous(); // and reaches its database
 var api = app.MapGroup("/api/v1");
 api.MapAuth(signIn);
 api.MapUsers();

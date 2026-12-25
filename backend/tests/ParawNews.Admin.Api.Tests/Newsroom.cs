@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ParawNews.Core.Entities;
+using ParawNews.Core.Services;
 using ParawNews.Data;
 
 using ParawNews.ContractTesting;
@@ -29,12 +30,28 @@ public sealed class Newsroom : WebApplicationFactory<Program>
     {
         builder.UseEnvironment(Environment);
         builder.UseSetting("RateLimits:WritesPerMinute", "10000").UseSetting("RateLimits:SignInsPerMinute", "10000");
+        // Production refuses to start without these; the values protect nothing but test data.
+        if (Environment != "Development")
+            builder.UseSetting("Database:InMemory", "true").UseSetting("Encryption:CurrentKey", "test").UseSetting("Encryption:Keys:test", Convert.ToBase64String(new byte[32]))
+                .UseSetting("SessionKeys:Folder", Path.Combine(Path.GetTempPath(), "parawnews-test-keys")).UseSetting("SessionKeys:CertificateFile", Certificate.Value);
         foreach (var (key, value) in Settings) builder.UseSetting(key, value);
         builder.ConfigureTestServices(s =>
         {
             s.AddDbContext<ParawNewsDbContext>(o => o.UseInMemoryDatabase(_database));
             Replace(s);
         });
+    }
+
+    /// <summary>One for all tests; the file has no password and protects nothing but test sessions.</summary>
+    public static readonly Lazy<string> Certificate = new(NewCertificate);
+    public static string NewCertificate()
+    {
+        using var key = System.Security.Cryptography.RSA.Create(2048);
+        using var certificate = new System.Security.Cryptography.X509Certificates.CertificateRequest("CN=parawnews-test", key, System.Security.Cryptography.HashAlgorithmName.SHA256, System.Security.Cryptography.RSASignaturePadding.Pkcs1)
+            .CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
+        var file = Path.Combine(Path.GetTempPath(), $"parawnews-test-{Guid.NewGuid():N}.pfx");
+        File.WriteAllBytes(file, certificate.Export(System.Security.Cryptography.X509Certificates.X509ContentType.Pfx));
+        return file;
     }
 
     public Person Anonymous() => new(CreateDefaultClient(new ContractCheck(), new CookieContainerHandler(new CookieContainer())));
@@ -51,6 +68,17 @@ public sealed class Newsroom : WebApplicationFactory<Program>
         using var scope = Services.CreateScope();
         return await read(scope.ServiceProvider.GetRequiredService<ParawNewsDbContext>());
     }
+
+    public async Task InviteAsync(params (string Email, string Role)[] people) => await InDatabaseAsync(async db =>
+    {
+        foreach (var (email, role) in people)
+        {
+            var user = new User { Id = Guid.NewGuid(), RoleId = role, Status = UserStatus.Invited };
+            Services.GetRequiredService<EmailVault>().Set(user, email);
+            db.Users.Add(user);
+        }
+        return await db.SaveChangesAsync();
+    });
 
     /// <summary>A sample story by its slug: article-d1 is Neda's draft, article-d2 Arash's story in review, article-e1 is published.</summary>
     public Task<Article> StoryAsync(string slug) => InDatabaseAsync(db => db.Articles.AsNoTracking().Include(a => a.Translations).Include(a => a.Sources).SingleAsync(a => a.Slug == slug));

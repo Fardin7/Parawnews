@@ -10,4 +10,5 @@
     <ProjectReference Include="../../src/ParawNews.Admin.Api/ParawNews.Admin.Api.csproj" />
     <Content Include="../../../contracts/openapi.yaml" Link="openapi.yaml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <ItemGroup><Compile Include="../ParawNews.Core.Tests/LogCatcher.cs" Link="LogCatcher.cs" /></ItemGroup>
 </Project>

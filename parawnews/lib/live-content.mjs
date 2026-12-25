@@ -28,7 +28,8 @@ export function prepareBody(bodyHtml) {
     .replace(/<figure\b/g, '<figure class="figure"');
 }
 
-const storyFile = (slug) => `article-${slug}.html`;
+// The Admin API makes slugs that already start with "article-".
+const storyFile = (slug) => `article-${slug.replace(/^article-/, '')}.html`;
 
 function story(a, lang) {
   if (!SLUG.test(a.slug)) throw new Error(`Not a usable story address: ${JSON.stringify(a.slug)}`);

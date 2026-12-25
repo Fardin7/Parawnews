@@ -1,8 +1,10 @@
 # Admin panel: security notes (for Elena's review)
 
-Status: v0.11.0. **The Admin API (`backend/`) now does on the server what is marked 🔶 or ⛔ below for sign-in rules, permissions, ownership,
+Status: v0.13.0. **The Admin API (`backend/`) now does on the server what is marked 🔶 or ⛔ below for sign-in rules, permissions, ownership,
 confidential sources, corrections, sanitising, sessions, anti-CSRF, rate limits, headers, audit log and versions.** It also ends unused sessions after 40
-minutes. Still open there: connecting Microsoft, file storage (EXIF, virus scan), encryption at rest and everything about hosting. See
+minutes. Confidential sources and staff addresses are encrypted
+in its database, and reading a source is written to the audit log. Still open there: connecting Microsoft, file storage (EXIF, virus scan) and the server itself.
+See the [threat model of the Admin API](../../backend/docs/THREAT-MODEL.md) and
 [ADR 0004 of the back end](../../backend/docs/adr/0004-identity-and-sessions.md).
 
 First written for v0.6.0, front end with a mock back end. **Nothing in the browser is a security boundary.** Anyone can change
@@ -57,11 +59,12 @@ Legend: ✅ built in the front end · 🔶 simulated by the mock (must move to t
 |---|---|
 | Confidential sources (name + note) are a separate list, never published, never in the preview, never in Publishing.Api | ✅ · ⛔ Publishing.Api |
 | **Visible only to editors, the chief editor and the story's author** (`source.confidential.view` + author). The mock removes them from every response for anyone else (**administrators included**: they run accounts, not stories), also from version snapshots; writes by such users cannot add, change or delete them | ✅ + 🔶 · ⛔ |
+| **Closed until somebody presses "Show confidential sources"**; the answer of the story holds only its id. Every reading writes `source.view` to the audit log | ✅ + 🔶 · built in the Admin API |
 | **Never written to browser storage**: crash-recovery copies leave confidential sources out (in mock mode the whole mock database is in `localStorage`, which is acceptable only for sample data) | ✅ |
 | Crash-recovery copies are **per user** (`pn.admin.recovery.<userId>.…`): another account on the same computer never sees, restores or overwrites them; **signing out deletes them** after the last save (if that save fails, a manual sign-out stops and says why; the idle sign-out keeps the copy, losing text is worse) | ✅ |
 | "Hide author name" for sensitive coverage: the preview omits the author; the panel still shows it to staff | ✅ · ⛔ Publishing.Api must omit it too |
 | Audit log and version history are staff-only (`audit.view`, `version.view`) | 🔶 · ⛔ |
-| Encrypt confidential notes at rest; keep them out of logs, search indexes and backups with wider access | ⛔ |
+| Encrypt confidential sources at rest; keep them out of logs and readable backups | built in the Admin API (ADR 0007, 0008 there) |
 
 ## 5. XSS and rich text
 

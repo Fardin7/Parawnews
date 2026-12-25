@@ -7,7 +7,10 @@ using ParawNews.Core.Security;
 
 namespace ParawNews.Core.Services;
 
-public sealed record SourceSnapshot(Guid Id, LocalizedText Label, string? Url, bool IsConfidential, string? Note);
+public sealed record SourceSnapshot(Guid Id, LocalizedText Label, string? Url, bool IsConfidential, string? Note, string? Sealed = null)
+{
+    public SourceInput ToInput() => new(Id, IsConfidential ? null : (LocalizedPatch)Label, Url, IsConfidential, Note, Sealed);
+}
 public sealed record ImageSnapshot(Guid MediaId, ImageRole Role);
 
 /// <summary>The content of a story at one moment: everything a restore brings back, plus the status it had.</summary>
@@ -18,7 +21,7 @@ public sealed record ArticleSnapshot(
     public static ArticleSnapshot Of(Article a) => new(
         a.Status, a.TypeId, a.SectionIds, a.PlaceId, [.. a.Tags], a.IsBylineHidden,
         a.Translations.ToDictionary(t => t.Language, TextSnapshot.Of),
-        [.. a.Sources.OrderBy(s => s.Position).Select(s => new SourceSnapshot(s.Id, s.Label, s.Url, s.IsConfidential, s.Note))],
+        [.. a.Sources.OrderBy(s => s.Position).Select(s => new SourceSnapshot(s.Id, s.Label, s.Url, s.IsConfidential, s.Note, s.Sealed))],
         [.. a.Images.OrderBy(i => i.Position).Select(i => new ImageSnapshot(i.MediaId, i.Role))]);
 
     public string ToJson() => JsonSerializer.Serialize(this);

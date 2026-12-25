@@ -144,7 +144,7 @@ public class CorrectionTests
     {
         using var room = await Newsroom.OpenAsync();
         var id = await room.Published(Newsroom.Reporter);
-        var sources = (await room.Read(id)).Sources.Select(s => new SourceInput(s.Id, s.Label, s.Url, s.IsConfidential, s.Note)).Append(new(null, new("راز"), null, true, "secret"));
+        var sources = (await room.Read(id)).Sources.Select(s => new SourceInput(s.Id, s.IsConfidential ? null : (LocalizedPatch)s.Label, s.Url, s.IsConfidential, s.Note)).Append(new(null, new("راز"), null, true, "secret"));
         var proposal = (await room.Propose(Newsroom.Editor, id, Headline("Right") with { Sources = [.. sources] })).OpenCorrection!;
         async Task<CorrectionView> See(Guid who) { var a = await room.As(who); return await room.Ask<CorrectionService, CorrectionView>(s => s.GetAsync(a, id, proposal.Id)); }
 

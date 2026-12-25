@@ -1,7 +1,8 @@
 # ParawNews back end
 
-C# / .NET 10 (LTS). Two small web APIs on one shared core. Phases 1 to 3 of 4 are built: the core with every rule, the
-Admin API with all operations the newsroom panel needs, and the Public API from which the public site is built.
+C# / .NET 10 (LTS). Two small web APIs on one shared core. All four phases are built: the core with every rule, the
+Admin API with all operations the newsroom panel needs, the Public API from which the public site is built, and everything
+needed to run on SQL Server. **It has not been installed on a real server yet** ([what is missing](docs/THREAT-MODEL.md#7-before-go-live)).
 
 ```
 src/ParawNews.Core        entities, every business rule, services, interfaces. No web and no database code.
@@ -13,22 +14,27 @@ src/ParawNews.Admin.Api   authenticated writes for the newsroom panel (closed by
   Contract/               the bodies and answers of the contract, and the mapping to the core
   Security/               session, sign-in at a provider, policies, limits, headers, sanitiser
   Development/            sign-in without a password and sample stories; not compiled into a release build
+src/ParawNews.Maintenance  command-line tool for the server: keys, first administrator, backup
 src/ParawNews.Public.Api  read-only, published content only; cannot even resolve a service that writes. Five GET addresses
 tests/ParawNews.Core.Tests  every rule, without any web layer
 tests/ParawNews.Data.Tests  the mapping on SQLite, and both hosts
 tests/ParawNews.Admin.Api.Tests  the running API: every call is also compared with contracts/openapi.yaml
 tests/ParawNews.Public.Api.Tests  what readers can and cannot see; also compared with the contract
+tests/ParawNews.SqlServer.Tests  every rule again on a real SQL Server, plus migrations, accounts, encryption, backup
+database/                 SQL scripts and how to install, update, back up and restore the database
 tools/export-js-rules.mjs   writes what the panel's own rules answer to tests/fixtures/js-rules.json
 tools/export-sample-data.mjs  writes the panel's demo newsroom to Development/sample-data.json
 ```
 
 ## Run
 
+With a SQL Server on your own PC: [docs/LOCAL-SETUP.md](docs/LOCAL-SETUP.md), step by step.
+
 Needs the .NET 10 SDK (Windows: `winget install Microsoft.DotNet.SDK.10`).
 
 ```powershell
 cd backend
-dotnet test                                        # 203 tests
+dotnet test                                        # the tests that need a SQL Server are skipped
 dotnet run --project src/ParawNews.Admin.Api       # http://localhost:5080/health
 dotnet run --project src/ParawNews.Public.Api      # http://localhost:5090/health
 ```
@@ -53,7 +59,7 @@ dotnet run --project src/ParawNews.Public.Api --launch-profile shared    # secon
 # third window: the panel, as above. Publish something, then in a fourth window:
 cd parawnews
 npm run build:live                                 # writes parawnews/dist-live
-python -m http.server 8082 -d dist-live            # http://localhost:8082
+python -m http.server 8082 --bind 127.0.0.1 -d dist-live   # http://localhost:8082
 ```
 
 Run `npm run build:live` again after every change. A story that was already read is kept for up to 60 seconds, so an unpublished story can
@@ -62,8 +68,32 @@ changes the data model.
 
 - Without the `shared` profile data is in memory: each API has its own copy and loses it when it stops. The seed runs at every start and never
   overwrites a list that already has entries. Sample accounts and stories are only loaded with the development sign-in.
+- With a SQL Server instead: [docs/LOCAL-SETUP.md](docs/LOCAL-SETUP.md). The name of SQL Server Express is usually `localhost\SQLEXPRESS`, not `localhost`.
 - After a change in `admin/src/js/config/permissions.js` or `admin/src/js/domain/`, run
   `node backend/tools/export-js-rules.mjs` from the repository root and then `dotnet test`: any difference between panel and server fails.
+
+## Tests on SQL Server
+
+They need an account that may create databases and logins. **Use a server for tests only.** They create databases called `pntest_...` and delete them again.
+With SQL Server on your computer:
+
+```powershell
+$env:PARAWNEWS_TEST_SQLSERVER = 'Server=localhost;Integrated Security=true;TrustServerCertificate=true'
+$env:PARAWNEWS_TEST_BACKUPS = 'C:\Temp\parawnews-backups'    # a folder in which the SQL Server service may write
+dotnet test tests/ParawNews.SqlServer.Tests
+```
+
+Or with Docker, choosing a password of your own:
+
+```bash
+mkdir -m 777 /tmp/pnbak
+docker run -d --name pnsql -e ACCEPT_EULA=Y -e MSSQL_PID=Express -e MSSQL_SA_PASSWORD="$PASSWORD" \
+  -p 127.0.0.1:14330:1433 -v /tmp/pnbak:/tmp/pnbak mcr.microsoft.com/mssql/server:2025-latest
+export PARAWNEWS_TEST_SQLSERVER="Server=127.0.0.1,14330;User ID=sa;Password=$PASSWORD;TrustServerCertificate=true"
+export PARAWNEWS_TEST_BACKUPS=/tmp/pnbak
+```
+
+The logins of the account tests use a password, so the server must allow SQL Server sign-in as well as Windows sign-in.
 
 ## Configuration and secrets
 
@@ -76,6 +106,11 @@ Settings come from `appsettings.json`, environment variables (`Authentication__P
 | `Authentication:PanelUrl` | | Address of the panel; the browser returns there after the sign-in |
 | `Authentication:Microsoft:TenantId` | | Id of the newsroom's own Microsoft organisation. `common` and private accounts are refused |
 | `Authentication:Microsoft:ClientId`, `ClientSecret` | | From the app registration. The secret only through user secrets or the environment |
+| `ConnectionStrings:ParawNews` | | SQL Server. Required outside development. Each API has its own account |
+| `Encryption:CurrentKey`, `Encryption:Keys:<id>` | | Admin API and maintenance tool only. Required outside development. [How to keep and replace keys](database/README.md#encryption-key) |
+| `SessionKeys:Folder` | | Admin API: where the keys of the session cookie are stored. Required outside development |
+| `SessionKeys:CertificateThumbprint`, or `CertificateFile` + `CertificatePassword` | | The certificate that encrypts them: from the store of the Windows computer, or a `.pfx` file |
+| `Backup:Key` | | Maintenance tool only |
 | `Cors:Origins` | none | Exact addresses of the panel (Admin API; the Public API allows no other site) |
 | `Database:File` | none | SQLite file for both APIs. Only in the environment `Development`: it is not encrypted |
 | `Cache:Seconds` | 60 | Public API: how long an answer is kept, and so how long a story stays readable after it was unpublished. 0 = off |
@@ -85,6 +120,15 @@ Settings come from `appsettings.json`, environment variables (`Authentication__P
 
 **Development sign-in.** It checks no password, so four things must all be true: a Debug build, `Provider` = `Development`,
 the environment `Development`, and an address on this computer only. Otherwise the API does not start; a release build does not even contain it.
+
+**Certificate for the session keys**, once on the server, as administrator. Afterwards give the account of the Admin API the right to read its private key
+(`certlm.msc`, *Personal*, *All tasks > Manage private keys*):
+
+```powershell
+(New-SelfSignedCertificate -Subject 'CN=ParawNews session keys' -CertStoreLocation Cert:\LocalMachine\My -NotAfter (Get-Date).AddYears(5)).Thumbprint
+```
+
+If it is lost, everybody only has to sign in again.
 
 **Connect Microsoft.** In the [Microsoft Entra admin center](https://entra.microsoft.com), with an organisation (tenant) for the newsroom:
 
@@ -105,6 +149,14 @@ the environment `Development`, and an address on this computer only. Otherwise t
    - **Conditional Access (Entra ID P1, paid).** A rule "always require multifactor authentication" for this app. Reliable.
 6. Try it with one reporter and two editors before go-live.
 
+## Health and logs
+
+- `/health`: the process runs. `/health/ready`: it also reaches its database. Both APIs, no sign-in, one word as the answer.
+- Logs go to standard output (IIS: `stdoutLogEnabled` in `web.config`). Every answer of the Admin API carries a number in `X-Request-Id`; refused and failed requests
+  are in the log with the same number.
+- Logs contain no names, addresses, sources, story text or search words, and no messages of exceptions, because SQL Server repeats data in them. Keep it that way: log kinds
+  and numbers, never values. Who did what in the newsroom is in the audit log of the panel.
+
 ## Rules for changes
 
 - A business rule goes into `Core/Rules`, with a test. Endpoints and `ParawNews.Data` contain none.
@@ -117,4 +169,4 @@ the environment `Development`, and an address on this computer only. Otherwise t
 - Every write goes through a service, so that it is versioned and audited. Never put an email address or a confidential
   source into an audit text or a log.
 
-More: [decisions](docs/adr), [open questions](docs/OPEN-QUESTIONS.md), [changelog](CHANGELOG.md), [licences](LICENSES.md).
+More: [threat model](docs/THREAT-MODEL.md), [database](database/README.md), [decisions](docs/adr), [open questions](docs/OPEN-QUESTIONS.md), [changelog](CHANGELOG.md), [licences](LICENSES.md).

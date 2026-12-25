@@ -26,7 +26,9 @@ public sealed record PlacePatch(LocalizedPatch? Name = null, string? Slug = null
 
 /// <summary>Only the id counts; name and coordinates always come from the location itself.</summary>
 public sealed record PlaceChoice(string PlaceId);
-public sealed record SourceBody(LocalizedPatch Label, string? Id = null, string? Url = null, bool Confidential = false, string? Note = null);
+public sealed record SourceBody(LocalizedPatch? Label = null, string? Id = null, string? Url = null, bool Confidential = false, string? Note = null);
+/// <summary>Which sources to show: of the story as it is, of an old version, or as a correction would leave them.</summary>
+public sealed record ShowSourcesBody(string? VersionId = null, string? CorrectionId = null);
 public sealed record ImageBody(string MediaId, ImageRole? Role = null);
 public sealed record ArticleInput(IReadOnlyList<string> SectionIds, string? TypeId = null, PlaceChoice? Place = null, bool IsBreaking = false, DateTimeOffset? Deadline = null);
 public sealed record ArticlePatch(

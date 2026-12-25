@@ -58,6 +58,8 @@ export function reviewDialog() {
 
 const same = (a, b) => JSON.stringify(a ?? '') === JSON.stringify(b ?? '');
 
+const sourceText = (s) => [s.label?.fa, s.label?.en, s.label?.de, s.url, s.note].filter(Boolean).join(' · ');
+
 /** Rows of the comparison: only what differs. Values are trusted markup built with html``/sanitised HTML. */
 function differences(before, after, { sanitizeHtml, media }) {
   const rows = [];
@@ -71,8 +73,9 @@ function differences(before, after, { sanitizeHtml, media }) {
     if (!same(old.keyPoints, next.keyPoints)) add(`${L}: ${t('ed.keyPoints')}`, list(old.keyPoints || []), list(next.keyPoints || []), next.language);
     if (!same(old.bodyHtml, next.bodyHtml)) add(`${L}: ${t('ed.body')}`, raw(sanitizeHtml(old.bodyHtml || '')), raw(sanitizeHtml(next.bodyHtml || '')), next.language);
   }
-  const sources = (x) => list((x.sources || []).map((s) => [s.label?.fa, s.label?.en, s.label?.de, s.url, s.confidential ? t('side.confidential') : ''].filter(Boolean).join(' · ')));
-  if (!same(before.sources, after.sources)) add(t('ed.sources'), sources(before), sources(after));
+  const open = (x) => (x.sources || []).filter((s) => !s.confidential);
+  const sources = (x) => list(open(x).map(sourceText));
+  if (!same(open(before), open(after))) add(t('ed.sources'), sources(before), sources(after));
   const images = (x) => list((x.images || []).map((im) => { const m = media.find((y) => y.id === im.mediaId); return m?.alt?.fa || m?.fileName || im.mediaId; }));
   if (!same(before.images, after.images)) add(t('side.lead'), images(before), images(after));
   const byline = (x) => (x.bylineHidden ? t('byline.hidden') : t('corr.bylineShown'));
@@ -95,7 +98,9 @@ export async function openReview({ id, correction: correctionId, revision }) {
   render(dlg.querySelector('form'), html`<h2 id="corr-view-title">${t('corr.title')}</h2>
     <p class="muted">${t('corr.by', { name: nameOf(person(c.proposedBy)), time: fmtDateTime(c.proposedAt) })}</p>
     <p dir="auto"><strong>${t('ver.note')}:</strong> ${notesView(c.notes)}</p>
-    <div class="corr-diff" tabindex="0" role="region" aria-labelledby="corr-view-title">${rows.map((r) => html`<section class="corr-row"><h3>${r.label}</h3><div class="corr-cols">${cell(r, 'before')}${cell(r, 'after')}</div></section>`)}</div>
+    <div class="corr-diff" tabindex="0" role="region" aria-labelledby="corr-view-title">${rows.map((r) => html`<section class="corr-row"><h3>${r.label}</h3><div class="corr-cols">${cell(r, 'before')}${cell(r, 'after')}</div></section>`)}
+      ${[c.before, c.after].some((x) => x.sources.some((s) => s.confidential)) ? html`<section class="corr-row" id="corr-conf"><h3>${t('side.confidential')}</h3><p>${t('corr.confClosed')}</p>
+        <button type="button" class="btn btn--secondary btn--sm" data-action="corr-show-conf">${icon('eye')}${t('side.confShow')}</button></section>` : ''}</div>
     ${acts.includes('send_back') ? html`<div class="field"><label class="field__label" for="corr-comment">${t('corr.comment')}</label>
       <textarea class="textarea" id="corr-comment" name="comment" rows="2" dir="auto" maxlength="${WF_LIMITS.commentMax}" aria-describedby="corr-comment-err"></textarea>
       <p class="field__error" id="corr-comment-err" hidden>${icon('alert')}<span>${t('val.comment')}</span></p></div>
@@ -106,6 +111,18 @@ export async function openReview({ id, correction: correctionId, revision }) {
       ${acts.includes('withdraw') ? html`<button class="btn btn--secondary" type="submit" value="withdraw">${t('corr.withdraw')}</button>` : ''}
       <button class="btn btn--ghost" type="submit" value="close">${t('ver.close')}</button></div>`);
   dlg.showModal();
+}
+
+/** Whether a confidential source changed can only be seen by reading both sides; the server writes that down. */
+export async function showConfidential() {
+  const { id, correction } = shown;
+  let sides;
+  try { sides = await Promise.all([api.showConfidentialSources(id, {}), api.showConfidentialSources(id, { correctionId: correction.id })]); } catch { toast(t('err.generic'), 'info'); return; }
+  const box = $('#corr-conf');
+  if (!box) return;
+  const side = (name, list) => html`<div class="corr-side corr-side--${name}"><p class="corr-side__label">${t(`corr.${name}`)}</p><div class="ver-body" dir="auto">${list.length ? html`<ul>${list.map((s) => html`<li>${sourceText(s)}</li>`)}</ul>` : '—'}</div></div>`;
+  render(box, html`<h3 tabindex="-1">${t('side.confidential')}</h3><div class="corr-cols">${side('before', sides[0])}${side('after', sides[1])}</div>`);
+  box.querySelector('h3').focus();
 }
 
 export async function submitReview(form, submitter) {

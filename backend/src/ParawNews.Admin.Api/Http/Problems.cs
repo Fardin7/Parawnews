@@ -62,8 +62,7 @@ public static class Problems
                 case OperationCanceledException when http.RequestAborted.IsCancellationRequested:
                     return true;
                 default:
-                    // The route only: addresses with ids or search words can say too much about unpublished work.
-                    logger.LogError(exception, "Unexpected error in {Endpoint}", http.GetEndpoint()?.DisplayName);
+                    RequestLog.Unexpected(logger, RequestLog.Route(http), http.TraceIdentifier, RequestLog.Describe(exception));
                     await WriteAsync(http, 500, "server_error");
                     return true;
             }

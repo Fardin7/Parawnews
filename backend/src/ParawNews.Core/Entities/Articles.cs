@@ -118,6 +118,8 @@ public sealed class Source
     public string? Url { get; set; }
     /// <summary>Protected source: only for holders of source.confidential.view and the author. Never published.</summary>
     public bool IsConfidential { get; set; }
+    /// <summary>A confidential source: name, link and note, encrypted. The three readable fields stay empty then (SourceVault).</summary>
+    public string? Sealed { get; set; }
     /// <summary>Internal; never published.</summary>
     public string? Note { get; set; }
 }
@@ -158,7 +160,7 @@ public sealed class CorrectionProposal
     public LocalizedText Notes { get; set; } = new();
     /// <summary>Whose text changes; decides which review languages the approver needs. Persian when only details change.</summary>
     public List<Language> Languages { get; set; } = [];
-    /// <summary>CorrectionContent as JSON. May contain confidential sources: read it only through CorrectionService.</summary>
+    /// <summary>CorrectionContent as JSON. Confidential sources in it are sealed.</summary>
     public string ContentJson { get; set; } = "";
     public Guid? RestoredFromId { get; set; }
     public Guid? DecidedById { get; set; }
@@ -182,6 +184,6 @@ public sealed class ArticleVersion
     public string Summary { get; set; } = "";
     public LocalizedText CorrectionNotes { get; set; } = new();
     public Guid? RestoredFromId { get; set; }
-    /// <summary>ArticleSnapshot as JSON. May contain confidential sources: read it only through VersionService.</summary>
+    /// <summary>ArticleSnapshot as JSON. Confidential sources in it are sealed.</summary>
     public string SnapshotJson { get; set; } = "";
 }

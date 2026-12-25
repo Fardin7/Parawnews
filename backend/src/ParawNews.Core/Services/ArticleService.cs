@@ -9,7 +9,7 @@ namespace ParawNews.Core.Services;
 
 public sealed record CreateArticle(IReadOnlyList<string> SectionIds, string? TypeId = null, string? PlaceId = null, bool IsBreaking = false, DateTimeOffset? Deadline = null);
 
-public sealed record SourceInput(Guid? Id, LocalizedPatch Label, string? Url = null, bool IsConfidential = false, string? Note = null);
+public sealed record SourceInput(Guid? Id, LocalizedPatch? Label, string? Url = null, bool IsConfidential = false, string? Note = null, string? Sealed = null);
 
 public sealed record ImageInput(Guid MediaId, ImageRole? Role = null);
 
@@ -73,11 +73,11 @@ public enum ArticleSort { UpdatedNewest, UpdatedOldest, PublishedNewest, Publish
 /// <summary>Reading, writing and classifying stories. Status changes are in WorkflowService.</summary>
 public sealed class ArticleService(
     IArticleRepository articles, ITermRepository<Section> sections, ITermRepository<ContentType> types, ITermRepository<Place> places,
-    IMediaRepository media, IRichTextSanitizer sanitizer, IUnitOfWork unit, ArticleHistory history, AuditWriter audit, TimeProvider clock)
+    IMediaRepository media, IRichTextSanitizer sanitizer, SourceVault vault, IUnitOfWork unit, ArticleHistory history, AuditWriter audit, TimeProvider clock)
 {
     // ---------------------------------------------------------------- reading
 
-    /// <summary>Not found also when the person may not see it. Confidential sources are removed for everyone without access.</summary>
+    /// <summary>Not found also when the person may not see it. Confidential sources are removed for everyone without access and sealed for the others.</summary>
     public async Task<Article> GetAsync(Actor actor, Guid id, CancellationToken ct = default)
     {
         var article = await articles.FindReadOnlyAsync(id, ct);
@@ -205,7 +205,7 @@ public sealed class ArticleService(
         {
             if (sources.Count > ArticleRules.SourcesMax) errors["sources"] = "val.sourcesMany";
             else if (sources.Any(s => s.Url is { Length: > 0 } url && !IsWebAddress(url))) errors["sources"] = "val.sourceUrl";
-            else if (sources.Any(s => TextRules.TooLong("label", s.Label.ApplyTo(new()), ArticleRules.SourceLabelMax).Any() || s.Note?.Length > ArticleRules.SourceNoteMax)) errors["sources"] = "val.tooLong";
+            else if (sources.Any(s => TextRules.TooLong("label", s.Label?.ApplyTo(new()) ?? new(), ArticleRules.SourceLabelMax).Any() || s.Note?.Length > ArticleRules.SourceNoteMax)) errors["sources"] = "val.tooLong";
         }
         return errors;
     }
@@ -228,7 +228,7 @@ public sealed class ArticleService(
         return changed;
     }
 
-    internal static List<string> ApplyDetails(Article article, UpdateArticle patch, bool maySeeConfidential)
+    internal List<string> ApplyDetails(Article article, UpdateArticle patch, bool maySeeConfidential)
     {
         var changed = new List<string>();
         if (patch.Tags is not null)
@@ -424,9 +424,10 @@ public sealed class ArticleService(
 
     /// <summary>
     /// Replaces the list. Labels are merged per language with the stored source of the same id. Somebody who may not see
-    /// confidential sources can neither add, change nor (by leaving them out) delete them.
+    /// confidential sources can neither add, change nor (by leaving them out) delete them. A confidential source sent with
+    /// its id and no label keeps what is stored, so nobody has to open it to change something else.
     /// </summary>
-    internal static bool ReplaceSources(Article article, IReadOnlyList<SourceInput> input, bool maySeeConfidential)
+    internal bool ReplaceSources(Article article, IReadOnlyList<SourceInput> input, bool maySeeConfidential)
     {
         var before = article.Sources.OrderBy(s => s.Position).Select(Shape).ToList();
         var editable = article.Sources.Where(s => maySeeConfidential || !s.IsConfidential).ToDictionary(s => s.Id);
@@ -435,11 +436,24 @@ public sealed class ArticleService(
         {
             if (x.Id is not { } sourceId || !editable.Remove(sourceId, out var source))
                 source = new Source { Id = Guid.CreateVersion7(), ArticleId = article.Id };
-            var label = x.Label.ApplyTo(source.Label);
-            if (label != source.Label) source.Label = label;
-            source.Url = string.IsNullOrWhiteSpace(x.Url) ? null : x.Url.Trim();
-            source.IsConfidential = x.IsConfidential;
-            source.Note = string.IsNullOrWhiteSpace(x.Note) ? null : x.Note.Trim();
+            if (x.IsConfidential)
+            {
+                var stored = Secret(source);
+                var secret = Secret(article.Id, x, stored);
+                if (secret.IsEmpty) continue;
+                if (source.Sealed is null || secret != stored) source.Sealed = x.Sealed ?? vault.Seal(article.Id, secret);
+                (source.IsConfidential, source.Url, source.Note) = (true, null, null);
+                if (source.Label.HasAny) source.Label = new();
+            }
+            else
+            {
+                // A confidential source that becomes public gets only what was sent now: what is stored is never uncovered this way.
+                var label = (x.Label ?? new()).ApplyTo(source.Label);
+                if (label != source.Label) source.Label = label;
+                (source.IsConfidential, source.Sealed) = (false, null);
+                source.Url = Given(x.Url);
+                source.Note = Given(x.Note);
+            }
             next.Add(source);
         }
         for (var i = 0; i < next.Count; i++) next[i].Position = i;
@@ -447,8 +461,23 @@ public sealed class ArticleService(
         article.Sources.AddRange(next.Where(s => !article.Sources.Contains(s)).ToList());
         return !before.SequenceEqual(next.Select(Shape));
 
-        static (LocalizedText, string?, bool, string?) Shape(Source s) => (s.Label, s.Url, s.IsConfidential, s.Note);
+        static (LocalizedText, string?, bool, string?, string?) Shape(Source s) => (s.Label, s.Url, s.IsConfidential, s.Note, s.Sealed);
     }
+
+    private SourceSecret Secret(Source s) => s.Sealed is null ? new(s.Label, s.Url, s.Note) : vault.Open(s.ArticleId, s.Sealed);
+    private SourceSecret Secret(Guid articleId, SourceInput x, SourceSecret stored) =>
+        x.Sealed is not null ? vault.Open(articleId, x.Sealed) : x.Label is null ? stored : new(x.Label.ApplyTo(stored.Label), Given(x.Url), Given(x.Note));
+
+    /// <summary>The same list for storage: a correction that waits for a decision holds no readable confidential source either.</summary>
+    internal IReadOnlyList<SourceInput>? SealInput(Article article, IReadOnlyList<SourceInput>? input) => input?.Select(x =>
+    {
+        if (!x.IsConfidential || x.Sealed is not null) return x;
+        var stored = article.Sources.FirstOrDefault(s => s.Id == x.Id);
+        var secret = Secret(article.Id, x, stored is null ? new(new(), null, null) : Secret(stored));
+        return new SourceInput(x.Id, null, null, true, null, secret.IsEmpty ? null : vault.Seal(article.Id, secret));
+    }).ToList();
+
+    private static string? Given(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
     internal static bool ReplaceImages(Article article, IReadOnlyList<ImageSnapshot> next)
     {

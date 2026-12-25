@@ -114,13 +114,7 @@ public class SecurityTests
     public async Task Signing_in_at_a_provider(string email, bool verified, bool twoFactor, string? refusal)
     {
         await using var newsroom = Provider(out var provider);
-        await newsroom.InDatabaseAsync(async db =>
-        {
-            db.Users.AddRange(
-                new User { Id = Guid.NewGuid(), Email = Newsroom.Neda, RoleId = "reporter", Status = UserStatus.Invited },
-                new User { Id = Guid.NewGuid(), Email = Newsroom.Lena, RoleId = "editor", Status = UserStatus.Invited });
-            return await db.SaveChangesAsync();
-        });
+        await newsroom.InviteAsync((Newsroom.Neda, "reporter"), (Newsroom.Lena, "editor"));
         var browser = newsroom.CreateDefaultClient(new Uri("https://localhost"), new CookieContainerHandler(new CookieContainer()));
 
         var toProvider = (await browser.GetAsync("/api/v1/auth/sign-in")).Headers.Location!;
@@ -144,11 +138,7 @@ public class SecurityTests
     public async Task What_Microsoft_does_not_confirm_counts_as_no(string missing, string refusal)
     {
         await using var newsroom = Provider(out var provider);
-        await newsroom.InDatabaseAsync(async db =>
-        {
-            db.Users.Add(new User { Id = Guid.NewGuid(), Email = Newsroom.Lena, RoleId = "editor", Status = UserStatus.Invited });
-            return await db.SaveChangesAsync();
-        });
+        await newsroom.InviteAsync((Newsroom.Lena, "editor"));
         var browser = newsroom.CreateDefaultClient(new Uri("https://localhost"), new CookieContainerHandler(new CookieContainer()));
         var question = HttpUtility.ParseQueryString((await browser.GetAsync("/api/v1/auth/sign-in")).Headers.Location!.Query);
         provider.Claims = new() { ["sub"] = "for-this-app-only", ["oid"] = "person-1", ["email"] = Newsroom.Lena, ["xms_edov"] = "1", ["amr"] = new[] { "pwd", "mfa" }, ["nonce"] = question["nonce"]! };

@@ -37,4 +37,4 @@ replaced the same day). Not connected yet: it needs an app registration.
 - The client secret expires and must be renewed in time, otherwise nobody can sign in.
 - Signing out of the panel does not sign out of Microsoft. On shared computers Microsoft always asks which account to use, and people should also
   sign out of Microsoft there.
-- The keys that encrypt the cookie must be stored outside the server's own disk when there is more than one server or a new one for each release.
+- The keys that encrypt the cookie are stored encrypted in a folder of their own (ADR 0008). A second server would need the same folder and certificate.

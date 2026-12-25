@@ -23,7 +23,7 @@ public static class Mapping
     public static PersonDto ToPerson(this AccountView v) => new(v.User.Id, v.User.DisplayName, v.User.RoleId, v.User.ReviewLanguages, v.User.Status, v.User.Status != UserStatus.Deactivated, v.Permissions);
 
     public static UserDto ToDto(this AccountView v, bool withSources = false) =>
-        new(v.User.Id, v.User.DisplayName, v.User.Email, v.User.RoleId, v.User.Status, v.User.ReviewLanguages, v.User.Status != UserStatus.Deactivated, v.Permissions)
+        new(v.User.Id, v.User.DisplayName, v.Email, v.User.RoleId, v.User.Status, v.User.ReviewLanguages, v.User.Status != UserStatus.Deactivated, v.Permissions)
         {
             Sources = withSources ? v.Sources.Select(ToDto) : null, DirectCount = v.DirectCount, CreatedAt = v.User.CreatedAt, InvitedAt = v.User.InvitedAt, InvitedBy = v.User.InvitedById,
             FirstSignInAt = v.User.FirstSignInAt, LastSeenAt = v.User.LastSeenAt, Revision = v.User.Revision,
@@ -58,7 +58,7 @@ public static class Mapping
         Place = places.FirstOrDefault(p => p.Id == a.PlaceId) is { } p ? new(p.Id, p.Name, p.Latitude, p.Longitude) : null,
         Tags = a.Tags,
         Translations = a.Translations.OrderBy(t => t.Language).Select(t => t.ToDto()),
-        Sources = a.Sources.OrderBy(s => s.Position).Select(s => new SourceDto(s.Id, s.Label, s.Url, s.IsConfidential, s.Note)),
+        Sources = a.Sources.OrderBy(s => s.Position).Select(s => new SourceDto(s.Id, s.IsConfidential ? null : s.Label, s.Url, s.IsConfidential, s.Note)),
         Images = a.Images.OrderBy(i => i.Position).Select(i => new ImageDto(i.MediaId, i.Role)),
         Breaking = a.IsBreaking || a.Breaking.WithdrawnAt is not null
             ? new(a.Breaking.FlaggedById, a.Breaking.FlaggedAt, a.Breaking.ConfirmedById, a.Breaking.ConfirmedAt, a.Breaking.TickerLabel, a.Breaking.WithdrawnById, a.Breaking.WithdrawnAt, a.Breaking.WithdrawReason)
@@ -77,12 +77,14 @@ public static class Mapping
 
     private static ReviewCommentDto? ToDto(this ReviewComment c, Language language) => c.At is null ? null : new(c.ById, c.At, language, c.Text);
 
+    public static SourceDto ToDto(this ShownSource s) => new(s.Id, s.Label, s.Url, true, s.Note);
+
     public static CorrectionDto ToDto(this CorrectionProposal c) => new(c.Id, c.Status, c.ProposedById, c.ProposedAt, c.Notes, c.Languages, c.RestoredFromId, c.DecidedById, c.DecidedAt, c.DecisionComment);
     public static CorrectionDto ToDto(this CorrectionView v) => v.Correction.ToDto() with { Before = Side(v.Before), After = Side(v.After) };
 
     private static CorrectionSideDto Side(ArticleSnapshot s) => new(Texts(s), s.Tags, s.IsBylineHidden, SourcesOf(s), ImagesOf(s));
     private static IEnumerable<LanguageTextDto> Texts(ArticleSnapshot s) => s.Texts.OrderBy(t => t.Key).Select(t => new LanguageTextDto(t.Key, t.Value.Headline, t.Value.Standfirst, t.Value.KeyPoints, t.Value.BodyHtml));
-    private static IEnumerable<SourceDto> SourcesOf(ArticleSnapshot s) => s.Sources.Select(x => new SourceDto(x.Id, x.Label, x.Url, x.IsConfidential, x.Note));
+    private static IEnumerable<SourceDto> SourcesOf(ArticleSnapshot s) => s.Sources.Select(x => new SourceDto(x.Id, x.IsConfidential ? null : x.Label, x.Url, x.IsConfidential, x.Note));
     private static IEnumerable<ImageDto> ImagesOf(ArticleSnapshot s) => s.Images.Select(x => new ImageDto(x.MediaId, x.Role));
 
     public static VersionDto ToDto(this VersionSummary v, Guid articleId) => new(v.Id, articleId, v.Number, v.CreatedAt, v.CreatedById, v.Kind, v.Summary, v.CorrectionNotes.HasAny ? v.CorrectionNotes : null, v.ApprovedById, v.RestoredFromId);

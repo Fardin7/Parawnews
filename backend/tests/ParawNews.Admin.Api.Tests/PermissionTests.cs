@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.EntityFrameworkCore;
 using ParawNews.Admin.Api.Security;
 using ParawNews.Core.Security;
 
@@ -78,7 +79,14 @@ public sealed class PermissionTests(Newsroom newsroom) : IClassFixture<Newsroom>
         var story = await newsroom.StoryAsync("article-d2");
         var (admin, lena) = (await newsroom.SignInAsync(Newsroom.Admin), await newsroom.SignInAsync(Newsroom.Lena));
         const string secret = "Baker in district 12";
-        Assert.Contains(secret, (await lena.GetAsync($"/articles/{story.Id}")).Ok.ToJsonString());
+        // Lena sees that there is one. What it says takes a second step, and that is written down.
+        var seen = (await lena.GetAsync($"/articles/{story.Id}")).Ok;
+        Assert.Single(seen["sources"]!.AsArray(), s => (bool)s!["confidential"]!);
+        Assert.DoesNotContain(secret, seen.ToJsonString());
+        var before = await newsroom.InDatabaseAsync(db => db.AuditLog.CountAsync(e => e.Action == "source.view"));
+        Assert.Contains(secret, (await lena.PostAsync($"/articles/{story.Id}/confidential-sources", new { })).Ok.ToJsonString());
+        Assert.Equal(before + 1, await newsroom.InDatabaseAsync(db => db.AuditLog.CountAsync(e => e.Action == "source.view" && e.ActorId == Guid.Parse(lena.Id))));
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.PostAsync($"/articles/{story.Id}/confidential-sources", new { })).Status);
         Assert.DoesNotContain(secret, (await admin.GetAsync($"/articles/{story.Id}")).Ok.ToJsonString());
         var version = (await admin.GetAsync($"/articles/{story.Id}/versions")).Ok[0]!["id"];
         Assert.DoesNotContain(secret, (await admin.GetAsync($"/articles/{story.Id}/versions/{version}")).Ok.ToJsonString());

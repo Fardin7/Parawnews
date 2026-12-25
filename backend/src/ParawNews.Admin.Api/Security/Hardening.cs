@@ -17,7 +17,7 @@ public static class Hardening
         var origins = configuration.GetSection("Cors:Origins").Get<string[]>() ?? [];
         if (origins.Any(o => o.Contains('*'))) throw new InvalidOperationException("Cors:Origins must list exact addresses.");
         return services.AddCors(c => c.AddDefaultPolicy(p => p.WithOrigins(origins).AllowCredentials()
-            .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE").WithHeaders("Content-Type", "If-Match", Session.CsrfHeader).WithExposedHeaders("ETag", "Retry-After")));
+            .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE").WithHeaders("Content-Type", "If-Match", Session.CsrfHeader).WithExposedHeaders("ETag", "Retry-After", Http.RequestLog.Header)));
     }
 
     /// <summary>Writes are counted per person, sign-ins per network address. An open editor saves every 5 seconds, 12 times a minute.</summary>

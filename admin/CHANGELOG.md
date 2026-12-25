@@ -2,6 +2,22 @@
 
 Every decision, newest first, with the reason. Details of the architecture: [ADR 0001](docs/adr/0001-structure-contract-flags.md).
 
+## v0.13.1 – 2026-12-25: the local web server answers only on this PC
+
+- **`npm run serve` and `npm run serve:api` use `--bind 127.0.0.1`.** *Why:* the local sign-in accepts any password, and Python's web server is otherwise open to every
+  device in the same network.
+
+## v0.13.0 – 2026-12-23: confidential sources are opened on purpose
+
+- **The panel only says that a story has confidential sources.** What they say appears after "Show confidential sources", in the editor and in the comparison of a
+  correction, and every time is written to the audit log (`source.view`). *Why:* an open editor used to show a source to everybody looking at the screen, and nobody
+  could find out later who had read it.
+- **A save that did not open a source keeps it as it is** and sends only its id. A confidential source that is made public takes over nothing that was stored.
+- The comparison of a correction cannot tell whether a closed source changed, so it says so and offers to open both sides. That writes two entries.
+- Contract 0.13.0: new operation `showConfidentialSources`; `label` is missing in answers for a confidential source.
+- *Fixed:* after a save, a new source could be sent once more as if it were new.
+- *Tests:* 172 unit and 53 browser tests.
+
 ## v0.12.0 – 2026-12-23: one correction note per language
 
 - **A correction asks for a note in every language whose text changes**, and readers see it only there. When only shared details change (sources,

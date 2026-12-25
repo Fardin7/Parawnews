@@ -47,7 +47,8 @@ public sealed record PlaceDto(
     bool Active, int Order, StoryCountDto Counts, int Revision);
 
 public sealed record PlaceRefDto(string PlaceId, LocalizedText Name, decimal Lat, decimal Lon);
-public sealed record SourceDto(Guid Id, LocalizedText Label, string? Url, bool Confidential, string? Note);
+/// <summary>A confidential source has no label, link or note here, except in the answer of showConfidentialSources.</summary>
+public sealed record SourceDto(Guid Id, LocalizedText? Label, string? Url, bool Confidential, string? Note);
 public sealed record ImageDto(Guid MediaId, ImageRole Role);
 public sealed record ReviewCommentDto(Guid? By, DateTimeOffset? At, Language Language, string? Text);
 public sealed record BreakingDto(

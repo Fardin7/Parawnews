@@ -42,7 +42,7 @@ export async function render_(main, { id }) {
     meta: {
       typeId: article.typeId, sectionIds: [...article.sectionIds], placeId: article.place?.placeId || '', bylineHidden: article.bylineHidden,
       deadline: article.deadline || '', leadId: article.images.find((i) => i.role === 'lead')?.mediaId || '',
-      confidential: article.sources.filter((s) => s.confidential).map((s) => ({ id: s.id, label: s.label.fa || s.label.en || '', note: s.note || '' })),
+      confidential: article.sources.filter((s) => s.confidential).map((s) => ({ id: s.id })), // what they say comes only with showConfidential()
     } };
 
   const kpLen = (s) => fmtNum(s.length);
@@ -325,12 +325,32 @@ function renderLead() {
 }
 function renderConfidential() {
   if (!$('#ed-conf')) return; // not shown to this role
-  render($('#ed-conf'), html`${ctx.meta.confidential.map((c, i) => html`<div class="conf" data-conf="${i}">
+  const closed = ctx.meta.confidential.filter((c) => !c.saved && c.id).length;
+  render($('#ed-conf'), html`${closed ? html`<div class="conf"><p>${t('side.confClosed', { n: fmtNum(closed) })}</p>
+    <button type="button" class="btn btn--secondary btn--sm" data-action="ed-show-conf">${icon('eye')}${t('side.confShow')}</button></div>` : ''}${ctx.meta.confidential.map((c, i) => (c.id && !c.saved ? '' : html`<div class="conf" data-conf="${i}">
     <div class="field"><label class="field__label" for="conf-l-${i}">${t('side.confLabel')}</label><input class="input" id="conf-l-${i}" data-conf-field="label" value="${c.label}" dir="auto" ${ctx.editable ? '' : html`readonly`}></div>
     <div class="field"><label class="field__label" for="conf-n-${i}">${t('side.confNote')}</label><textarea class="textarea" id="conf-n-${i}" data-conf-field="note" rows="2" dir="auto" ${ctx.editable ? '' : html`readonly`}>${c.note}</textarea></div>
     ${ctx.editable ? html`<button type="button" class="btn btn--ghost btn--sm" data-action="ed-remove-conf" data-index="${i}">${t('side.remove')}</button>` : ''}
-  </div>`)}`);
+  </div>`))}`);
 }
+/** Asks the server for the confidential sources. It writes down who read them and when. */
+export async function showConfidential() {
+  const c = ctx;
+  let shown;
+  try { shown = await api.showConfidentialSources(c.id, {}); } catch { toast(t('err.generic'), 'info'); return; }
+  if (ctx !== c) return;
+  for (const item of c.meta.confidential) {
+    const s = shown.find((x) => x.id === item.id);
+    if (!s || item.saved) continue;
+    const text = { label: s.label.fa || s.label.en || s.label.de || '', note: s.note || '' };
+    Object.assign(item, text, { url: s.url, saved: text });
+  }
+  renderConfidential();
+  $('#ed-conf input, #ed-conf textarea')?.focus();
+}
+/** The server has it like this: closed, or opened and not changed. Only its id is sent then. */
+const isStored = (c) => Boolean(c.id) && (!c.saved || (c.saved.label === c.label && c.saved.note === c.note));
+const isSent = (c) => isStored(c) || Boolean(c.label.trim());
 export function addConfidential() { ctx.meta.confidential.push({ label: '', note: '' }); renderConfidential(); $(`#conf-l-${ctx.meta.confidential.length - 1}`)?.focus(); markDirty(); }
 export function removeConfidential(i) { ctx.meta.confidential.splice(Number(i), 1); renderConfidential(); markDirty(); }
 export function removeLead() { ctx.meta.leadId = ''; renderLead(); markDirty(); $('[data-action="ed-pick-lead"]')?.focus(); }
@@ -372,7 +392,7 @@ function collect() {
       images: m.leadId ? [{ mediaId: m.leadId, role: 'lead' }] : [],
       sources: [
         ...read.sources.map((s, i) => ({ id: ctx.article.sources.filter((x) => !x.confidential)[i]?.id, label: { fa: s.label }, url: s.url })),
-        ...m.confidential.filter((c) => c.label.trim()).map((c) => ({ id: c.id, label: { fa: c.label.trim() }, note: c.note, confidential: true })),
+        ...m.confidential.filter(isSent).map((c) => (isStored(c) ? { id: c.id, confidential: true } : { id: c.id, label: { fa: c.label.trim() }, url: c.url, note: c.note, confidential: true })),
       ],
     },
   };
@@ -474,13 +494,14 @@ export async function save({ autosave = false } = {}) {
   ctx.saving = true;
   setStatus(t('ed.saving'));
   const snap = collect();
+  const sent = ctx.meta.confidential.map((c) => ({ c, isSent: isSent(c), text: c.saved || !c.id ? { label: c.label, note: c.note } : undefined }));
   try {
     const tr = await api.saveTranslation(ctx.id, 'fa', snap.text, { revision: ctx.rev, autosave });
     ctx.rev = tr.revision;
     const a = await api.updateArticle(ctx.id, snap.meta, { revision: ctx.rev });
     ctx.rev = a.revision;
     ctx.article = a;
-    ctx.baseline = JSON.stringify(snap);
+    ctx.baseline = JSON.stringify(asStored(snap, a, sent));
     ctx.dirty = JSON.stringify(collect()) !== ctx.baseline; // typing during the save keeps it dirty
     if (!ctx.dirty) dropRecovery(ctx.id);
     setStatus(ctx.dirty ? t('ed.unsaved') : null, ctx.dirty ? '' : 'ok');
@@ -501,6 +522,15 @@ export async function save({ autosave = false } = {}) {
       if (ctx.saveAgain) { ctx.saveAgain = false; setTimeout(() => { save(); }, 0); }
     }
   }
+}
+
+/** The snapshot as the server has it now: new sources have an id, and confidential ones need nothing but that. */
+function asStored(snap, article, sent) {
+  const ids = (confidential) => article.sources.filter((s) => Boolean(s.confidential) === confidential).map((s) => s.id);
+  const [open, closed] = [ids(false), ids(true)];
+  for (const { c, isSent: kept, text } of sent) Object.assign(c, kept ? { id: closed.shift(), saved: text } : { id: undefined, saved: undefined });
+  const sources = snap.meta.sources.map((s) => (s.confidential ? null : { ...s, id: open.shift() })).filter(Boolean);
+  return { ...snap, meta: { ...snap.meta, sources: [...sources, ...sent.filter((x) => x.isSent).map(({ c }) => ({ id: c.id, confidential: true }))] } };
 }
 
 /** Re-read the version list after a save so the history panel (and "latest" for restore) stays current. */

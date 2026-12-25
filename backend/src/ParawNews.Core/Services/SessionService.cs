@@ -12,16 +12,16 @@ namespace ParawNews.Core.Services;
 public sealed record ExternalIdentity(string Email, string? Subject, bool HasTwoFactor);
 
 /// <summary>Invite-only: a sign-in at the provider opens nothing unless an administrator registered the address.</summary>
-public sealed class SessionService(IUserRepository users, IRoleRepository roles, IUnitOfWork unit, AuditWriter audit, TimeProvider clock)
+public sealed class SessionService(IUserRepository users, EmailVault emails, IRoleRepository roles, IUnitOfWork unit, AuditWriter audit, TimeProvider clock)
 {
     /// <summary>Every refusal except the missing second factor looks the same, so nobody can find out who has an account.</summary>
     public async Task<User> SignInAsync(ExternalIdentity identity, CancellationToken ct = default)
     {
         var all = await users.ListAsync(ct);
-        var email = AccountRules.NormalizeEmail(identity.Email);
+        var hasAddress = emails.Has(identity.Email);
         // Once linked, only the same account at the provider counts: a reassigned address must not inherit an account.
         var user = all.FirstOrDefault(u => identity.Subject is not null && u.ExternalSubjectId == identity.Subject)
-            ?? all.FirstOrDefault(u => email.Length > 0 && u.Email == email && (identity.Subject is null || u.ExternalSubjectId is null));
+            ?? all.FirstOrDefault(u => hasAddress(u) && (identity.Subject is null || u.ExternalSubjectId is null));
         if (user is null || user.Status == UserStatus.Deactivated) throw new DomainException(Violation.Unauthorized("invalid_credentials"));
         var role = (await roles.ListAsync(ct)).FirstOrDefault(r => r.Id == user.RoleId);
         if (role is null or { RequiresTwoFactor: true } && !identity.HasTwoFactor) throw new DomainException(Violation.Forbidden("two_factor_required"));

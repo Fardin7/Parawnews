@@ -11,8 +11,9 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
     {
         b.Property(x => x.Id).ValueGeneratedNever();
         b.Localized(x => x.DisplayName, AccountRules.NameMax);
-        b.Property(x => x.Email).HasMaxLength(AccountRules.EmailMax);
-        b.HasIndex(x => x.Email).IsUnique();
+        b.Property(x => x.SealedEmail).HasMaxLength(1200); // 200 characters of UTF-8, encrypted, as base64
+        b.Property(x => x.EmailFingerprint).HasMaxLength(64);
+        b.HasIndex(x => x.EmailFingerprint).IsUnique();
         b.Property(x => x.ExternalSubjectId).HasMaxLength(200);
         b.HasIndex(x => x.ExternalSubjectId).IsUnique();
         b.PrimitiveCollection(x => x.ReviewLanguages).ElementType().HasConversion<string>();
