@@ -9,16 +9,21 @@ export const html = (strings, ...vals) => strings.reduce((out, s, i) => out + s 
 const load = (p) => structuredClone(DATA[p]);
 export const LANGS = ['en', 'de', 'fa'];
 export const I18N = Object.fromEntries(LANGS.map((l) => [l, load(`i18n/${l}.json`)]));
-export const SECTIONS = load('content/sections.json');
+// `live` = built from the Public API (build-live.mjs); then content holds one language and stories bring their own page data.
+export const LIVE = load('content/site.json').live;
+// hidden: no longer in the menu or on the map, but older stories still name it.
+const ALL_SECTIONS = load('content/sections.json');
+export const SECTIONS = ALL_SECTIONS.filter((s) => !s.hidden);
 export const STORIES = load('content/stories.json').sort((a, b) => b.published.localeCompare(a.published));
-export const PLACES = load('content/places.json');
+const ALL_PLACES = load('content/places.json');
+export const PLACES = ALL_PLACES.filter((p) => !p.hidden);
 export const AUTHORS = load('content/authors.json');
 export const BREAKING = load('content/breaking.json');
 // Editorial rule: breaking items are only displayed once an editor has confirmed them.
 export const BREAKING_CONFIRMED = Boolean(BREAKING.confirmedBy && BREAKING.confirmedAt);
 
 /** Context object handed to every template: language, strings, formatters. */
-export function makeCtx(lang, page) {
+export function makeCtx(lang, page, langs = LANGS) {
   const t = I18N[lang];
   const df = (opts) => new Intl.DateTimeFormat(t.locale, { timeZone: t.timeZone, ...opts });
   // Persian: ICU prints "(+۰۳:۳۰ گرینویچ)"; use a readable label instead ("به وقت تهران").
@@ -31,21 +36,25 @@ export function makeCtx(lang, page) {
   const num = new Intl.NumberFormat(t.locale);
   return {
     lang, page, t, dir: t.dir,
+    langs, // languages in which this page exists
     tr: (key, vars) => fill(t[key] ?? key, vars),
     dateLong: (iso) => long.format(new Date(iso)),
     dateShort: (iso) => short.format(new Date(iso)),
     time: (iso) => time.format(new Date(iso)),
     num: (n) => num.format(n),
-    section: (id) => SECTIONS.find((s) => s.id === id),
-    place: (id) => PLACES.find((p) => p.id === id),
-    secName: (id) => SECTIONS.find((s) => s.id === id).name[lang],
-    placeName: (id) => PLACES.find((p) => p.id === id).name[lang],
+    section: (id) => ALL_SECTIONS.find((s) => s.id === id),
+    place: (id) => ALL_PLACES.find((p) => p.id === id),
+    secName: (id) => ALL_SECTIONS.find((s) => s.id === id).name[lang],
+    placeName: (id) => ALL_PLACES.find((p) => p.id === id).name[lang],
     author: (id) => AUTHORS[id][lang],
   };
 }
 
-export const storyUrl = (s) => (s.id === BREAKING.id ? 'breaking-article.html' : `article-${s.id}.html`);
-export const imgUrl = (s) => `../assets/img/samples/${s.id}.svg`;
+export const storyUrl = (s) => s.url ?? (s.id === BREAKING.id ? 'breaking-article.html' : `article-${s.id}.html`);
+export const imgUrl = (s) => s.image?.url ?? `../assets/img/samples/${s.id}.svg`;
+export const imgAlt = (ctx, s) => s.image?.alt ?? `${ctx.t.imageAltPrefix} ${s[ctx.lang].caption.replace(/\s*\(.*\)\.?$/, '')}`;
+/** Live stories may come without a picture (image: null). */
+export const hasImage = (s) => s.image !== null;
 export const byPlace = (id) => STORIES.filter((s) => s.place === id);
 export const bySection = (id) => STORIES.filter((s) => s.section === id);
 

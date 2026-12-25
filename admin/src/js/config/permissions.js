@@ -66,25 +66,25 @@ export const ADMIN_ROLE_ID = 'admin';
 
 const REPORTER = ['article.create', 'article.edit.own', 'article.submit', 'translation.edit', 'media.upload'];
 const EDITOR = ['article.read', 'article.create', 'article.edit.any', 'article.submit', 'article.review', 'article.approve',
-  'article.schedule', 'article.publish', 'article.unpublish', 'article.correct', 'source.confidential.view',
+  'article.schedule', 'article.publish', 'article.unpublish', 'article.correct', 'correction.approve', 'source.confidential.view',
   'translation.edit', 'translation.approve', 'breaking.withdraw', 'media.upload', 'media.manage', 'auditlog.view'];
-const CHIEF = [...EDITOR, 'correction.approve', 'workflow.override', 'breaking.confirm', 'category.manage', 'contenttype.manage', 'location.manage'];
+const CHIEF = [...EDITOR, 'workflow.override', 'breaking.confirm', 'category.manage', 'contenttype.manage', 'location.manage'];
 const ADMIN = ['article.read', 'media.manage', 'category.manage', 'contenttype.manage', 'location.manage', 'auditlog.view', ...DANGEROUS];
 
 /** Seed roles (same behaviour as v0.9.0). Administrators edit them, or add their own, in the Roles tab. */
 export const SEED_ROLES = Object.freeze([
   { id: 'reporter', name: { fa: 'خبرنگار', en: 'Reporter', de: 'Reporter:in' },
     description: { fa: 'خبر خودش را می‌نویسد و برای بازبینی می‌فرستد.', en: 'Writes and submits own stories.', de: 'Schreibt eigene Beiträge und reicht sie ein.' },
-    permissionCodes: orderCodes(REPORTER) },
+    requiresTwoFactor: false, permissionCodes: orderCodes(REPORTER) },
   { id: 'editor', name: { fa: 'دبیر', en: 'Editor', de: 'Redakteur:in' },
-    description: { fa: 'خبر را ویرایش، تأیید، زمان‌بندی، منتشر و اصلاح می‌کند.', en: 'Edits, approves, schedules, publishes and corrects stories.', de: 'Bearbeitet, gibt frei, plant, veröffentlicht und korrigiert Beiträge.' },
-    permissionCodes: orderCodes(EDITOR) },
+    description: { fa: 'خبر را ویرایش، تأیید، زمان‌بندی، منتشر و اصلاح می‌کند و اصلاحیهٔ دیگران را تأیید می‌کند.', en: 'Edits, approves, schedules, publishes and corrects stories, and approves corrections by others.', de: 'Bearbeitet, gibt frei, plant, veröffentlicht und korrigiert Beiträge und gibt Korrekturen anderer frei.' },
+    requiresTwoFactor: true, permissionCodes: orderCodes(EDITOR) },
   { id: 'chief', name: { fa: 'سردبیر', en: 'Chief editor', de: 'Chefredaktion' },
-    description: { fa: 'همهٔ کارهای دبیر، به‌علاوهٔ تأیید خبر فوری و اصلاحیه‌ها و مدیریت ساختار.', en: 'Everything an editor does, plus confirming breaking news, approving corrections and managing the structure.', de: 'Alles wie Redaktion, dazu Eilmeldungen bestätigen, Korrekturen freigeben und Struktur verwalten.' },
-    permissionCodes: orderCodes(CHIEF) },
+    description: { fa: 'همهٔ کارهای دبیر، به‌علاوهٔ تأیید خبر فوری و مدیریت ساختار.', en: 'Everything an editor does, plus confirming breaking news and managing the structure.', de: 'Alles wie Redaktion, dazu Eilmeldungen bestätigen und Struktur verwalten.' },
+    requiresTwoFactor: true, permissionCodes: orderCodes(CHIEF) },
   { id: ADMIN_ROLE_ID, name: { fa: 'تیم فنی', en: 'Administrator', de: 'Administration' },
     description: { fa: 'حساب‌ها، نقش‌ها، ساختار و تنظیمات؛ خبر نمی‌نویسد و منتشر نمی‌کند.', en: 'Accounts, roles, structure and settings; does not write or publish.', de: 'Konten, Rollen, Struktur und Einstellungen; schreibt und veröffentlicht nicht.' },
-    permissionCodes: orderCodes(ADMIN) },
+    requiresTwoFactor: true, permissionCodes: orderCodes(ADMIN) },
 ]);
 export const SEED_ROLE_IDS = Object.freeze(SEED_ROLES.map((r) => r.id));
 /** Permissions of a seed role (fixtures, tests and the first seed only; live data comes from the server). */

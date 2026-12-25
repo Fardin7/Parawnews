@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><IsPackable>false</IsPackable></PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="YamlDotNet" />
+    <Using Include="Xunit" />
+    <ProjectReference Include="../../src/ParawNews.Core/ParawNews.Core.csproj" />
+    <ProjectReference Include="../../src/ParawNews.Data/ParawNews.Data.csproj" />
+    <None Include="../fixtures/*.json" LinkBase="fixtures" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../contracts/openapi.yaml" Link="fixtures/openapi.yaml" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

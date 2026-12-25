@@ -1,19 +1,19 @@
 openapi: 3.1.0
 info:
-  title: ParawNews Admin API
-  version: 0.10.0
+  title: ParawNews Admin and Public API
+  version: 0.13.0
   license: { name: Proprietary (ParawNews), identifier: LicenseRef-ParawNews }
-  summary: Contract between the admin panel front end and the future C#/.NET back ends.
+  summary: Contract between the admin panel front end and the C#/.NET back ends.
   description: |
     Single source of truth for the editor CMS. The admin front end talks ONLY to this contract
-    through `admin/src/js/api/` (mock adapter today, HTTP adapter later), so a .NET back end can
-    replace the mock without changing any screen.
+    through `admin/src/js/api/` (mock adapter, or the client generated from this file), so the .NET back end
+    replaces the mock without changing any screen.
 
-    Two back ends are planned (not designed here):
-    - **Admin.Api** (tags: auth, users, sections, content-types, places, articles, workflow, translations, versions, media,
+    Two back ends on one core (`backend/`):
+    - **Admin.Api** (built; tags: auth, users, sections, content-types, places, articles, workflow, translations, versions, media,
       audit, flags): authenticated, writes, workflow, audit. Never publicly reachable.
-    - **Publishing.Api** (tag: publishing): read-only, anonymous, cacheable. Serves ONLY published,
-      non-sensitive fields. Unpublished content must never be reachable through it.
+    - **Public.Api** (built; tag: publishing; port 5090): GET only, anonymous. Serves ONLY published, approved text and
+      non-sensitive fields. Answers are kept for up to 60 seconds, so an unpublished story can be readable that long.
 
     Conventions
     - JSON, UTF-8, camelCase. Times are ISO 8601 UTC (`2026-12-12T16:00:00Z`); clients localise
@@ -33,11 +33,17 @@ info:
       grants. The dangerous permissions `user.manage`, `role.manage`, `article.delete.hard` belong to the
       Administrator role only: never in another role, never granted directly. Invite-only: only registered emails
       sign in; deactivation stops access at once. The last active administrator keeps the role and stays active.
+    - Corrections (v0.11.0): the content of a PUBLISHED story changes only through a correction that a second person
+      approves. Readers keep seeing the old text until then. `workflow.override` does not skip the second person.
+      The public note is written per language (v0.12.0), and readers only see the notes of their language.
+    - Every operation except the ones with `security: []` answers 401 without a session. Every write may also answer
+      400 (`validation`), 403 (`forbidden`, `csrf_failed`), 412 and 429 (`too_many_requests`, with `Retry-After`),
+      even where an operation does not list it.
 servers:
   - url: http://localhost:5080/api/v1
-    description: Future local .NET Admin.Api (not built)
+    description: Local .NET Admin.Api (`dotnet run --project backend/src/ParawNews.Admin.Api`)
 security:
-  - bearerAuth: []
+  - sessionCookie: []
 tags:
   - name: auth
   - name: users
@@ -58,11 +64,23 @@ tags:
     description: Read-only public API (Publishing.Api). Published content only.
 
 paths:
+  /auth/sign-in:
+    get:
+      tags: [auth]
+      operationId: startSignIn
+      summary: Browser navigation to the identity provider (OpenID Connect). Comes back to the panel with a session cookie.
+      description: Open it as a page, not with fetch. Only invited or active accounts get a session; everyone else returns to the panel with `?signin=<code>`.
+      security: []
+      x-feature-flag: externalSignIn
+      responses:
+        '302': { description: To the identity provider }
+        '501': { $ref: '#/components/responses/NotConnected' }
   /auth/session:
     post:
       tags: [auth]
       operationId: login
-      summary: Sign in (mock in this stage; real identity provider later)
+      summary: Sign in with a sample account (mock, or the development-only sign-in of a debug build)
+      description: Answers 501 wherever the development sign-in is not active, so never works in production. Rate limited.
       security: []
       x-feature-flag: realAuth
       requestBody:
@@ -71,13 +89,15 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/LoginRequest' }
       responses:
-        '201': { description: Signed in, content: { application/json: { schema: { $ref: '#/components/schemas/Session' } } } }
+        '201': { description: Signed in; sets the session cookie, content: { application/json: { schema: { $ref: '#/components/schemas/Session' } } } }
         '400': { $ref: '#/components/responses/ValidationProblem' }
         '401': { $ref: '#/components/responses/Problem' }
+        '403': { description: two_factor_required (the role needs two-factor sign-in), content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '501': { $ref: '#/components/responses/NotConnected' }
     delete:
       tags: [auth]
       operationId: logout
-      summary: Sign out (revoke the current session)
+      summary: Sign out (removes the session cookie)
       responses:
         '204': { description: Signed out }
   /auth/me:
@@ -118,6 +138,13 @@ paths:
       summary: The fixed permission list (code, area, dangerous flag, names). Administrators combine these into roles; they cannot add new ones.
       responses:
         '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Permission' } } } } }
+  /people:
+    get:
+      tags: [users]
+      operationId: listPeople
+      summary: Names for bylines, history and "who can review this". Any signed-in user; never contains email addresses.
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Person' } } } } }
   /roles:
     get:
       tags: [users]
@@ -423,7 +450,7 @@ paths:
       tags: [articles]
       operationId: listArticles
       summary: Search and filter. Reporters only receive their own articles (server-scoped).
-            parameters:
+      parameters:
         - { name: section, in: query, description: Category id; includes its subcategories, schema: { $ref: '#/components/schemas/SectionId' } }
         - { name: type, in: query, description: Content type id, schema: { $ref: '#/components/schemas/ContentTypeId' } }
         - { name: place, in: query, description: Location id, schema: { $ref: '#/components/schemas/PlaceId' } }
@@ -460,7 +487,7 @@ paths:
       operationId: getArticle
       summary: One article with all language versions
       description: Confidential sources are removed unless the caller holds source.confidential.view or is the author (see Source.confidential).
-            responses:
+      responses:
         '200': { description: OK, headers: { ETag: { schema: { type: string } } }, content: { application/json: { schema: { $ref: '#/components/schemas/Article' } } } }
         '404': { $ref: '#/components/responses/Problem' }
     patch:
@@ -468,8 +495,8 @@ paths:
       operationId: updateArticle
       summary: Edit metadata (section(s), place, byline, sources, images, schedule fields are set via workflow).
       description: |
-        Editing a PUBLISHED article requires `correctionNote`; the server records a correction,
-        sets `correctedAt`, and the public page shows "corrected on <date>". No silent edits.
+        On a PUBLISHED article only sectionIds, typeId, place (classification), isBreaking and tickerLabel can be changed
+        here; anything else is refused (409 `correction_required`) and goes through `proposeCorrection`.
         Every successful patch creates an ArticleVersion.
       x-permission: article.edit.own | article.edit.any
       parameters: [{ $ref: '#/components/parameters/ifMatch' }]
@@ -480,6 +507,7 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Article' } } } }
         '400': { $ref: '#/components/responses/ValidationProblem' }
         '403': { $ref: '#/components/responses/Problem' }
+        '409': { description: 'correction_required, or use_withdraw (a confirmed breaking item)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
         '412': { $ref: '#/components/responses/Problem' }
     delete:
       tags: [articles]
@@ -490,6 +518,28 @@ paths:
       responses:
         '204': { description: Deleted }
         '409': { description: 'Refused: own account, person with stories (in_use: deactivate instead) or a published story (unpublish first)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+  /articles/{articleId}/confidential-sources:
+    parameters:
+      - $ref: '#/components/parameters/articleId'
+    post:
+      tags: [Articles]
+      operationId: showConfidentialSources
+      summary: Read the confidential sources of a story
+      description: >-
+        The only operation that returns what a confidential source says. For holders of source.confidential.view and the
+        story author; everyone else gets 403. Every call writes one source.view entry to the audit log.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                versionId: { type: string, description: The sources as they were in this version }
+                correctionId: { type: string, description: The sources as they would be after this correction }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Source' } } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /articles/{articleId}/transitions:
     parameters: [{ $ref: '#/components/parameters/articleId' }]
     post:
@@ -500,7 +550,7 @@ paths:
         Allowed transitions (server-enforced; mirrored in admin/src/js/domain/workflow.js):
         draft -submit-> in_review -approve-> approved -schedule-> scheduled -publish-> published
         in_review -send_back(comment)-> draft; approved -publish-> published;
-        published -unpublish(reason)-> unpublished -restore-> published (or draft).
+        published -unpublish(reason)-> unpublished -restore-> draft (goes through review again).
         Publishing requires every language that is going live to be `approved` (Persian always).
       x-permission: article.submit | article.approve | article.review | article.schedule | article.publish | article.unpublish
       parameters: [{ $ref: '#/components/parameters/ifMatch' }]
@@ -509,7 +559,7 @@ paths:
         content: { application/json: { schema: { $ref: '#/components/schemas/TransitionRequest' } } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Article' } } } }
-        '403': { description: 'Missing permission, or code own_story (four-eyes rule)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '403': { description: 'Missing permission, own_story (four-eyes rule) or not_native_reviewer (approving the Persian text needs fa in reviewLanguages)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
         '409': { description: Transition not allowed from current status, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
         '422': { description: 'Preconditions not met (e.g. unapproved language, missing key points)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
   /articles/{articleId}/breaking/confirm:
@@ -554,8 +604,8 @@ paths:
       summary: Save the text of one language version (autosave target). Creates a version on manual save.
       description: |
         Autosave (`autosave=true`) never creates a version. Changing APPROVED Persian text of an approved or scheduled
-        article sends it back to `in_review` (new approval needed). On a PUBLISHED article autosave is refused and a
-        manual save needs `correctionNote` (recorded as a public correction).
+        article sends it back to `in_review` (new approval needed) and approved English / German back to
+        `awaiting_review`. A language that is LIVE is refused (409 `correction_required`): use `proposeCorrection`.
       x-permission: translation.edit
       parameters:
         - { $ref: '#/components/parameters/ifMatch' }
@@ -564,19 +614,23 @@ paths:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/TranslationInput' } } }
       responses:
-        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ArticleTranslation' } } } }
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/SavedTranslation' } } } }
+        '409': { description: correction_required (this language is live), content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '412': { $ref: '#/components/responses/Problem' }
   /articles/{articleId}/translations/{language}/transitions:
     parameters: [{ $ref: '#/components/parameters/articleId' }, { $ref: '#/components/parameters/language' }]
     post:
       tags: [translations]
       operationId: transitionTranslation
-      summary: request_review / approve / send_back for one language. Approve requires a native reviewer for that language.
+      summary: request_review / approve / send_back / confirm for one language. Approve requires a native reviewer for that language.
       description: |
         English and German only (Persian follows the article workflow: 409 `source_language`).
         request_review: draft -> awaiting_review (needs headline, 3 key points, body; editor of the article).
         approve: awaiting_review -> approved (native reviewer: `user.reviewLanguages`; not the person who last edited
         the text, 403 `own_text`, unless `workflow.override`). send_back: awaiting_review | approved -> draft with a
         comment (native reviewer); refused for a language that is live (409 `language_live`, use a correction).
+        confirm: the live text is still right although the Persian text changed (native reviewer; only when
+        `sourceChangedAt` is set, which it clears).
         Only approved languages can be published.
       x-permission: translation.edit | translation.approve
       parameters:
@@ -589,10 +643,10 @@ paths:
               type: object
               required: [action]
               properties:
-                action: { type: string, enum: [request_review, approve, send_back] }
+                action: { type: string, enum: [request_review, approve, send_back, confirm] }
                 comment: { type: string, minLength: 5, maxLength: 2000, description: Required for send_back }
       responses:
-        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ArticleTranslation' } } } }
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/SavedTranslation' } } } }
         '403': { description: 'Not a native reviewer for this language (not_native_reviewer) or own text (own_text)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
         '409': { description: 'Wrong status, Persian (source_language) or live language (language_live)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
         '412': { $ref: '#/components/responses/Problem' }
@@ -608,6 +662,68 @@ paths:
       responses:
         '202': { description: Draft translation queued }
         '501': { $ref: '#/components/responses/NotConnected' }
+
+  /articles/{articleId}/corrections:
+    parameters: [{ $ref: '#/components/parameters/articleId' }]
+    post:
+      tags: [workflow]
+      operationId: proposeCorrection
+      summary: Propose a correction of a published story. Readers see nothing until a second person approves it.
+      description: |
+        Send only what changes; missing fields stay as they are. Only live languages can be corrected (others are saved
+        with saveTranslation). One open correction per story. The corrected texts must be complete (422), and the
+        correction must change something (409 `nothing_changed`).
+      x-permission: article.edit.own | article.edit.any
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CorrectionInput' } } }
+      responses:
+        '201': { description: Waiting for approval, content: { application/json: { schema: { $ref: '#/components/schemas/Article' } } } }
+        '400': { $ref: '#/components/responses/ValidationProblem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { description: 'correction_open, language_not_live, nothing_changed or transition_not_allowed (not published)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '412': { $ref: '#/components/responses/Problem' }
+        '422': { description: 'preconditions_failed: headline, key points or body missing', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+  /articles/{articleId}/corrections/{correctionId}:
+    parameters: [{ $ref: '#/components/parameters/articleId' }, { $ref: '#/components/parameters/correctionId' }]
+    get:
+      tags: [workflow]
+      operationId: getCorrection
+      summary: One correction with the story before and after it
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CorrectionDetail' } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+  /articles/{articleId}/corrections/{correctionId}/transitions:
+    parameters: [{ $ref: '#/components/parameters/articleId' }, { $ref: '#/components/parameters/correctionId' }]
+    post:
+      tags: [workflow]
+      operationId: transitionCorrection
+      summary: approve / send_back (another person) or withdraw (the author) an open correction
+      description: |
+        approve: needs correction.approve AND the review language of every corrected text, and never the person who
+        proposed it (403 `own_correction`, no exception). The new text goes live now, `correctedAt` = now, and a version
+        records both people. Changed Persian text marks live English / German as `needsCheck` and sends approved,
+        not yet live ones back to review.
+        send_back: same people, with a comment. withdraw: only the person who proposed it.
+      x-permission: correction.approve | article.edit.own | article.edit.any
+      parameters: [{ $ref: '#/components/parameters/ifMatch' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [approve, send_back, withdraw] }
+                comment: { type: string, minLength: 5, maxLength: 2000, description: Required for send_back }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Article' } } } }
+        '403': { description: 'forbidden, own_correction or not_native_reviewer', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '409': { description: 'transition_not_allowed (already decided)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '412': { $ref: '#/components/responses/Problem' }
+        '422': { description: 'preconditions_failed: comment missing', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
 
   /articles/{articleId}/versions:
     parameters: [{ $ref: '#/components/parameters/articleId' }]
@@ -633,11 +749,13 @@ paths:
       summary: Restore content from a version (creates a NEW version; history is never rewritten)
       x-permission: article.edit.any
       description: Restores text (all languages), sections, place, byline setting, sources and images. Status and workflow
-        dates are kept. Published articles need correctionNote; approved/scheduled articles go back to review if
-        approved Persian text changes.
+        dates are kept. On a published article the restore becomes a correction (correctionNotes required) that a second
+        person approves; it covers the live languages, tags, byline, sources and images. Approved/scheduled articles go
+        back to review if approved Persian text changes.
       parameters: [{ $ref: '#/components/parameters/ifMatch' }]
       requestBody:
-        content: { application/json: { schema: { type: object, properties: { correctionNote: { type: string, minLength: 10 } } } } }
+        required: false
+        content: { application/json: { schema: { type: object, properties: { correctionNotes: { $ref: '#/components/schemas/CorrectionNotes' } } } } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Article' } } } }
 
@@ -668,8 +786,8 @@ paths:
               required: [file, alt, credit]
               properties:
                 file: { type: string, format: binary, description: 'image/jpeg, image/png, image/webp; max 10 MB' }
-                alt: { $ref: '#/components/schemas/LocalizedText' }
-                caption: { $ref: '#/components/schemas/LocalizedText' }
+                alt: { $ref: '#/components/schemas/LocalizedText', description: 'Sent as JSON text' }
+                caption: { $ref: '#/components/schemas/LocalizedText', description: 'Sent as JSON text' }
                 credit: { type: string, maxLength: 200 }
       responses:
         '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/MediaAsset' } } } }
@@ -689,7 +807,7 @@ paths:
       tags: [media]
       operationId: updateMedia
       summary: Edit alt / caption / credit, or archive (status=archived). Never deletes.
-      description: Persian alt text (>= 5 characters), Persian caption and credit stay required. Archiving needs media.archive; stories that use the image keep it.
+      description: Persian alt text (>= 5 characters), Persian caption and credit stay required. Archiving and restoring need media.manage; stories that use the image keep it.
       x-permission: media.upload | media.manage
       parameters: [{ $ref: '#/components/parameters/ifMatch' }]
       requestBody:
@@ -740,26 +858,39 @@ paths:
     get:
       tags: [publishing]
       operationId: listPublishedArticles
-      summary: Published articles only, approved languages only, no internal fields
+      summary: Published stories in one language, newest first, without the full text
+      description: |
+        A story appears only while it is published AND live in this language AND its text is approved. A category also
+        lists the stories of its subcategories. An unknown category or location gives an empty list.
       security: []
+      servers:
+        - { url: 'http://localhost:5090/api/v1', description: 'Local .NET Public.Api (`dotnet run --project backend/src/ParawNews.Public.Api`)' }
       parameters:
         - { $ref: '#/components/parameters/publicLang' }
-        - { name: section, in: query, schema: { $ref: '#/components/schemas/SectionId' } }
-        - { name: place, in: query, schema: { type: string } }
+        - { name: section, in: query, description: Category id, schema: { $ref: '#/components/schemas/SectionId' } }
+        - { name: place, in: query, description: Location id, schema: { type: string } }
         - { $ref: '#/components/parameters/page' }
-        - { $ref: '#/components/parameters/pageSize' }
+        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
       responses:
-        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/PublicArticle' } }, page: { type: integer }, pageSize: { type: integer }, total: { type: integer } } } } } }
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PagedPublicArticles' } } } }
+        '400': { $ref: '#/components/responses/ValidationProblem' }
+        '429': { $ref: '#/components/responses/Problem' }
   /public/articles/{slug}:
     get:
       tags: [publishing]
       operationId: getPublishedArticle
-      summary: One published article in one language
+      summary: One published story in one language
+      description: |
+        404 for a draft and for a language that readers cannot see: the same answer as for an address that never existed.
       security: []
+      servers: [{ url: 'http://localhost:5090/api/v1' }]
       parameters: [{ name: slug, in: path, required: true, schema: { type: string } }, { $ref: '#/components/parameters/publicLang' }]
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PublicArticle' } } } }
-        '410': { description: Unpublished. The address remains; the page shows a neutral "no longer available" notice. }
+        '400': { $ref: '#/components/responses/ValidationProblem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '410': { description: 'gone: the story was public and was taken down. Nothing else about it, no reason.', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '429': { $ref: '#/components/responses/Problem' }
   /public/breaking:
     get:
       tags: [publishing]
@@ -767,24 +898,53 @@ paths:
       summary: The confirmed breaking item for the ticker, or 204 when none is confirmed
       description: Only items that are confirmed, published and live in the requested language, with a ticker label in that language. Newest confirmation first.
       security: []
+      servers: [{ url: 'http://localhost:5090/api/v1' }]
       parameters: [{ $ref: '#/components/parameters/publicLang' }]
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PublicBreaking' } } } }
         '204': { description: No confirmed breaking item; the ticker stays hidden }
+        '400': { $ref: '#/components/responses/ValidationProblem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /public/sections:
+    get:
+      tags: [publishing]
+      operationId: listPublicSections
+      summary: Active categories as a tree, in menu order
+      description: A category below an inactive one is left out too. Stories of inactive categories stay readable.
+      security: []
+      servers: [{ url: 'http://localhost:5090/api/v1' }]
+      parameters: [{ $ref: '#/components/parameters/publicLang' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/PublicSection' } } } } }
+        '400': { $ref: '#/components/responses/ValidationProblem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /public/places:
+    get:
+      tags: [publishing]
+      operationId: listPublicPlaces
+      summary: Active locations for the map, each with its three newest headlines
+      security: []
+      servers: [{ url: 'http://localhost:5090/api/v1' }]
+      parameters: [{ $ref: '#/components/parameters/publicLang' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/PublicPlace' } } } } }
+        '400': { $ref: '#/components/responses/ValidationProblem' }
+        '429': { $ref: '#/components/responses/Problem' }
 
 components:
   securitySchemes:
-    bearerAuth:
-      type: http
-      scheme: bearer
-      bearerFormat: JWT
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: pn-admin-session
       description: |
-        Access token from the future identity provider (decision open: architecture sync).
-        Alternative: secure, HttpOnly, SameSite=Strict session cookie + anti-CSRF header.
-        The mock issues an opaque random token kept in sessionStorage (no real secret).
+        Encrypted session cookie (HttpOnly, SameSite=Strict, Secure outside local development). It only says who is
+        signed in; the account, role and permissions are read again on EVERY request, so deactivation works at once.
+        Writes (POST, PUT, PATCH, DELETE) must also send the `csrfToken` from `login` / `getMe` as `X-CSRF-Token`.
 
   parameters:
     articleId: { name: articleId, in: path, required: true, schema: { type: string } }
+    correctionId: { name: correctionId, in: path, required: true, schema: { type: string } }
     userId: { name: userId, in: path, required: true, schema: { type: string } }
     language: { name: language, in: path, required: true, schema: { $ref: '#/components/schemas/Language' } }
     q: { name: q, in: query, description: Free-text search, schema: { type: string, maxLength: 200 } }
@@ -859,9 +1019,9 @@ components:
         password: { type: string, format: password, writeOnly: true }
     Session:
       type: object
-      required: [token, expiresAt, user]
+      required: [expiresAt, user]
       properties:
-        token: { type: string, description: 'Opaque bearer token. Never logged, never stored in localStorage.' }
+        csrfToken: { type: string, description: 'Send as X-CSRF-Token with every write. Keep it in memory only.' }
         expiresAt: { type: string, format: date-time }
         user: { $ref: '#/components/schemas/User' }
     Me:
@@ -870,6 +1030,7 @@ components:
         - type: object
           properties:
             permissions: { type: array, items: { $ref: '#/components/schemas/PermissionCode' }, description: Effective permissions (role + active direct grants) }
+            csrfToken: { type: string, description: 'Send as X-CSRF-Token with every write. Keep it in memory only.' }
     MyPermissions:
       type: object
       required: [userId, roleId, permissions]
@@ -880,13 +1041,7 @@ components:
         permissions: { type: array, items: { $ref: '#/components/schemas/PermissionCode' }, description: Effective = role + active direct grants }
         sources:
           type: array
-          items:
-            type: object
-            required: [code, from]
-            properties:
-              code: { $ref: '#/components/schemas/PermissionCode' }
-              from: { type: string, enum: [role, direct] }
-              expiresAt: { type: [string, 'null'], format: date-time }
+          items: { $ref: '#/components/schemas/PermissionSource' }
 
     Permission:
       type: object
@@ -904,6 +1059,7 @@ components:
         name: { $ref: '#/components/schemas/RequiredLocalizedName' }
         description: { $ref: '#/components/schemas/LocalizedText' }
         permissionCodes: { type: array, items: { $ref: '#/components/schemas/PermissionCode' } }
+        requiresTwoFactor: { type: boolean, description: 'People with this role can only sign in with two-factor sign-in (seed: editor, chief, admin)' }
         active: { type: boolean }
         order: { type: integer }
         userCount: { type: integer, readOnly: true, description: Users with this role who are not deactivated (active + invited) }
@@ -916,6 +1072,7 @@ components:
         name: { $ref: '#/components/schemas/RequiredLocalizedName' }
         description: { $ref: '#/components/schemas/LocalizedText' }
         permissionCodes: { type: array, items: { $ref: '#/components/schemas/PermissionCode' } }
+        requiresTwoFactor: { type: boolean, default: true }
         reason: { type: string, maxLength: 1000, description: Optional note for the audit log }
     RolePatch:
       type: object
@@ -923,8 +1080,27 @@ components:
         name: { $ref: '#/components/schemas/RequiredLocalizedName' }
         description: { $ref: '#/components/schemas/LocalizedText' }
         permissionCodes: { type: array, items: { $ref: '#/components/schemas/PermissionCode' } }
+        requiresTwoFactor: { type: boolean, description: The Administrator role always keeps it on }
         active: { type: boolean }
-        reason: { type: string, minLength: 5, maxLength: 1000, description: Required when permissionCodes change or active changes }
+        reason: { type: string, minLength: 5, maxLength: 1000, description: 'Required when permissionCodes, requiresTwoFactor or active change' }
+    PermissionSource:
+      type: object
+      required: [code, from]
+      properties:
+        code: { $ref: '#/components/schemas/PermissionCode' }
+        from: { type: string, enum: [role, direct] }
+        expiresAt: { type: [string, 'null'], format: date-time }
+    Person:
+      type: object
+      required: [id, displayName, roleId, status, active]
+      properties:
+        id: { type: string }
+        displayName: { $ref: '#/components/schemas/LocalizedText' }
+        roleId: { $ref: '#/components/schemas/RoleId' }
+        reviewLanguages: { type: array, items: { $ref: '#/components/schemas/Language' } }
+        status: { $ref: '#/components/schemas/UserStatus' }
+        active: { type: boolean }
+        permissions: { type: array, items: { $ref: '#/components/schemas/PermissionCode' }, description: 'Effective permissions, to show who can review or approve' }
     User:
       type: object
       required: [id, displayName, email, roleId, status, active]
@@ -940,6 +1116,7 @@ components:
           description: Languages this person may approve as a native reviewer
         active: { type: boolean, readOnly: true, description: 'Convenience: status != deactivated' }
         permissions: { type: array, readOnly: true, items: { $ref: '#/components/schemas/PermissionCode' }, description: Effective permissions now }
+        sources: { type: array, readOnly: true, items: { $ref: '#/components/schemas/PermissionSource' }, description: 'Where each permission comes from (getUser only)' }
         directCount: { type: integer, readOnly: true, description: 'Active direct grants (list responses)' }
         createdAt: { type: string, format: date-time }
         invitedAt: { type: string, format: date-time }
@@ -1086,8 +1263,8 @@ components:
         active: { type: boolean }
     PlaceRef:
       type: object
-      description: Location tag for the map (a copy of the managed location's name + coordinates; must be an active location when chosen)
-      required: [placeId, lat, lon]
+      description: Location tag for the map (a copy of the managed location's name + coordinates; must be an active location when chosen). On write only placeId counts; the server fills name and coordinates from the location, so a story can never disagree with it.
+      required: [placeId]
       properties:
         placeId: { $ref: '#/components/schemas/PlaceId' }
         name: { $ref: '#/components/schemas/LocalizedText' }
@@ -1095,16 +1272,15 @@ components:
         lon: { type: number, minimum: -180, maximum: 180 }
     Source:
       type: object
-      required: [id, label]
       properties:
-        id: { type: string }
+        id: { type: string, description: Always present in responses; leave it out for a new source }
         label:
           $ref: '#/components/schemas/LocalizedText'
-          description: On update, labels are merged per language with the stored source of the same id (an editor tab sends only its own language; an empty string clears one).
+          description: On update, labels are merged per language with the stored source of the same id (an editor tab sends only its own language; an empty string clears one). Missing in responses for a confidential source, like url and note (see showConfidentialSources). A confidential source sent with its id and without a label keeps what is stored.
         url: { type: string, format: uri, description: 'http(s) only' }
         confidential:
           type: boolean
-          description: 'Protected source. Returned only to holders of source.confidential.view (editors, chief editor) and to the story author; removed from responses (also version snapshots) for everyone else, administrators included. Writes by others keep the stored confidential sources unchanged. Never published, excluded from Publishing.Api, never written to browser storage.'
+          description: 'Protected source, stored encrypted. Listed only for holders of source.confidential.view (editors, chief editor) and to the story author; removed from responses (also version snapshots) for everyone else, administrators included. Writes by others keep the stored confidential sources unchanged. Never published, excluded from Publishing.Api, never written to browser storage.'
         note: { type: string, description: 'Internal note, never published' }
     ArticleImage:
       type: object
@@ -1154,6 +1330,14 @@ components:
         lastReview: { $ref: '#/components/schemas/ReviewComment' }
         updatedAt: { type: string, format: date-time }
         updatedBy: { type: string }
+        sourceChangedAt: { type: string, format: date-time, description: 'The Persian text changed after this version was approved. Live text stays visible until a native reviewer confirms or corrects it.' }
+    SavedTranslation:
+      allOf:
+        - $ref: '#/components/schemas/ArticleTranslation'
+        - type: object
+          required: [revision]
+          properties:
+            revision: { type: integer, description: Revision of the ARTICLE after this change }
     TranslationInput:
       type: object
       properties:
@@ -1166,7 +1350,75 @@ components:
           type: object
           additionalProperties: { type: string, maxLength: 300 }
           description: English/German only. Source id -> label in this language (public sources; confidential ones are never translated).
-        correctionNote: { type: string, minLength: 10, maxLength: 1000, description: Required when this language is live on a published article }
+
+    CorrectionNotes:
+      type: object
+      description: |
+        Public notes that readers see with "corrected on", each in its own language. Needed for every language whose text
+        or source names change, and for every live language when only shared details change (sources, images, author
+        name). A missing one is refused (400, errors `notes.<language>`); a note for any other language is dropped.
+      properties: { fa: { type: string, maxLength: 1000 }, en: { type: string, maxLength: 1000 }, de: { type: string, maxLength: 1000 } }
+    CorrectionInput:
+      type: object
+      required: [notes]
+      properties:
+        notes: { $ref: '#/components/schemas/CorrectionNotes' }
+        translations:
+          type: array
+          maxItems: 3
+          items:
+            type: object
+            required: [language]
+            properties:
+              language: { $ref: '#/components/schemas/Language' }
+              headline: { type: string }
+              standfirst: { type: string }
+              keyPoints: { type: array, items: { type: string }, maxItems: 3 }
+              bodyHtml: { type: string }
+              sourceLabels: { type: object, additionalProperties: { type: string, maxLength: 300 }, description: English/German only. Source id -> label in this language. }
+        tags: { type: array, items: { type: string } }
+        bylineHidden: { type: boolean }
+        sources: { type: array, items: { $ref: '#/components/schemas/Source' } }
+        images: { type: array, items: { $ref: '#/components/schemas/ArticleImage' } }
+    Correction:
+      type: object
+      required: [id, status, proposedBy, proposedAt, notes, languages]
+      properties:
+        id: { type: string }
+        status: { type: string, enum: [open, approved, sent_back, withdrawn] }
+        proposedBy: { type: string }
+        proposedAt: { type: string, format: date-time }
+        notes: { $ref: '#/components/schemas/CorrectionNotes' }
+        languages: { type: array, items: { $ref: '#/components/schemas/Language' }, description: 'Languages the approver must be able to review (Persian when only sources, images or byline change)' }
+        restoredFrom: { type: string, description: Version id when the correction restores an older version }
+        decidedBy: { type: string }
+        decidedAt: { type: string, format: date-time }
+        decisionComment: { type: string }
+    LanguageText:
+      type: object
+      required: [language]
+      properties:
+        language: { $ref: '#/components/schemas/Language' }
+        headline: { type: string }
+        standfirst: { type: string }
+        keyPoints: { type: array, items: { type: string } }
+        bodyHtml: { type: string }
+    CorrectionSide:
+      type: object
+      properties:
+        translations: { type: array, items: { $ref: '#/components/schemas/LanguageText' }, description: All languages with their text }
+        tags: { type: array, items: { type: string } }
+        bylineHidden: { type: boolean }
+        sources: { type: array, items: { $ref: '#/components/schemas/Source' } }
+        images: { type: array, items: { $ref: '#/components/schemas/ArticleImage' } }
+    CorrectionDetail:
+      allOf:
+        - $ref: '#/components/schemas/Correction'
+        - type: object
+          required: [before, after]
+          properties:
+            before: { $ref: '#/components/schemas/CorrectionSide' }
+            after: { $ref: '#/components/schemas/CorrectionSide' }
 
     ArticleSummary:
       type: object
@@ -1186,6 +1438,10 @@ components:
         languageStatus:
           type: object
           properties: { fa: { $ref: '#/components/schemas/TranslationStatus' }, en: { $ref: '#/components/schemas/TranslationStatus' }, de: { $ref: '#/components/schemas/TranslationStatus' } }
+        pendingCorrection:
+          description: The correction that waits for a decision or was sent back; null when there is none
+          oneOf: [{ $ref: '#/components/schemas/Correction' }, { type: 'null' }]
+        needsCheck: { type: array, items: { $ref: '#/components/schemas/Language' }, description: Live languages whose Persian original changed after their approval }
         deadline: { type: string, format: date-time }
         scheduledAt: { type: string, format: date-time }
         publishedAt: { type: string, format: date-time }
@@ -1212,7 +1468,7 @@ components:
             publishedLanguages: { type: array, items: { $ref: '#/components/schemas/Language' } }
             corrections:
               type: array
-              items: { type: object, properties: { at: { type: string, format: date-time }, by: { type: string }, note: { type: string }, approvedBy: { type: string } } }
+              items: { type: object, properties: { at: { type: string, format: date-time }, by: { type: string }, notes: { $ref: '#/components/schemas/CorrectionNotes' }, approvedBy: { type: string } } }
             lastReview: { $ref: '#/components/schemas/ReviewComment' }
             createdAt: { type: string, format: date-time }
             createdBy: { type: string }
@@ -1229,19 +1485,18 @@ components:
     ArticlePatch:
       type: object
       properties:
-        typeId: { $ref: '#/components/schemas/ContentTypeId', description: Active content type. Classification like sectionIds - no correction note on published stories. }
+        typeId: { $ref: '#/components/schemas/ContentTypeId', description: Active content type. Classification like sectionIds - no correction on published stories. }
         sectionIds: { type: array, items: { $ref: '#/components/schemas/SectionId' }, minItems: 1, maxItems: 2 }
-        place: { $ref: '#/components/schemas/PlaceRef' }
+        place: { oneOf: [{ $ref: '#/components/schemas/PlaceRef' }, { type: 'null' }], description: null = no location }
         tags: { type: array, items: { type: string } }
         bylineHidden: { type: boolean }
         sources: { type: array, items: { $ref: '#/components/schemas/Source' } }
         images: { type: array, items: { $ref: '#/components/schemas/ArticleImage' } }
-        isBreaking: { type: boolean, description: 'Needs breaking.flag. Turning it off after confirmation is refused (409 use_withdraw).' }
+        isBreaking: { type: boolean, description: 'Whoever may edit the story may flag it. Turning it off after confirmation is refused (409 use_withdraw).' }
         tickerLabel:
           $ref: '#/components/schemas/LocalizedText'
           description: Ticker text per language (<= 90 characters). Merged per language. Changing it resets the chief editor confirmation.
-        deadline: { type: string, format: date-time }
-        correctionNote: { type: string, minLength: 10, description: 'Required when the article is published, except for changes to sectionIds, typeId, isBreaking or tickerLabel only' }
+        deadline: { type: [string, 'null'], format: date-time }
     TransitionRequest:
       type: object
       required: [action]
@@ -1250,7 +1505,8 @@ components:
           type: string
           enum: [submit, approve, send_back, schedule, unschedule, publish, publish_languages, unpublish, restore]
           description: |
-            submit: draft->in_review. approve: in_review->approved (not your own story, except chief: workflow.override).
+            submit: draft->in_review. approve: in_review->approved (native Persian reviewer: `fa` in user.reviewLanguages, else 403 not_native_reviewer;
+            not your own story, except chief: workflow.override).
             send_back: in_review|approved|scheduled->draft (comment). schedule: approved->scheduled (scheduledAt, >= 5 min
             ahead, <= 1 year). unschedule: scheduled->approved. publish: approved|scheduled->published (Persian must be
             approved; languages default to all approved). publish_languages: published->published, adds approved languages
@@ -1272,13 +1528,29 @@ components:
         createdBy: { type: string }
         kind: { type: string, enum: [created, edit, transition, correction, restore, translation] }
         summary: { type: string, description: 'Diff summary, e.g. "fa: headline, body (+120 / -14 chars)"' }
-        correctionNote: { type: string }
+        correctionNotes: { $ref: '#/components/schemas/CorrectionNotes' }
+        approvedBy: { type: string, description: Second person of a correction }
+        restoredFrom: { type: string }
     ArticleVersion:
       allOf:
         - $ref: '#/components/schemas/ArticleVersionSummary'
         - type: object
           properties:
-            snapshot: { $ref: '#/components/schemas/Article' }
+            snapshot: { $ref: '#/components/schemas/ArticleSnapshot' }
+    ArticleSnapshot:
+      type: object
+      description: The content of the story at that moment. Confidential sources only for people who may see them.
+      required: [status, typeId, sectionIds, translations]
+      properties:
+        status: { $ref: '#/components/schemas/ArticleStatus' }
+        typeId: { $ref: '#/components/schemas/ContentTypeId' }
+        sectionIds: { type: array, items: { $ref: '#/components/schemas/SectionId' } }
+        placeId: { $ref: '#/components/schemas/PlaceId' }
+        tags: { type: array, items: { type: string } }
+        bylineHidden: { type: boolean }
+        translations: { type: array, items: { $ref: '#/components/schemas/LanguageText' } }
+        sources: { type: array, items: { $ref: '#/components/schemas/Source' } }
+        images: { type: array, items: { $ref: '#/components/schemas/ArticleImage' } }
 
     MediaAsset:
       type: object
@@ -1314,7 +1586,7 @@ components:
         at: { type: string, format: date-time }
         actorId: { type: string }
         actorRole: { $ref: '#/components/schemas/RoleId' }
-        action: { type: string, description: 'e.g. article.submit, article.unpublish, translation.approve, session.login, user.invite, user.firstSignIn, user.role, user.deactivate, user.activate, role.create, role.update, role.activate, role.deactivate, permission.grant, permission.revoke' }
+        action: { type: string, description: 'e.g. article.submit, article.unpublish, translation.approve, translation.reopened, translation.confirm, correction.propose, correction.approve, correction.sendBack, correction.withdraw, session.login, user.invite, user.firstSignIn, user.role, user.deactivate, user.activate, role.create, role.update, role.activate, role.deactivate, permission.grant, permission.revoke' }
         entityType: { $ref: '#/components/schemas/EntityType' }
         entityId: { type: string }
         summary: { type: string }
@@ -1330,33 +1602,80 @@ components:
         description: { $ref: '#/components/schemas/LocalizedText' }
         plannedFor: { type: string, description: 'Free text, e.g. "Back end phase 1"' }
 
-    PublicArticle:
+    PublicName:
       type: object
-      description: What Publishing.Api exposes. No internal notes, no confidential sources, no hidden bylines, no reviewer ids.
+      required: [id, name]
+      properties: { id: { type: string }, name: { type: string } }
+    PublicImage:
+      type: object
+      required: [url, alt, caption, credit, width, height]
+      properties: { url: { type: string }, alt: { type: string }, caption: { type: string }, credit: { type: string }, width: { type: integer }, height: { type: integer } }
+    PublicArticleSummary:
+      type: object
+      description: |
+        What readers may see and nothing else: no account ids, reviewers, comments, reasons, confidential sources or
+        source notes. All texts are in the requested language (names of images and sources fall back to Persian, then English).
+      required: [slug, language, headline, standfirst, section, publishedAt, availableLanguages]
       properties:
         slug: { type: string }
         language: { $ref: '#/components/schemas/Language' }
-        section: { $ref: '#/components/schemas/SectionId' }
-        type: { $ref: '#/components/schemas/ContentTypeId' }
-        place: { $ref: '#/components/schemas/PlaceRef' }
         headline: { type: string }
         standfirst: { type: string }
-        keyPoints: { type: array, items: { type: string } }
-        bodyHtml: { type: string }
-        byline: { type: string, description: Omitted when bylineHidden }
-        publishedAt: { type: string, format: date-time }
-        correctedAt: { type: string, format: date-time }
-        correctionNote: { type: string }
-        sources: { type: array, items: { type: object, properties: { label: { type: string }, url: { type: string } } } }
-        images: { type: array, items: { type: object, properties: { url: { type: string }, alt: { type: string }, caption: { type: string }, credit: { type: string } } } }
+        section: { $ref: '#/components/schemas/PublicName', description: The MAIN category of the story (top of the tree), also when it is no longer in the menu }
+        place: { $ref: '#/components/schemas/PublicName' }
+        leadImage: { $ref: '#/components/schemas/PublicImage' }
+        publishedAt: { type: string, format: date-time, description: First publication }
         availableLanguages: { type: array, items: { $ref: '#/components/schemas/Language' } }
+    PublicArticle:
+      allOf:
+        - $ref: '#/components/schemas/PublicArticleSummary'
+        - type: object
+          required: [keyPoints, bodyHtml, corrections, sources]
+          properties:
+            keyPoints: { type: array, items: { type: string } }
+            bodyHtml: { type: string, description: Sanitised when it was saved }
+            byline: { type: string, description: Left out when the author's name is hidden }
+            corrections:
+              type: array
+              description: Newest first; only corrections of this language ("corrected on")
+              items: { type: object, required: [at, note], properties: { at: { type: string, format: date-time }, note: { type: string } } }
+            sources: { type: array, items: { type: object, required: [label], properties: { label: { type: string }, url: { type: string } } } }
+    PagedPublicArticles:
+      type: object
+      required: [items, page, pageSize, total]
+      properties: { items: { type: array, items: { $ref: '#/components/schemas/PublicArticleSummary' } }, page: { type: integer }, pageSize: { type: integer }, total: { type: integer } }
     PublicBreaking:
       type: object
+      required: [slug, label, publishedAt, confirmedAt]
       properties:
         slug: { type: string }
         label: { type: string }
         publishedAt: { type: string, format: date-time }
         confirmedAt: { type: string, format: date-time }
+    PublicSection:
+      type: object
+      required: [id, slug, name, description, children]
+      properties:
+        id: { type: string }
+        slug: { type: string }
+        name: { type: string }
+        description: { type: string }
+        children: { type: array, items: { $ref: '#/components/schemas/PublicSection' } }
+    PublicPlace:
+      type: object
+      required: [id, slug, name, region, lat, lon, storyCount, latest]
+      properties:
+        id: { type: string }
+        slug: { type: string }
+        name: { type: string }
+        region: { type: string, description: 'Country or province; empty when not given' }
+        lat: { type: number }
+        lon: { type: number }
+        storyCount: { type: integer }
+        latest:
+          type: array
+          maxItems: 3
+          items: { type: object, required: [slug, headline, publishedAt], properties: { slug: { type: string }, headline: { type: string }, publishedAt: { type: string, format: date-time } } }
 
     PagedGrants:
       type: object

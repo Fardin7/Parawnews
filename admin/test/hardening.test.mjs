@@ -3,6 +3,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { writeRecovery, readRecovery, removeRecovery, purgeRecovery, stripConfidential } from '../src/js/editor/recovery.js';
+import { mergeSources } from '../src/js/domain/article-rules.js';
 import { canSeeConfidential } from '../src/js/config/permissions.js';
 import { createMockAdapter } from '../src/js/api/mock-adapter.js';
 import { MemoryStorage, seedContent } from './helpers.mjs';
@@ -68,6 +69,34 @@ test('mock: the administrator never receives confidential sources (story or vers
   const [v] = await api.listVersions('d2');
   const full = await api.getVersion('d2', v.id);
   assert.equal(JSON.stringify(full.snapshot).includes('confidential":true'), false);
+});
+
+test('confidential sources: closed in every answer; reading them needs the right and writes one audit entry', async () => {
+  const SECRET = /\(محرمانه\)|Baker in district/;
+  await as('lena');
+  const a = await api.getArticle('d2');
+  assert.deepEqual(Object.keys(conf(a)[0]), ['id', 'confidential']);
+  const [v] = await api.listVersions('d2');
+  assert.doesNotMatch(JSON.stringify([a, await api.getVersion('d2', v.id)]), SECRET);
+  const views = async () => (await api.listAuditLog({ action: 'source.view' })).items;
+  assert.equal((await views()).length, 0);
+  assert.match(JSON.stringify(await api.showConfidentialSources('d2', {})), SECRET);
+  assert.match(JSON.stringify(await api.showConfidentialSources('d2', { versionId: v.id })), SECRET);
+  const log = await views();
+  assert.equal(log.length, 2);
+  assert.doesNotMatch(JSON.stringify(log), SECRET);
+  for (const who of ['admin', 'kian']) { await as(who); await assert.rejects(api.showConfidentialSources('d2', {}), (e) => [403, 404].includes(e.status), who); }
+  await as('lena');
+  assert.equal((await views()).length, 2, 'a refused attempt shows nothing');
+});
+
+test('mergeSources: a closed source keeps what is stored, a public one gets only what is sent, an empty one goes', () => {
+  const stored = { id: 's1', label: { fa: 'راز', en: 'Secret' }, confidential: true, note: 'n' };
+  const merge = (...list) => mergeSources({ sources: [stored] }, list, { maySeeConfidential: true, nextId: () => 'new' });
+  assert.deepEqual(merge({ id: 's1', confidential: true }), [stored]);
+  assert.deepEqual(merge({ id: 's1', confidential: true, label: { fa: 'راز تازه' } }), [{ id: 's1', label: { fa: 'راز تازه', en: 'Secret' }, confidential: true }]);
+  assert.deepEqual(merge({ id: 's1', confidential: false }), [{ id: 's1', label: {}, confidential: false }]);
+  assert.deepEqual(merge({ id: 'other', confidential: true }, { confidential: true, label: { fa: ' ' } }), []);
 });
 
 test('mock: storage full -> 507 storage_full and the change is not kept', async () => {

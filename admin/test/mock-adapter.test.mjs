@@ -152,7 +152,7 @@ test('expired session is rejected', async () => {
 test('contract conformance: the mock exposes every Admin.Api operationId in contracts/openapi.yaml', async () => {
   const { readFileSync } = await import('node:fs');
   const yaml = readFileSync(new URL('../../contracts/openapi.yaml', import.meta.url), 'utf8');
-  const publishing = ['listPublishedArticles', 'getPublishedArticle', 'getBreaking']; // Publishing.Api, not the admin adapter
+  const publishing = ['listPublishedArticles', 'getPublishedArticle', 'getBreaking', 'listPublicSections', 'listPublicPlaces']; // Public API, not the admin adapter
   const ops = [...yaml.matchAll(/operationId:\s*(\w+)/g)].map((m) => m[1]).filter((o) => !publishing.includes(o));
   assert.ok(ops.length >= 30);
   for (const op of ops) assert.equal(typeof api[op], 'function', op);

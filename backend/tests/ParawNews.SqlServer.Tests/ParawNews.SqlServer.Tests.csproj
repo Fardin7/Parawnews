@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><IsPackable>false</IsPackable></PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <Using Include="Xunit" />
+    <ProjectReference Include="../../src/ParawNews.Data/ParawNews.Data.csproj" />
+    <ProjectReference Include="../../src/ParawNews.Maintenance/ParawNews.Maintenance.csproj" Aliases="Tool" />
+    <ProjectReference Include="../../src/ParawNews.Admin.Api/ParawNews.Admin.Api.csproj" Aliases="AdminApi" />
+    <ProjectReference Include="../../src/ParawNews.Public.Api/ParawNews.Public.Api.csproj" Aliases="PublicApi" />
+    <!-- Every test of the domain rules again, now on SQL Server. The comparison with the panel needs no database. -->
+    <Compile Include="../ParawNews.Core.Tests/*.cs" Exclude="../ParawNews.Core.Tests/PanelParityTests.cs" LinkBase="Rules" />
+    <None Include="../../database/*.sql" LinkBase="database" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

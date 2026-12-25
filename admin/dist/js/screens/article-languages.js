@@ -8,10 +8,12 @@ import { t, nameOf, fmtDateTime, fmtNum } from '../i18n/index.js';
 import { canEditArticle, canApproveTranslation } from '../config/permissions.js';
 import { APP_CONFIG } from '../config/app-config.js';
 import { LIMITS, validateTranslation } from '../domain/article-rules.js';
-import { translationActions, isLive, liveLanguages, WF_LIMITS, checkCorrectionNote } from '../domain/workflow.js';
+import { translationActions, isLive, needsCheck, liveLanguages, WF_LIMITS } from '../domain/workflow.js';
 import { statusBadge, langChip, notConnected, toast, announce } from '../ui/components.js';
 import { state, person } from '../state.js';
 import { writeRecovery, readRecovery, removeRecovery } from '../editor/recovery.js';
+import { correctionNotice, reviewDialog, noteFields, readNotes } from './article-corrections.js';
+import { openCorrection as waitingCorrection } from '../domain/corrections.js';
 import { api } from '../api/index.js';
 
 export const LANG_DIR = { fa: 'rtl', en: 'ltr', de: 'ltr' };
@@ -45,7 +47,8 @@ export async function render(main, { id, lang }) {
   const me = state.me;
   const tr = article.translations.find((x) => x.language === lang);
   const fa = article.translations.find((x) => x.language === 'fa');
-  const editable = canEditArticle(me, article);
+  const waiting = isLive(article, lang) && waitingCorrection(article); // live text: read-only while a correction waits
+  const editable = canEditArticle(me, article) && !waiting;
   const correction = editable && isLive(article, lang);
   const publicSources = article.sources.filter((s) => !s.confidential);
   ctx = { id, lang, me, article, tr, rev: article.revision, editable, correction, dirty: false, saving: false, timer: null, ed: null, stopped: false, baseline: '' };
@@ -66,7 +69,8 @@ export async function render(main, { id, lang }) {
   </div>
   <h1 class="ed-tr__title" tabindex="-1">${t('tr.title', { lang: t(`lang.${lang}`) })}: <span lang="fa" dir="rtl">${fa.headline || t('new.title')}</span></h1>
   ${languageTabs(article, lang)}
-  ${notices(me, article, tr, editable, correction)}
+  ${correctionNotice(me, article, { canContinue: correction && (article.pendingCorrection?.languages || []).includes(lang) })}
+  ${notices(me, article, tr, editable, correction, waiting)}
   <div id="ed-recovery"></div>
   <div class="error-summary" id="ed-errors" tabindex="-1" hidden></div>
   <div class="tr-grid">
@@ -103,12 +107,12 @@ export async function render(main, { id, lang }) {
       </div>
     </section>
   </div>
-  ${trDialog()}${correctionDialog()}
+  ${trDialog()}${correctionDialog()}${reviewDialog()}
 </div>`);
 
   // Persian body: sanitised again before it is shown (sanitise on render).
   const { sanitizeHtml } = await import('../editor/sanitize.js');
-  if (ctx?.id !== id || ctx.lang !== lang) return undefined;
+  if (!main.isConnected || ctx?.id !== id || ctx.lang !== lang) return undefined; // stale render
   renderDom($('#tr-src-body'), raw(sanitizeHtml(fa.bodyHtml || '')));
   // Side by side on wide screens (open); on phones the Persian original starts folded so the text to edit comes first.
   if (window.matchMedia('(min-width: 1024px)').matches) $('#tr-src-details').open = true;
@@ -157,8 +161,8 @@ export async function flush() {
 }
 
 // ---------------------------------------------------------------- notices + buttons
-const TR_BUTTONS = { request_review: ['tr.requestReview', 'primary'], approve: ['tr.approve', 'primary'], send_back: ['tr.sendBack', 'secondary'] };
-const TR_ORDER = ['send_back', 'request_review', 'approve'];
+const TR_BUTTONS = { request_review: ['tr.requestReview', 'primary'], approve: ['tr.approve', 'primary'], send_back: ['tr.sendBack', 'secondary'], confirm: ['tr.confirm', 'primary'] };
+const TR_ORDER = ['send_back', 'request_review', 'approve', 'confirm'];
 function actionButtons(me, article, lang) {
   const acts = translationActions(me, article, lang);
   return html`${TR_ORDER.filter((a) => acts.includes(a)).map((a) => {
@@ -167,11 +171,11 @@ function actionButtons(me, article, lang) {
   })}`;
 }
 
-function notices(me, article, tr, editable, correction) {
+function notices(me, article, tr, editable, correction, waiting) {
   const out = [];
   const lang = tr.language;
   const L = t(`lang.${lang}`);
-  if (!editable) out.push(html`<p class="notice notice--info">${icon('lock')}<span>${t('tr.readOnly')}</span></p>`);
+  if (!editable && !waiting) out.push(html`<p class="notice notice--info">${icon('lock')}<span>${t('tr.readOnly')}</span></p>`);
   if (tr.status === 'draft' && tr.lastReview) out.push(html`<p class="notice notice--warn" dir="auto">${icon('edit')}<span>${t('tr.sentBack', { name: nameOf(person(tr.lastReview.by)), text: tr.lastReview.text })}</span></p>`);
   if (tr.status === 'awaiting_review') {
     if (canApproveTranslation(me, lang)) {
@@ -181,6 +185,10 @@ function notices(me, article, tr, editable, correction) {
   }
   if (tr.status === 'approved' && tr.reviewerId) out.push(html`<p class="notice notice--success">${icon('check')}<span>${t('tr.approvedBy', { name: nameOf(person(tr.reviewerId)), time: fmtDateTime(tr.reviewedAt) })}${!isLive(article, lang) && article.status === 'published' ? ` ${t('tr.notLiveYet')}` : ''}</span></p>`);
   if (tr.status === 'approved' && editable && !correction) out.push(html`<p class="notice notice--warn">${icon('alert')}<span>${t('tr.approvedEdit')}</span></p>`);
+  if (needsCheck(article, lang)) {
+    const mine = translationActions(me, article, lang).includes('confirm');
+    out.push(html`<div class="notice notice--warn" id="tr-needs-check">${icon('alert')}<span><strong>${t('tr.needsCheck')}</strong> ${mine ? t('tr.needsCheckYou', { lang: L }) : t('tr.needsCheckOthers', { lang: L, names: reviewersOf(lang).join('، ') || '—' })}</span></div>`);
+  }
   if (correction) out.push(html`<div class="notice notice--warn">${icon('edit')}<span><strong>${t('wf.correction.title')}</strong> ${t('tr.correctionBody', { lang: L })}</span></div>`);
   return html`${out}`;
 }
@@ -241,16 +249,57 @@ function setStatus(text, kind = '') {
   el.textContent = text ?? t('ed.saved', { time: fmtDateTime(new Date().toISOString()) });
 }
 
-export async function save({ autosave = false, correctionNote } = {}) {
+function showSaveProblem(e, autosave = false) {
+  const known = `err.${e.problem?.code}`;
+  if (e.status === 412) { ctx.stopped = true; setStatus(t('ed.conflict'), 'error'); announce(t('ed.conflict')); }
+  else if (e.status === 400 || e.status === 422) { showErrors(e.problem?.errors || {}); setStatus(t('err.validation'), 'error'); }
+  else if (e.status === 409 && t(known) !== known) { setStatus(t(known), 'error'); if (!autosave) announce(t(known)); }
+  else { setStatus(t('ed.saveError'), 'error'); if (!autosave) announce(t('ed.saveError')); }
+}
+
+/** Live language: the change waits for a second person (no direct save). */
+async function proposeCorrection(notes) {
+  const c = ctx;
+  if (!c?.correction || c.saving) return false;
+  c.saving = true;
+  setStatus(t('ed.saving'));
+  const { origin: _origin, ...text } = collect();
+  try {
+    await api.proposeCorrection(c.id, { notes, translations: [{ language: c.lang, ...text }] }, { revision: c.rev });
+    c.dirty = false;
+    dropRecovery(c.id, c.lang);
+    toast(t('wf.done.correction'), 'success');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    return true;
+  } catch (e) {
+    showSaveProblem(e);
+    return false;
+  } finally { c.saving = false; }
+}
+/** Puts the text of a correction that was sent back into the editor again. */
+export async function continueCorrection(correctionId) {
+  const c = ctx;
+  const { after } = await api.getCorrection(c.id, correctionId);
+  if (ctx !== c || !c.ed) return;
+  const text = after.translations.find((x) => x.language === c.lang);
+  $('#tr-headline').value = text.headline || '';
+  c.ed.load({ keyPoints: text.keyPoints, bodyHtml: text.bodyHtml });
+  for (const i of $$('[data-src-id]')) i.value = after.sources.find((s) => s.id === i.dataset.srcId)?.label?.[c.lang] || '';
+  markDirty();
+  toast(t('corr.continued'), 'info');
+  $('#tr-headline').focus();
+}
+
+export async function save({ autosave = false } = {}) {
   if (!ctx || !ctx.editable || ctx.stopped) return false;
   if (ctx.saving) { if (!autosave) ctx.saveAgain = true; return false; } // a click during an autosave runs right after it
-  if (ctx.correction && !correctionNote) { if (!autosave) openCorrection(); return false; }
+  if (ctx.correction) { if (!autosave) openCorrection(); return false; } // live: never saved directly
   const c = ctx;
   c.saving = true;
   setStatus(t('ed.saving'));
   const snap = collect();
   try {
-    const res = await api.saveTranslation(c.id, c.lang, { ...snap, ...(correctionNote ? { correctionNote } : {}) }, { revision: c.rev, autosave });
+    const res = await api.saveTranslation(c.id, c.lang, snap, { revision: c.rev, autosave });
     c.rev = res.revision;
     const before = c.tr.status;
     c.tr = res;
@@ -259,13 +308,11 @@ export async function save({ autosave = false, correctionNote } = {}) {
     if (!c.dirty) dropRecovery(c.id, c.lang);
     setStatus(c.dirty ? t('ed.unsaved') : null, c.dirty ? '' : 'ok');
     if (!autosave) announce(t('ed.saved', { time: fmtDateTime(res.updatedAt) }));
-    if (res.status !== before && !correctionNote) toast(t('tr.backToDraft', { lang: t(`lang.${c.lang}`) }), 'info');
-    if (!autosave && (res.status !== before || correctionNote)) window.dispatchEvent(new HashChangeEvent('hashchange'));
+    if (res.status !== before) toast(t('tr.backToDraft', { lang: t(`lang.${c.lang}`) }), 'info');
+    if (!autosave && res.status !== before) window.dispatchEvent(new HashChangeEvent('hashchange'));
     return true;
   } catch (e) {
-    if (e.status === 412) { c.stopped = true; setStatus(t('ed.conflict'), 'error'); announce(t('ed.conflict')); }
-    else if (e.status === 400 || e.status === 422) { showErrors(e.problem?.errors || {}); setStatus(t('err.validation'), 'error'); }
-    else { setStatus(t('ed.saveError'), 'error'); if (!autosave) announce(t('ed.saveError')); }
+    if (ctx === c) showSaveProblem(e, autosave);
     return false;
   } finally {
     c.saving = false;
@@ -318,6 +365,7 @@ let pending = null;
 export async function runAction(action) {
   if (!ctx) return;
   const L = t(`lang.${ctx.lang}`);
+  if (action === 'confirm') { await transition({ action }); return; }
   if (action === 'request_review') {
     if (ctx.dirty && !(await save())) return;
     const errs = validateTranslation(collect());
@@ -377,22 +425,23 @@ async function transition(req, onFieldError) {
 function correctionDialog() {
   return html`<dialog class="dialog" id="trc-dialog" aria-labelledby="trc-title"><form method="dialog" data-form="tr-correction" novalidate>
     <h2 id="trc-title">${t('wf.correction.save')}</h2><p>${t('wf.correction.help')}</p>
-    <div class="field"><label class="field__label" for="trc-note">${t('wf.correction.note')}</label>
-    <textarea class="textarea" id="trc-note" name="note" rows="3" dir="auto" maxlength="${WF_LIMITS.correctionMax}" required aria-describedby="trc-err"></textarea>
-    <p class="field__error" id="trc-err" hidden>${icon('alert')}<span>${t('val.correctionNote')}</span></p></div>
+    <div id="trc-fields"></div>
     <div class="dialog__actions"><button class="btn btn--primary" type="submit" value="ok">${t('wf.correction.publish')}</button>
     <button class="btn btn--ghost" type="submit" value="cancel" formnovalidate>${t('move.cancel')}</button></div></form></dialog>`;
 }
 export function openCorrection() {
   if (!ctx?.correction) return;
-    $('#trc-dialog').showModal();
+  if (!ctx.dirty) { announce(t('ed.noChanges')); return; }
+  renderDom($('#trc-fields'), noteFields('trc-note', [ctx.lang]));
+  $('#trc-dialog').showModal();
 }
-export async function submitCorrection(form, submitter) {
+export async function submitCorrection(_form, submitter) {
   const dlg = $('#trc-dialog');
   if (submitter?.value !== 'ok') { dlg.close(); return; }
-  const note = form.note.value.trim();
-  if (checkCorrectionNote(note)) { $('#trc-err').hidden = false; form.note.setAttribute('aria-invalid', 'true'); form.note.focus(); return; }
-  if (await save({ correctionNote: note })) { dlg.close(); toast(t('wf.done.correction'), 'success'); }
+  const notes = readNotes('trc-note', [ctx.lang]);
+  if (!notes) return;
+  dlg.close();
+  await proposeCorrection(notes);
 }
 
 /** Preview shows the saved text: save pending edits first (a pending correction is not saved silently). */

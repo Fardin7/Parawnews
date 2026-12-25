@@ -82,7 +82,7 @@ test('mock: write English by hand, request review, native reviewer approves; the
   assert.ok(['translation.requestReview', 'translation.approve', 'article.publish'].every((x) => log.items.some((e) => e.action === x)));
 });
 
-test('mock: German approved later goes live with publish_languages; live text changes only with a correction note', async () => {
+test('mock: German approved later goes live with publish_languages; live text changes only through a correction', async () => {
   await as('lena');
   let a = await api.getArticle('d7');
   a = await api.transitionArticle('d7', { action: 'publish', languages: ['fa', 'en'] }, { revision: a.revision });
@@ -98,9 +98,6 @@ test('mock: German approved later goes live with publish_languages; live text ch
   // now German is live
   await assert.rejects(api.saveTranslation('d7', 'de', { headline: 'X' }, { revision: a.revision, autosave: true }), (e) => e.problem.code === 'correction_required');
   await assert.rejects(api.transitionTranslation('d7', 'de', { action: 'send_back', comment: 'Bitte prüfen.' }, { revision: a.revision }), (e) => e.problem.code === 'language_live');
-  r = await api.saveTranslation('d7', 'de', { headline: 'Münchner Stadtrat beschließt Plan (Beispiel)', correctionNote: 'Überschrift präzisiert.' }, { revision: a.revision });
-  assert.equal(r.status, 'approved');
-  assert.equal((await api.getArticle('d7')).corrections.at(-1).note, 'Überschrift präzisiert.');
 });
 
 test('mock: send back a translation with a comment; source labels per language keep the Persian label', async () => {

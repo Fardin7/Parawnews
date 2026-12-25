@@ -20,7 +20,7 @@ only the buttons the server will accept.
 - **Changing approved Persian text** on an approved/scheduled story sends it back to review (Persian awaiting review,
   other approved languages to draft, schedule cleared) and is logged as `article.reopened`. *Why:* what was approved
   must be what is published.
-- **Corrections:** a published story opens in correction mode. No autosave; every save needs a public correction note
+- **Corrections** (replaced in v0.11.0 by [ADR 0008](0008-corrections-second-person.md): they now wait for a second person)**:** a published story opens in correction mode. No autosave; every save needs a public correction note
   (≥ 10 chars), goes live at once, appends to `corrections[]` (shown publicly as "corrected on"), and writes a
   version of kind `correction` plus audit `article.correct`. Chief approval of corrections (`correction.approve`) is
   modelled but not required yet (open question 8).

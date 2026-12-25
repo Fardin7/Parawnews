@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- For reading settings the same way as the APIs. This program has no web address. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../ParawNews.Core/ParawNews.Core.csproj" />
+    <ProjectReference Include="../ParawNews.Data/ParawNews.Data.csproj" />
+  </ItemGroup>
+</Project>

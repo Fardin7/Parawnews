@@ -127,8 +127,13 @@ test('publish Persian + English, approve German later, then "Publish languages" 
   await page.waitForTimeout(6000);
   assert.equal((await dbArticle(page, 'd7')).revision, before, 'no autosave on a live language');
   await page.click('[data-action="tr-correct"]');
-  await page.fill('#trc-note', 'Überschrift präzisiert.');
+  await page.fill('#trc-note-de', 'Überschrift präzisiert.');
   await page.click('#trc-dialog button[value=ok]');
+  await page.waitForFunction(() => (JSON.parse(localStorage.getItem('pn.admin.db.v1')).articles.find((a) => a.id === 'd7').correctionProposals || []).length > 0);
+  await switchUser(page, JONAS);
+  await openLang(page, 'd7', 'de');
+  await page.click('[data-action="corr-view"]');
+  await page.click('#corr-view-dialog button[value=approve]');
   await page.waitForFunction(() => (JSON.parse(localStorage.getItem('pn.admin.db.v1')).articles.find((a) => a.id === 'd7').corrections || []).length > 0);
   assert.equal((await trOf(page, 'd7', 'de')).headline, 'Münchner Stadtrat beschließt Wohnungsplan (Beispiel)');
   assert.deepEqual(page.errors, []);

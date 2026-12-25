@@ -45,9 +45,9 @@ test('categories, content types and locations: managed by the chief editor and t
   for (const p of ['category.manage', 'contenttype.manage', 'location.manage']) assert.deepEqual(ROLES.filter((r) => can(user(r), p)), ['chief', 'admin'], p);
 });
 
-test('only the chief editor confirms breaking news, approves corrections and overrides four-eyes', () => {
+test('only the chief editor confirms breaking news and overrides four-eyes; editors approve corrections too', () => {
   assert.deepEqual(ROLES.filter((r) => can(user(r), 'breaking.confirm')), ['chief']);
-  assert.deepEqual(ROLES.filter((r) => can(user(r), 'correction.approve')), ['chief']);
+  assert.deepEqual(ROLES.filter((r) => can(user(r), 'correction.approve')), ['editor', 'chief']);
   assert.deepEqual(ROLES.filter((r) => can(user(r), 'workflow.override')), ['chief']);
 });
 

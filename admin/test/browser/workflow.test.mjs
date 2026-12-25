@@ -7,6 +7,7 @@ import { loadPlaywright, start, signIn, openEditor, dbArticle } from './harness.
 
 const skip = loadPlaywright() ? false : 'Playwright not installed (see README: browser tests)';
 const LENA = 'lena@paranews.example'; // editor
+const MARIA = 'maria@paranews.example'; // chief editor
 const ARASH = 'arash@paranews.example'; // reporter (author of d2)
 let env;
 before(async () => { if (!skip) env = await start(); });
@@ -15,6 +16,7 @@ after(async () => { await env?.close(); });
 const buttons = (page) => page.$$eval('.ed__bar-end [data-action="wf-action"]', (b) => b.map((x) => x.dataset.wf));
 const status = async (page, id) => (await dbArticle(page, id)).status;
 const waitStatus = (page, id, s) => page.waitForFunction(([i, st]) => JSON.parse(localStorage.getItem('pn.admin.db.v1')).articles.find((a) => a.id === i).status === st, [id, s]);
+const switchUser = async (page, email) => { await page.click('[data-action="logout"]'); await signIn(env, page, email, null); };
 const ok = (page, dlg) => page.click(`#${dlg} button[value=ok]`);
 
 test('editor sees the right workflow actions for each status', { skip }, async () => {
@@ -102,7 +104,7 @@ test('publish with approved languages, then unpublish with a reason, then back t
   await page.context().close();
 });
 
-test('a published story is corrected with a public note; no autosave in correction mode', { skip }, async () => {
+test('a published story is corrected with a public note and a second person; no autosave in correction mode', { skip }, async () => {
   const page = await env.page();
   await signIn(env, page, LENA, null);
   await openEditor(env, page, 'c1');
@@ -112,13 +114,56 @@ test('a published story is corrected with a public note; no autosave in correcti
   assert.equal((await dbArticle(page, 'c1')).revision, before.revision, 'nothing saved without a note');
   await page.click('[data-action="ed-correct"]');
   await ok(page, 'corr-dialog');
-  assert.equal(await page.isVisible('#corr-err'), true, 'note required');
-  await page.fill('#corr-note', 'عنوان با نام دقیق محله اصلاح شد.');
+  assert.equal(await page.isVisible('#corr-note-fa-err'), true, 'note required');
+  await page.fill('#corr-note-fa', 'عنوان با نام دقیق محله اصلاح شد.');
   await ok(page, 'corr-dialog');
-  await page.waitForFunction((n) => JSON.parse(localStorage.getItem('pn.admin.db.v1')).articles.find((a) => a.id === 'c1').corrections.length > n, before.corrections.length);
-  const a = await dbArticle(page, 'c1');
+  await page.waitForFunction((n) => JSON.parse(localStorage.getItem('pn.admin.db.v1')).articles.find((a) => a.id === 'c1').correctionProposals?.length > n, 0);
+  let a = await dbArticle(page, 'c1');
+  assert.equal(a.corrections.length, before.corrections.length, 'readers see nothing yet');
+  assert.equal(a.translations[0].headline, before.translations[0].headline);
+  // Read-only while it waits; the author can compare and withdraw, but not approve.
+  await page.waitForSelector('#corr-notice');
+  assert.equal(await page.locator('[data-action="ed-correct"]').count(), 0);
+  await page.click('[data-action="corr-view"]');
+  await page.waitForSelector('#corr-view-dialog[open]');
+  assert.equal(await page.locator('#corr-view-dialog button[value=approve]').count(), 0);
+  assert.equal(await page.locator('#corr-view-dialog button[value=withdraw]').count(), 1);
+  await page.click('#corr-view-dialog button[value=close]');
+  // The chief editor finds it on the dashboard, sends it back, then approves the second attempt.
+  await switchUser(page, MARIA);
+  await page.goto(env.base + '#/dashboard');
+  await page.waitForSelector('.task a[href="#/articles/c1"]');
+  await openEditor(env, page, 'c1');
+  await page.click('[data-action="corr-view"]');
+  await page.click('#corr-view-dialog button[value=send_back]');
+  assert.equal(await page.isVisible('#corr-comment-err'), true, 'comment required');
+  await page.fill('#corr-comment', 'لطفاً نام محله را کامل بنویسید.');
+  await page.click('#corr-view-dialog button[value=send_back]');
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('pn.admin.db.v1')).articles.find((x) => x.id === 'c1').correctionProposals[0].status === 'sent_back');
+  await switchUser(page, LENA);
+  await openEditor(env, page, 'c1');
+  await page.click('[data-action="corr-continue"]');
+  await page.waitForFunction(() => document.querySelector('#ed-headline').value.endsWith('(اصلاح)'));
+  await page.click('[data-action="ed-correct"]');
+  await page.fill('#corr-note-fa', 'عنوان با نام دقیق محله اصلاح شد.');
+  await ok(page, 'corr-dialog');
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('pn.admin.db.v1')).articles.find((x) => x.id === 'c1').correctionProposals.length === 2);
+  await switchUser(page, MARIA);
+  await openEditor(env, page, 'c1');
+  await page.click('[data-action="corr-view"]');
+  await page.click('#corr-view-dialog button[value=approve]');
+  await page.waitForFunction((n) => JSON.parse(localStorage.getItem('pn.admin.db.v1')).articles.find((x) => x.id === 'c1').corrections.length > n, before.corrections.length);
+  a = await dbArticle(page, 'c1');
+  assert.equal(a.corrections.at(-1).by, 'a2');
+  assert.equal(a.corrections.at(-1).approvedBy, 'u-maria');
+  // The live English text now needs a check: a native reviewer confirms it is still right.
+  assert.ok(a.translations.find((x) => x.language === 'en').sourceChangedAt);
+  await page.goto(env.base + '#/articles/c1/lang/en');
+  await page.waitForSelector('#tr-needs-check');
+  await page.click('[data-tr="confirm"]');
+  await page.waitForFunction(() => !JSON.parse(localStorage.getItem('pn.admin.db.v1')).articles.find((x) => x.id === 'c1').translations.find((x) => x.language === 'en').sourceChangedAt);
   assert.equal(a.status, 'published');
-  assert.equal(a.corrections.at(-1).note, 'عنوان با نام دقیق محله اصلاح شد.');
+  assert.equal(a.corrections.at(-1).notes.fa, 'عنوان با نام دقیق محله اصلاح شد.');
   assert.ok(a.correctedAt);
   assert.deepEqual(page.errors, []);
   await page.context().close();

@@ -25,8 +25,10 @@ export function switcherAccounts(accounts, me) {
   return out;
 }
 
+/** Only with the mock: the real API has no role switcher and no sample data to reset. */
 function protoBar(me) {
-  const accounts = api.demoAccounts ? api.demoAccounts() : [];
+  if (!api.demoAccounts) return '';
+  const accounts = api.demoAccounts();
   const lang = getLang();
   const label = (a) => `${a.roleName?.[lang] || roleName(a.roleId)}${a.directCount ? ` ${t('proto.plusDirect', { n: a.directCount })}` : ''} · ${nameOf(a)}`;
   return html`<section class="proto-bar" aria-label="${t('proto.title')}">

@@ -1,14 +1,14 @@
 # ParawNews admin panel (editor CMS), front end
 
 The newsroom panel where reporters write, editors review and the chief editor confirms. Persian first (RTL), English UI too.
-**Status: v0.10.0: all 6 phases + image resize, categories & content types, locations, and dynamic roles & permissions (mock back end).** See
+**Status: v0.13.1: all 6 phases + image resize, categories & content types, locations, dynamic roles & permissions, corrections with a second person and a note per language. Runs with the built-in mock or with the real Admin API (`backend/`).** See
 [CHANGELOG](CHANGELOG.md), the phase plan below and the handover documents:
 
 - [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md): each acceptance criterion of the brief and the test that proves it
 - [docs/SECURITY.md](docs/SECURITY.md): security controls, what is built and what must be server-side (for Elena)
 - [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md): WCAG 2.2 AA checklist
 - [docs/OPEN-QUESTIONS.md](docs/OPEN-QUESTIONS.md): open questions and the defaults used meanwhile
-- [docs/adr/](docs/adr/): decisions (0001–0007), [LICENSES.md](LICENSES.md): third-party code
+- [docs/adr/](docs/adr/): decisions (0001–0008), [LICENSES.md](LICENSES.md): third-party code
 
 ## Run it locally
 
@@ -17,17 +17,28 @@ Needs Node 22+ (build and tests) and any static server.
 ```bash
 cd admin
 node build.mjs                        # -> admin/dist  ("built N files")
-python -m http.server 8081 -d dist    # open http://localhost:8081
+python -m http.server 8081 --bind 127.0.0.1 -d dist    # open http://localhost:8081
 npm test                              # unit tests (node:test, no install needed)
 npm run test:browser                  # browser tests (needs Playwright + Chromium, and axe-core for the a11y sweep)
 ```
 
-Windows: `cd admin; node build.mjs; python -m http.server 8081 -d dist; start http://localhost:8081`
+Windows: `cd admin; node build.mjs; python -m http.server 8081 --bind 127.0.0.1 -d dist; start http://localhost:8081`
 
 Sign in with any **sample account** on the login page (or type its email and any password). Use the **Demo role**
 switcher in the yellow prototype bar to see what each role sees. **Reset sample data** restores the seed.
 
 `dist/` is build output: edit `src/`, rebuild, and commit both (same rule as the public site).
+
+### With the real Admin API
+
+Start the API (see [backend/README.md](../backend/README.md)), then:
+
+```bash
+npm run build:api      # -> admin/dist-api, connected to http://localhost:5080 (other address: node build.mjs --api=https://...)
+npm run serve:api      # http://localhost:8081 (as "localhost", not 127.0.0.1: the session cookie belongs to one site)
+```
+
+After a change of `contracts/openapi.yaml`: `npm install` once, then `npm run client` writes `src/js/api/client.generated.js` again.
 
 ### The editor bundle (TipTap + DOMPurify)
 
@@ -49,7 +60,7 @@ newsroom journey across four roles, menus per role, **access** (invite, roles, d
 confidential sources, no request to another host) and **a11y** (axe-core on 148 views + keyboard-only use).
 Playwright and axe-core are **not** npm dependencies here; install them once where the registry is reachable:
 `npm i -g playwright axe-core && npx playwright install chromium` (set `NODE_PATH` to the global `node_modules` if
-needed). Without them the browser tests (or only the axe sweep) are reported as skipped.
+needed). **real-api** starts the Admin API itself and needs the .NET 10 SDK. Without them the browser tests (or only the axe sweep) are reported as skipped.
 
 ## How it is built
 
@@ -63,11 +74,12 @@ admin/
     permissions.js          THE fixed permission list (code, area, dangerous, FA/EN/DE names), seed roles, can(),
                             ownership rules (pure, tested; same list as the contract's PermissionCode enum)
     feature-flags.js        THE central list of unfinished features (pure, tested)
-    app-config.js           apiMode 'mock' | 'http', page size, autosave interval ...
+    app-config.js           address of the Admin API (empty = mock), page size, autosave interval ...
   src/js/api/
     index.js                the only thing screens import for data
     mock-adapter.js         implements contracts/openapi.yaml on localStorage (simulates server checks + audit log)
-    http-adapter.js         same methods over fetch, for the future .NET Admin.Api (not used yet)
+    client.generated.js     every operation of the contract (generated: npm run client)
+    http-adapter.js         sends them to the real Admin API: session cookie, anti-CSRF token, errors like the mock's
     seed.js                 builds demo data from parawnews/src/content (same stories as the public site)
     errors.js               RFC 9457 problem details (matches ASP.NET Core ProblemDetails)
   src/js/i18n/              fa.js (default), en.js, formatters (Solar Hijri dates for Persian via Intl)
@@ -98,9 +110,8 @@ API contract: `../contracts/openapi.yaml`.
 - Unfinished integrations answer **501 `not_connected`**. Nothing pretends to succeed. Changing feature flags through the API answers
   **501 `not_in_mock_yet`** (flags live in `feature-flags.js` in this stage). If the browser storage is full
   it answers **507 `storage_full`** and the change is not kept (mock only).
-- Confidential sources are returned only to editors, the chief editor and the story's author, as the real API must do.
-- Nothing is sent over the network. To switch to a real back end later: implement `contracts/openapi.yaml` in .NET,
-  finish `http-adapter.js`, set `apiMode: 'http'` in `app-config.js`. No screen changes.
+- Editors, the chief editor and the story's author learn that there is a confidential source; what it says comes only from `showConfidentialSources`, which writes to the audit log. The real API does the same.
+- Nothing is sent over the network. For the real back end see "With the real Admin API" above. No screen changes.
 
 ## Feature flags ("Not connected yet")
 
@@ -114,7 +125,7 @@ To enable a feature once its back end exists: set `enabled: true` in `feature-fl
 | Flag | Where it shows today |
 |---|---|
 | `realAuth` | Login: the mock-sign-in note; Users screen: "Real sign-in for these accounts" |
-| `externalSignIn` | Login: "Sign in with Google" (provider still open, flag name is provider-neutral) |
+| `externalSignIn` | Login: "Sign in with Microsoft" (Microsoft chosen, not connected yet; works in the build for the real API) |
 | `twoFactorAuth` | Login: two-factor authentication note (editors, chief editor, administrators) |
 | `passwordReset` | Login: "Forgot password?" |
 | `serverPermissions` | Prototype bar + Users and roles: "Server-side permission checks" / "Real enforcement on the server" |
@@ -146,12 +157,12 @@ To enable a feature once its back end exists: set `enabled: true` in `feature-fl
 |---|---|---|
 | Reporter | Neda Karimi, Arash Rostami | Dashboard (own drafts, sent back, overdue), Articles (own), Media |
 | Reporter + 1 direct permission | Kian (sample) | Same as a reporter, plus **Archive / restore** in the media library (`media.manage`, ends in 30 days) |
-| Editor | Lena Hoffmann (reviews DE, EN), Jonas Weber (DE, EN) | + review queue, scheduled, breaking, Categories, types & locations (read-only), Audit log |
+| Editor | Lena Hoffmann (reviews FA, DE, EN), Jonas Weber (DE, EN) | + review queue, scheduled, breaking, Categories, types & locations (read-only), Audit log |
 | Chief editor | Maria (FA, EN) | Everything an editor sees + breaking confirmation, corrections, override, manage categories, content types + locations |
 | Administrator | System administrator | Users and roles, Categories, types & locations (manage), Settings (flags), Audit log, hard delete (never on normal screens); no confidential sources |
 
 The role switcher in the yellow bar lists one account per role plus every demo account with direct permissions
-("Reporter +1 direct · Kian"). Permission checks in the browser are UX only. **Real enforcement is server-side, not built yet.**
+("Reporter +1 direct · Kian"). Permission checks in the browser are UX only. **The Admin API enforces them; with the mock they are only simulated.**
 
 ## Phase plan
 
@@ -167,7 +178,10 @@ The role switcher in the yellow bar lists one account per role plus every demo a
 8. ✅ (v0.9.0) Locations you can add yourself (FA/EN/DE names, region, slug, latitude/longitude, reorder,
    deactivate), used by the new-story form, the editor and a location filter in the list
 9. ✅ (v0.10.0) Dynamic roles and permissions: fixed permission list, roles you define, direct grants with reason and
-   expiry, effective permissions, direct grants report, invite-only accounts, Google sign-in button "Not connected yet"
+   expiry, effective permissions, direct grants report, invite-only accounts, sign-in button "Not connected yet" (Microsoft since v0.11.0)
+10. ✅ (v0.11.0) Corrections approved by a second person, English/German reopened when Persian changes, connection to the Admin API
+11. ✅ (v0.12.0) One public correction note per changed language
+12. ✅ (v0.13.0) Confidential sources stay closed until somebody opens them; every reading is in the audit log
 
 Signing out saves open work first and deletes your unsaved-text copies; after 30 minutes without input the panel signs
 out by itself (`APP_CONFIG.idleMinutes`).

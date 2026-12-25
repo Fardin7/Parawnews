@@ -35,7 +35,7 @@ function addHooks() {
     if (node.nodeName === 'IMG') {
       // Images only from our own media library: relative src + data-media-id. No remote, no data: URIs.
       const src = node.getAttribute('src') || '';
-      if (!node.getAttribute('data-media-id') || /^[a-z][a-z0-9+.-]*:/i.test(src) || src.startsWith('//')) node.remove();
+      if (!node.getAttribute('data-media-id') || !/^(?!\/\/)[\w./%-]+$/.test(src)) node.remove();
     }
   });
 }

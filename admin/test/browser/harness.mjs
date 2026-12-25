@@ -16,17 +16,18 @@ export function loadPlaywright() {
 }
 export const fixture = (name) => readFile(join(FIX, name), 'utf8');
 
-export async function start() {
+/** dist and host: another build at another address (real-api.test.mjs). */
+export async function start({ dist = DIST, host = '127.0.0.1' } = {}) {
   const server = createServer(async (req, res) => {
     let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (p.endsWith('/')) p += 'index.html';
-    const file = normalize(join(DIST, p));
-    if (!file.startsWith(DIST)) { res.writeHead(403).end(); return; }
+    const file = normalize(join(dist, p));
+    if (!file.startsWith(dist)) { res.writeHead(403).end(); return; }
     try { const body = await readFile(file); res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream' }).end(body); }
     catch { res.writeHead(404).end('not found'); }
   });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const base = `http://127.0.0.1:${server.address().port}/`;
+  await new Promise((r) => server.listen(0, host, r));
+  const base = `http://${host}:${server.address().port}/`;
   const { chromium } = loadPlaywright();
   const browser = await chromium.launch();
   return {

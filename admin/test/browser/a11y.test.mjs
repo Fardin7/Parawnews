@@ -19,7 +19,7 @@ after(async () => { await env?.close(); });
 const PLAN = {
   'neda@paranews.example': [['#/dashboard'], ['#/articles'], ['#/articles/new'], ['#/articles/d1'], ['#/articles/d1', '[data-action="ed-pick-lead"]'],
     ['#/articles/d1', '[data-tb="link"]'], ['#/media'], ['#/media', '[data-action="med-upload"]'], ['#/articles/d1/preview?lang=fa&device=mobile'], ['#/users']],
-  'lena@paranews.example': [['#/dashboard'], ['#/articles?status=in_review'], ['#/articles', '[data-action="move-section"]'], ['#/articles/d2'],
+  'lena@paranews.example': [['#/dashboard'], ['#/articles?status=in_review'], ['#/articles', '[data-action="move-section"]'], ['#/articles/d2'], ['#/articles/d2', '[data-action="ed-show-conf"]'],
     ['#/articles/d2', '[data-wf="send_back"]'], ['#/articles/d7', '[data-wf="schedule"]'], ['#/articles/d7', '[data-wf="publish"]'], ['#/articles/c1'],
     ['#/articles/c1', '[data-wf="unpublish"]'], ['#/articles/c1', '[data-action="ver-view"]'], ['#/articles/d2/lang/en'], ['#/articles/d7/lang/de'],
     ['#/articles/d7/lang/de', '[data-tr="approve"]'], ['#/settings'], ['#/settings/audit'], ['#/sections/types'], ['#/sections/places']],
@@ -54,6 +54,31 @@ for (const lang of ['fa', 'en']) for (const width of [360, 1366]) {
     await p0.waitForSelector('[data-form="login"]');
     await check(p0, `${lang} ${width} login`, out); views++;
     await ctx0.close();
+    // A live story with an open correction: the author's view, then the approver's before/after dialog.
+    {
+      const ctx = await env.browser.newContext({ viewport: { width, height: 900 }, bypassCSP: true });
+      const page = await ctx.newPage();
+      await page.goto(env.base + '#/login'); await page.evaluate((l) => localStorage.setItem('pn.admin.uiLang', l), lang); await page.reload();
+      await signIn(env, page, 'lena@paranews.example', null);
+      await page.goto(env.base + '#/articles/c1'); await page.waitForSelector('.ed-body');
+      await page.fill('#ed-headline', 'عنوان اصلاح‌شده برای آزمون');
+      await page.click('[data-action="ed-correct"]'); await page.waitForSelector('#corr-dialog[open]');
+      await check(page, `${lang} ${width} correction note`, out); views++;
+      await page.fill('#corr-note-fa', 'عنوان اصلاح شد.'); await page.click('#corr-dialog button[value=ok]');
+      await page.waitForSelector('#corr-notice');
+      await check(page, `${lang} ${width} correction waiting`, out); views++;
+      await page.click('[data-action="logout"]'); await page.waitForSelector('[data-form="login"]');
+      await signIn(env, page, 'maria@paranews.example', null);
+      await page.waitForSelector('.board'); await check(page, `${lang} ${width} dashboard with correction`, out); views++;
+      await page.goto(env.base + '#/articles/c1'); await page.waitForSelector('.ed-body');
+      await page.click('[data-action="corr-view"]'); await page.waitForSelector('#corr-view-dialog[open]');
+      await check(page, `${lang} ${width} correction decision`, out); views++;
+      await page.click('#corr-view-dialog button[value=approve]');
+      await page.waitForSelector('#corr-notice', { state: 'detached' });
+      await page.goto(env.base + '#/articles/c1/lang/en'); await page.waitForSelector('#tr-needs-check');
+      await check(page, `${lang} ${width} language needs check`, out); views++;
+      await ctx.close();
+    }
     for (const [who, steps] of Object.entries(PLAN)) {
       const ctx = await env.browser.newContext({ viewport: { width, height: 900 }, bypassCSP: true });
       const page = await ctx.newPage();
@@ -69,7 +94,7 @@ for (const lang of ['fa', 'en']) for (const width of [360, 1366]) {
         if (open) {
           if (open === '[data-tb="link"]') { await page.click('.ed-body > p'); await page.keyboard.press('Home'); await page.keyboard.down('Shift'); await page.keyboard.press('End'); await page.keyboard.up('Shift'); }
           await page.locator(open).first().click();
-          await page.waitForSelector('dialog[open]');
+          await page.waitForSelector(open.includes('show-conf') ? '#conf-l-0' : 'dialog[open]');
         }
         await page.waitForTimeout(150);
         await check(page, `${lang} ${width} ${who.split('@')[0]} ${route} ${open || ''}`, out); views++;

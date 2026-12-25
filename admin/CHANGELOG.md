@@ -2,6 +2,75 @@
 
 Every decision, newest first, with the reason. Details of the architecture: [ADR 0001](docs/adr/0001-structure-contract-flags.md).
 
+## v0.13.1 – 2026-12-25: the local web server answers only on this PC
+
+- **`npm run serve` and `npm run serve:api` use `--bind 127.0.0.1`.** *Why:* the local sign-in accepts any password, and Python's web server is otherwise open to every
+  device in the same network.
+
+## v0.13.0 – 2026-12-23: confidential sources are opened on purpose
+
+- **The panel only says that a story has confidential sources.** What they say appears after "Show confidential sources", in the editor and in the comparison of a
+  correction, and every time is written to the audit log (`source.view`). *Why:* an open editor used to show a source to everybody looking at the screen, and nobody
+  could find out later who had read it.
+- **A save that did not open a source keeps it as it is** and sends only its id. A confidential source that is made public takes over nothing that was stored.
+- The comparison of a correction cannot tell whether a closed source changed, so it says so and offers to open both sides. That writes two entries.
+- Contract 0.13.0: new operation `showConfidentialSources`; `label` is missing in answers for a confidential source.
+- *Fixed:* after a save, a new source could be sent once more as if it were new.
+- *Tests:* 172 unit and 53 browser tests.
+
+## v0.12.0 – 2026-12-23: one correction note per language
+
+- **A correction asks for a note in every language whose text changes**, and readers see it only there. When only shared details change (sources,
+  pictures), every public language needs one. *Why:* a Persian note used to appear under an English story that had not changed.
+- Restoring an old version of a published story asks for the same notes. The preview shows only corrections of the chosen language.
+- Browser data moves from schema 5 to 6: an old note is kept for every language that was public.
+- The build also copies `site.json` of the public site for the preview.
+- *Tests:* 170 unit and 52 browser tests. `real-api` now runs both APIs and follows a story from the panel to the built public site and off it again.
+
+## v0.11.0 – 2026-12-23: corrections need a second person, connection to the Admin API
+
+### Changed rules (Fardin's answers, 2026-12-23)
+- **A correction of a published story waits for a second person** ([ADR 0008](docs/adr/0008-corrections-second-person.md)). One person
+  writes it with a public note; any other editor or the chief editor compares before and after, then approves it or sends it back. Readers keep
+  the old text until then, and the story is read-only meanwhile. The author can withdraw it. No exception for the chief editor.
+  The Editor role gains `correction.approve`. *Why:* with a chief-only rule nobody could approve the chief's own corrections.
+- **Changed Persian text reopens English and German.** Approved languages that are not public yet go back to review. Public ones stay
+  public, are marked "needs checking", and a native reviewer confirms or corrects them.
+- **Persian text is approved only by someone with Persian as a review language**, like the other two languages.
+- Each role says whether it needs two-factor sign-in (stored, shown in the Roles tab; enforced by the Admin API).
+
+### Connection to the Admin API (`backend/`)
+- `npm run build:api` builds the panel for the real API into `dist-api/` (not committed). The build only fills in the address; no screen
+  is different. `dist/` stays the demo with the mock.
+- The list of operations is generated from `contracts/openapi.yaml` (`npm run client`); `http-adapter.js` only sends requests. *Why:* the
+  hand-written adapter had already missed operations. A test fails when the generated file is older than the contract.
+- Login: with the API on this computer an email form for sample accounts, otherwise the button "Sign in with Microsoft" (chosen on 2026-12-23; the disabled button of the demo changed from Google to Microsoft too). A refused
+  sign-in is explained.
+- Images in story text must have a path of the media library, no other address, as on the server.
+
+- The panel tells the server at least every five minutes that somebody is working, because the server now ends unused sessions after 40 minutes.
+
+### Fixed
+- Leaving the language screen while it was still loading caused an error in the background.
+- When the server cannot be reached at the start, the login page says so instead of staying empty.
+- The mock no longer writes an invited person's address into the audit log.
+
+### Contract 0.11.0
+- New: `startSignIn`, `listPeople` (without addresses), `proposeCorrection`, `getCorrection`, `transitionCorrection`, `requiresTwoFactor`
+  on roles, `pendingCorrection` and `needsCheck` on stories. A published story can no longer be changed with `saveTranslation`.
+- Browser data moves from schema 4 to 5; demo work is kept.
+
+### Tests
+168 unit and 52 browser tests pass. Four browser tests run the panel against the real Admin API. The accessibility check
+finds nothing on any screen or dialog (Persian and English, 360 and 1366 px).
+
+## Contract 0.10.1 – 2026-12-23 (no change to the panel)
+
+- `contracts/openapi.yaml` was invalid YAML since v0.10.0 (two wrongly indented lines); fixed, together with texts that still
+  named old permissions. The panel's tests read the file as text, so they did not notice; a back-end test now parses it.
+- The contract says that approving the Persian text needs a native Persian reviewer (`not_native_reviewer`). The back end does this;
+  the mock does not yet. Other differences: `backend/docs/OPEN-QUESTIONS.md`.
+
 ## v0.10.0 – 2026-12-20: dynamic roles, permissions and user access (addendum v4)
 
 ### Decisions

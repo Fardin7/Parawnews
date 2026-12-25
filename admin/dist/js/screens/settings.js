@@ -34,10 +34,10 @@ async function flags(main) {
 
 const AUDIT_KEYS = ['actorId', 'action', 'entityId', 'from', 'to', 'page'];
 const ACTION_OPTIONS = ['article', 'article.submit', 'article.approve', 'article.sendBack', 'article.schedule', 'article.unschedule', 'article.publish',
-  'article.unpublish', 'article.restore', 'article.correct', 'article.reopened', 'article.update', 'article.moveSection', 'article.create',
-  'article.publishLanguages', 'translation', 'translation.save', 'translation.requestReview', 'translation.approve', 'translation.sendBack',
-  'version', 'session',
-  'user', 'user.invite', 'user.firstSignIn', 'user.role', 'user.deactivate', 'user.activate', 'role', 'role.create', 'role.update',
+  'article.unpublish', 'article.restore', 'correction', 'correction.propose', 'correction.approve', 'correction.sendBack', 'correction.withdraw', 'article.reopened', 'article.update', 'article.moveSection', 'article.create',
+  'article.publishLanguages', 'translation', 'translation.save', 'translation.requestReview', 'translation.approve', 'translation.sendBack', 'translation.reopened', 'translation.confirm',
+  'version', 'source.view', 'session',
+  'user', 'user.firstAdministrator', 'user.invite', 'user.firstSignIn', 'user.role', 'user.deactivate', 'user.activate', 'role', 'role.create', 'role.update',
   'role.activate', 'role.deactivate', 'permission', 'permission.grant', 'permission.revoke'];
 export function parseAuditQuery(qs = '') {
   const p = new URLSearchParams(qs);

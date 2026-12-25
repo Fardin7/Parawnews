@@ -7,7 +7,7 @@
   "menu": "Menü", "close": "Schließen", "mainNav": "Ressorts", "langNav": "Sprache",
   "search": "Suche", "searchLabel": "ParawNews durchsuchen", "searchPlaceholder": "Artikel suchen", "login": "Anmelden",
   "home": "Startseite", "allCategories": "Alle Ressorts", "map": "Karte", "about": "Über uns", "contact": "Kontakt",
-  "breaking": "Eilmeldung", "confirmedBy": "Bestätigt von", "dismiss": "Eilmeldung ausblenden", "liveUpdates": "Neueste Entwicklungen", "updatedAt": "Aktualisiert",
+  "breaking": "Eilmeldung", "confirmedBy": "Bestätigt von", "chiefEditor": "der Chefredaktion", "dismiss": "Eilmeldung ausblenden", "liveUpdates": "Neueste Entwicklungen", "updatedAt": "Aktualisiert",
   "published": "Veröffentlicht", "by": "Von", "minRead": "{n} Min. Lesezeit", "correctedOn": "Korrigiert am {date}",
   "keyPoints": "Das Wichtigste", "keyPointsNote": "Von der Autorin oder dem Autor verfasst", "sources": "Quellen", "sourcesNote": "Worauf sich dieser Bericht stützt.",
   "follow": "Dieser Geschichte folgen", "followTopic": "Thema folgen: {topic}", "followRegion": "Region folgen: {place}", "followNote": "Design-Platzhalter – das Folgen ist noch nicht verfügbar.",

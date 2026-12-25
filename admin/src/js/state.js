@@ -1,6 +1,7 @@
 // Small app state: signed-in user, lookups (people, sections, places), UI language.
 import { api } from './api/index.js';
 import { APP_CONFIG } from './config/app-config.js';
+import { applyServerFlags } from './config/feature-flags.js';
 import { treeOrder, pathName, isSelectable } from './domain/taxonomy.js';
 import { placeLabel } from './domain/places.js';
 import { can as canUser } from './config/permissions.js';
@@ -37,6 +38,7 @@ export async function loadSession() {
   try {
     state.me = await api.getMe();
     [state.people, state.sections, state.places, state.contentTypes, state.roles] = await Promise.all([api.listPeople(), api.listSections(), api.listPlaces(), api.listContentTypes(), api.listRoles()]);
+    try { applyServerFlags(await api.listFeatureFlags()); } catch { /* flags fall back to config */ }
   } catch (e) {
     if (e.status === 401) state.me = null; else throw e;
   }

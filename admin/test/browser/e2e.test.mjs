@@ -121,10 +121,20 @@ test('newsroom journey: reporter writes -> editor sends back -> resubmit -> appr
   await page.fill('#ed-headline', 'بازگشایی پل تاریخی کرمانشاه پس از مرمت دوساله (نمونه)');
   await page.click('[data-action="ed-correct"]');
   await ok(page, 'corr-dialog');
-  assert.equal(await page.isVisible('#corr-err'), true, 'note required');
-  await page.fill('#corr-note', 'مدت مرمت به عنوان افزوده شد.');
+  assert.equal(await page.isVisible('#corr-note-fa-err'), true, 'note required');
+  await page.fill('#corr-note-fa', 'مدت مرمت به عنوان افزوده شد.');
   await page.evaluate(() => document.querySelector('[data-wf="unpublish"]')?.setAttribute('data-stale', ''));
   await ok(page, 'corr-dialog');
+  await waitDb(page, (d, i) => (d.articles.find((x) => x.id === i).correctionProposals || []).length > 0, id);
+  assert.equal((await dbArticle(page, id)).correctedAt, undefined, 'readers see nothing before a second person approves');
+  await switchUser(page, MARIA);
+  await openEditor(env, page, id);
+  await page.click('[data-action="corr-view"]');
+  await page.waitForSelector('#corr-conf');
+  assert.equal((await page.textContent('#corr-view-dialog')).includes('کارمند شهرداری'), false, 'closed until somebody opens it');
+  await page.click('[data-action="corr-show-conf"]');
+  await page.waitForFunction(() => document.querySelector('#corr-conf').textContent.split('کارمند شهرداری').length === 3); // before and after
+  await page.click('#corr-view-dialog button[value=approve]');
   await waitDb(page, (d, i) => (d.articles.find((x) => x.id === i).corrections || []).length > 0, id);
   a = await dbArticle(page, id);
   assert.ok(a.correctedAt);
@@ -148,7 +158,7 @@ test('newsroom journey: reporter writes -> editor sends back -> resubmit -> appr
 
   // 7. Audit log: every step is there, and the screen lists them for this story. [AC 7]
   const actions = (await db(page)).audit.filter((e) => e.entityId === id || e.entityId?.startsWith(`${id}:`)).map((e) => e.action);
-  for (const want of ['article.create', 'article.submit', 'article.sendBack', 'article.approve', 'translation.requestReview', 'translation.approve', 'article.publish', 'article.correct', 'article.unpublish', 'article.restore', 'version.restore']) {
+  for (const want of ['article.create', 'article.submit', 'article.sendBack', 'article.approve', 'translation.requestReview', 'translation.approve', 'article.publish', 'correction.propose', 'correction.approve', 'article.unpublish', 'article.restore', 'version.restore']) {
     assert.ok(actions.includes(want), `audit has ${want} (got ${[...new Set(actions)].join(', ')})`);
   }
   await page.goto(env.base + `#/settings/audit?entityId=${id}`);
@@ -251,6 +261,31 @@ test('hardening: idle sign-out after 30 minutes saves open work first', { skip }
   await page.waitForSelector('[data-form="login"]');
   assert.ok((await page.textContent('#app')).match(/30|۳۰/), 'idle notice names the minutes');
   assert.equal((await dbArticle(page, 'd6')).translations.find((x) => x.language === 'fa').headline, 'نوشته پیش از ترک میز');
+  await page.context().close();
+});
+
+test('confidential sources: closed until the button is pressed, kept by a save that did not open them, recorded once', { skip }, async () => {
+  const page = await env.page();
+  await signIn(env, page, LENA, null);
+  await openEditor(env, page, 'd2');
+  const secret = (await dbArticle(page, 'd2')).sources.find((s) => s.confidential);
+  const shows = async () => (await page.content()).includes(secret.label.fa) || await page.$$eval('#ed-conf input', (els, s) => els.some((e) => e.value === s), secret.label.fa);
+  assert.equal(await shows(), false);
+  await page.fill('#ed-headline', 'تیتر تازه بدون باز کردن منبع');
+  await page.click('[data-action="ed-save"]');
+  await waitDb(page, (d) => d.articles.find((x) => x.id === 'd2').translations.find((t) => t.language === 'fa').headline.startsWith('تیتر تازه'), null);
+  assert.deepEqual((await dbArticle(page, 'd2')).sources.find((s) => s.confidential), secret);
+  await page.waitForSelector('[data-action="ed-show-conf"]');
+  await page.click('[data-action="ed-show-conf"]');
+  await page.waitForSelector('#conf-l-0');
+  assert.equal(await shows(), true);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'conf-l-0');
+  await page.fill('#conf-n-0', 'شماره عوض شد');
+  await page.click('[data-action="ed-save"]');
+  await waitDb(page, (d) => d.articles.find((x) => x.id === 'd2').sources.some((s) => s.note === 'شماره عوض شد'), null);
+  const after = (await dbArticle(page, 'd2')).sources.find((s) => s.confidential);
+  assert.deepEqual([after.id, after.label], [secret.id, secret.label]);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('pn.admin.db.v1')).audit.filter((e) => e.action === 'source.view').length), 1);
   await page.context().close();
 });
 

@@ -1,7 +1,7 @@
 // Boot + hash router + delegated events. Vanilla ES modules, no framework.
 import { $, render, html } from './ui/dom.js';
 import { t, fmtNum } from './i18n/index.js';
-import { loadOverrides, applyServerFlags } from './config/feature-flags.js';
+import { loadOverrides } from './config/feature-flags.js';
 import { state, can, roleName, initLang, changeLang, loadSession, clearSession } from './state.js';
 import { api } from './api/index.js';
 import { shell } from './ui/shell.js';
@@ -14,6 +14,7 @@ import * as articles from './screens/articles.js';
 import * as articleNew from './screens/article-new.js';
 import * as articleEdit from './screens/article-edit.js';
 import * as workflow from './screens/article-workflow.js';
+import * as corrections from './screens/article-corrections.js';
 import * as languages from './screens/article-languages.js';
 import * as breaking from './screens/article-breaking.js';
 import * as media from './screens/media.js';
@@ -44,6 +45,7 @@ const ROUTES = [
 ];
 
 let loginNotice = null;
+let loginProblem = null; // why the identity provider's answer was refused
 let cleanup = null; // returned by a screen's render(); runs before the next route (editor: stop autosave, flush)
 let current = null; // screen module on display (sign-out asks it to flush unsaved text first)
 
@@ -54,12 +56,12 @@ async function route() {
   const [rawPath, query = ''] = (location.hash.replace(/^#/, '') || '/').split('?');
   const path = rawPath || '/';
   if (path === '/login' || !state.me) {
-    if (!state.me) await loadSession();
+    if (!state.me) await loadSession().catch((e) => { loginProblem = t(errorKey(e?.problem?.code)); console.error(e); }); // for example: the server cannot be reached
     if (!state.me) {
       if (path !== '/login') { history.replaceState(null, '', '#/login'); }
       document.title = t('app.title', { page: t('login.title') });
-      renderLogin(root, { notice: loginNotice });
-      loginNotice = null;
+      renderLogin(root, { notice: loginNotice, problem: loginProblem });
+      loginNotice = loginProblem = null;
       return;
     }
     if (path === '/login') { location.hash = '#/dashboard'; return; }
@@ -91,10 +93,15 @@ function notFound(main, key = 'err.not_found') {
   focusHeading(main);
 }
 
+/** The message of a problem code; the general one where a code has none. */
+function errorKey(code) {
+  const key = `err.${code}`;
+  return t(key) === key ? 'err.generic' : key;
+}
+
 function handleError(e, main) {
   if (e?.status === 401) { endSession('login.expired'); return; }
-  const key = e?.problem?.code ? `err.${e.problem.code}` : 'err.generic';
-  render(main, html`<p class="notice notice--error" role="alert">${t(key) === key ? t('err.generic') : t(key)}</p>`);
+  render(main, html`<p class="notice notice--error" role="alert">${t(errorKey(e?.problem?.code))}</p>`);
   console.error(e);
 }
 
@@ -129,26 +136,29 @@ async function signOut({ noticeKey = 'login.signedOut', idle = false, then = nul
   return true;
 }
 
-// Idle sign-out for shared newsroom computers (front-end courtesy; the real session lifetime is server-side).
-let lastActive = Date.now();
+// Idle sign-out for shared newsroom computers. The server ends a session after 40 minutes without a request, so somebody
+// who works without saving (a long correction, reading) is reported there at least every five minutes.
+let lastActive = Date.now(), lastReported = Date.now();
 for (const ev of ['pointerdown', 'keydown', 'input', 'wheel', 'touchstart']) document.addEventListener(ev, () => { lastActive = Date.now(); }, { capture: true, passive: true });
 setInterval(() => {
   if (state.me && Date.now() - lastActive > APP_CONFIG.idleMinutes * 60000) { lastActive = Date.now(); signOut({ noticeKey: 'login.idle', idle: true }); }
+  else if (state.me && api.kind === 'http' && lastActive > lastReported && Date.now() - lastReported > 4 * 60000) {
+    lastReported = Date.now();
+    api.getMe().catch((e) => { if (e.status === 401) endSession('login.expired'); }); // offline: the next save says so
+  }
 }, 30000);
 
 // Last line of defence: an error nobody caught must not fail silently (or leave a half-signed-in screen).
 window.addEventListener('unhandledrejection', (ev) => {
   const e = ev.reason;
   if (e?.status === 401) { ev.preventDefault(); endSession('login.expired'); return; }
-  const key = e?.problem?.code ? `err.${e.problem.code}` : 'err.generic';
-  toast(t(key) === key ? t('err.generic') : t(key), 'info');
+  toast(t(errorKey(e?.problem?.code)), 'info');
   console.error(e);
 });
 
 async function signIn(email, password) {
   await api.login({ username: email, password });
   await loadSession();
-  try { applyServerFlags(await api.listFeatureFlags()); } catch { /* flags fall back to config */ }
 }
 
 // ---------- delegated events ----------
@@ -180,13 +190,17 @@ document.addEventListener('click', async (ev) => {
   else if (a === 'tr-preview') languages.openPreview();
   else if (a === 'ed-pick-lead') articleEdit.pickLead();
   else if (a === 'ed-remove-lead') articleEdit.removeLead();
+  else if (a === 'ed-show-conf') await articleEdit.showConfidential();
+  else if (a === 'corr-show-conf') await corrections.showConfidential();
   else if (a === 'ed-add-conf') articleEdit.addConfidential();
   else if (a === 'ed-remove-conf') articleEdit.removeConfidential(el.dataset.index);
   else if (a === 'ed-restore') articleEdit.restoreRecovery();
   else if (a === 'ed-discard') articleEdit.discardRecovery();
   // workflow (phase 3)
   else if (a === 'wf-action') workflow.runAction(el.dataset.wf);
-  else if (a === 'ed-correct') workflow.openCorrection();
+  else if (a === 'ed-correct') articleEdit.saveCorrection();
+  else if (a === 'corr-view') corrections.openReview(el.dataset);
+  else if (a === 'corr-continue') await (languages.isActive() ? languages : articleEdit).continueCorrection(el.dataset.correction);
   else if (a === 'ver-view') workflow.viewVersion(el.dataset.id);
   // media, sections, users (phase 5)
   else if (a === 'med-open') media.openDetails(el.dataset.id);
@@ -259,6 +273,7 @@ document.addEventListener('submit', async (ev) => {
   if (kind === 'audit-filters') { ev.preventDefault(); settings.applyAuditFilters(f); return; }
   if (kind === 'wf') { ev.preventDefault(); workflow.submitDialog(f, ev.submitter); return; }
   if (kind === 'correction') { ev.preventDefault(); workflow.submitCorrection(f, ev.submitter); return; }
+  if (kind === 'corr-view') { ev.preventDefault(); corrections.submitReview(f, ev.submitter); return; }
   if (kind === 'version') { ev.preventDefault(); workflow.submitVersion(f, ev.submitter); return; }
   if (kind === 'med-filters') { ev.preventDefault(); media.applyFilters(f); return; }
   if (kind === 'med') { ev.preventDefault(); media.submitDetails(f, ev.submitter); return; }
@@ -293,7 +308,7 @@ document.addEventListener('submit', async (ev) => {
     location.hash = '#/dashboard';
     route();
   } catch (e) {
-    showLoginErrors(form, { form: e?.problem?.code === 'invalid_credentials' ? 'err.invalid_credentials' : 'err.generic' });
+    showLoginErrors(form, { form: errorKey(e?.problem?.code) });
   } finally { btn?.removeAttribute('aria-busy'); }
 });
 
@@ -312,4 +327,9 @@ window.addEventListener('hashchange', route);
 
 initLang();
 if (APP_CONFIG.apiMode === 'mock') loadOverrides(localStorage); // dev overrides never apply against a real API
+const refused = new URLSearchParams(location.search).get('signin'); // back from the identity provider without a session
+if (refused) {
+  loginProblem = t(errorKey(refused === 'invalid_credentials' ? 'not_invited' : refused));
+  history.replaceState(null, '', location.pathname + location.hash);
+}
 route();
